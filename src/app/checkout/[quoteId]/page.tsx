@@ -90,6 +90,10 @@ export default function CheckoutPage({
   const [error, setError] = useState<string | null>(null);
   const [couponInput, setCouponInput] = useState('');
   const [couponError, setCouponError] = useState<string | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<
+    'MULTICAIXA_EXPRESS' | 'MULTICAIXA_REFERENCE' | 'PAYPAY_AO' | 'PAYPAL'
+  >('MULTICAIXA_EXPRESS');
+  const [customerPhone, setCustomerPhone] = useState('');
 
   const handleCurrencyChange = async (targetCurr: 'AOA' | 'USD' | 'EUR' | 'BRL') => {
     setDisplayCurrency(targetCurr);
@@ -281,6 +285,15 @@ export default function CheckoutPage({
       }
 
       const orderId = data.order.id;
+      try {
+        sessionStorage.setItem(
+          `hotm_pay_pref_${orderId}`,
+          JSON.stringify({ paymentMethod, customerPhone: customerPhone.trim() })
+        );
+      } catch {
+        // ignore storage errors
+      }
+
       if (quote.productId) {
         const upsellRes = await fetch(`/api/v1/products/${quote.productId}/upsells`);
         const upsellData = await upsellRes.json();
@@ -290,7 +303,9 @@ export default function CheckoutPage({
         }
       }
 
-      router.push(`/pay/${orderId}`);
+      const params = new URLSearchParams({ method: paymentMethod });
+      if (customerPhone.trim()) params.set('phone', customerPhone.trim());
+      router.push(`/pay/${orderId}?${params.toString()}`);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erro ao processar pedido');
     } finally {
@@ -495,6 +510,79 @@ export default function CheckoutPage({
             </div>
             {couponError && <p className="text-xs text-red-500 font-medium">⚠️ {couponError}</p>}
           </form>
+
+          {/* Seletor de Método de Pagamento (Express, Referência, PayPay, PayPal) */}
+          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block">
+              Escolha como deseja pagar
+            </span>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {[
+                {
+                  id: 'MULTICAIXA_EXPRESS' as const,
+                  emoji: '⚡',
+                  label: 'Multicaixa Express',
+                  sub: 'Notificação direta no telemóvel',
+                },
+                {
+                  id: 'MULTICAIXA_REFERENCE' as const,
+                  emoji: '🏧',
+                  label: 'Referência Multicaixa',
+                  sub: 'Entidade + Referência (ATM / App)',
+                },
+                {
+                  id: 'PAYPAY_AO' as const,
+                  emoji: '📱',
+                  label: 'PayPay África',
+                  sub: 'Carteira Digital & QR Code AO',
+                },
+                {
+                  id: 'PAYPAL' as const,
+                  emoji: '🌍',
+                  label: 'PayPal',
+                  sub: 'Cartão / Conta Internacional (USD)',
+                },
+              ].map((m) => {
+                const active = paymentMethod === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setPaymentMethod(m.id)}
+                    className={`p-3 rounded-xl border-2 text-left transition flex items-start gap-2.5 ${
+                      active
+                        ? 'border-orange-500 bg-orange-50/50 dark:bg-orange-950/30 ring-2 ring-orange-500/20'
+                        : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                    }`}
+                  >
+                    <span className="text-xl leading-none mt-0.5">{m.emoji}</span>
+                    <div>
+                      <span className="text-xs font-black text-slate-900 dark:text-white block">
+                        {m.label}
+                      </span>
+                      <span className="text-[11px] text-slate-500 block">{m.sub}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {(paymentMethod === 'MULTICAIXA_EXPRESS' || paymentMethod === 'PAYPAY_AO') && (
+              <div>
+                <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                  Número de Telemóvel associado ao {paymentMethod === 'MULTICAIXA_EXPRESS' ? 'Multicaixa Express' : 'PayPay'} (Angola)
+                </label>
+                <input
+                  type="tel"
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="Ex: 923 000 000"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
+                />
+              </div>
+            )}
+          </div>
 
           <button
             onClick={handleCreateOrder}

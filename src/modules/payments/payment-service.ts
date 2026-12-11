@@ -1,21 +1,36 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { ProxyPayAdapter } from './providers/proxypay';
+import { MulticaixaExpressAdapter } from './providers/multicaixa-express';
+import { PayPayAdapter } from './providers/paypay';
+import { PayPalAdapter } from './providers/paypal';
 import { Money } from '@/core/fintech/money';
 import { AuditLogger } from '@/core/security/audit';
 import { getServerEnv } from '@/core/config/env';
+import { SupportedPaymentMethod } from '@/core/fintech/payment-provider';
+
+export type CheckoutPaymentMethod =
+  | 'MULTICAIXA_EXPRESS'
+  | 'MULTICAIXA_REFERENCE'
+  | 'PAYPAY_AO'
+  | 'PAYPAL';
 
 export interface PaymentAttemptRecord {
   id: string;
   order_id: string;
   provider: string;
   provider_reference: string;
-  payment_method: string;
+  payment_method: SupportedPaymentMethod | string;
   amount_minor: bigint;
   currency: string;
   status: string;
   instructions: {
     entity?: string;
     reference?: string;
+    phone?: string;
+    checkoutUrl?: string;
+    qrCodePayload?: string;
+    gatewayMode?: 'LIVE' | 'SANDBOX';
+    note?: string;
     amount?: string;
     expiresAt?: string;
   };
@@ -27,52 +42,65 @@ export interface PaymentAttemptRecord {
 export class PaymentService {
   private client: SupabaseClient;
   private proxypayAdapter: ProxyPayAdapter;
+  private expressAdapter: MulticaixaExpressAdapter;
+  private paypayAdapter: PayPayAdapter;
+  private paypalAdapter: PayPalAdapter;
 
   constructor(client: SupabaseClient, adapter?: ProxyPayAdapter) {
     this.client = client;
 
+    let envSafe: Partial<ReturnType<typeof getServerEnv>> = {};
+    try {
+      envSafe = getServerEnv();
+    } catch {
+      // Fallback for isolated test runs
+    }
+
     if (adapter) {
       this.proxypayAdapter = adapter;
     } else {
-      let config = {
-        apiUrl: 'https://api.sandbox.proxypay.co.ao',
-        token: '',
-        entity: '99999',
-        webhookSecret: '',
-      };
-
-      try {
-        const env = getServerEnv();
-        config = {
-          apiUrl: env.PROXYPAY_API_URL,
-          token: env.PROXYPAY_TOKEN || '',
-          entity: env.PROXYPAY_ENTITY || '99999',
-          webhookSecret: env.PROXYPAY_WEBHOOK_SECRET || '',
-        };
-      } catch {
-        // Fallback for isolated test runs
-      }
-
-      this.proxypayAdapter = new ProxyPayAdapter(config);
+      this.proxypayAdapter = new ProxyPayAdapter({
+        apiUrl: envSafe.PROXYPAY_API_URL || 'https://api.sandbox.proxypay.co.ao',
+        token: envSafe.PROXYPAY_TOKEN || '',
+        entity: envSafe.PROXYPAY_ENTITY || '99999',
+        webhookSecret: envSafe.PROXYPAY_WEBHOOK_SECRET || '',
+      });
     }
+
+    this.expressAdapter = new MulticaixaExpressAdapter({
+      apiUrl:
+        envSafe.EMIS_GPO_API_URL ||
+        'https://pagamentonline.emis.co.ao/online-payment-gateway/portal/frameToken',
+      frameToken: envSafe.EMIS_GPO_FRAME_TOKEN || '',
+      webhookSecret: envSafe.EMIS_GPO_WEBHOOK_SECRET || '',
+    });
+
+    this.paypayAdapter = new PayPayAdapter({
+      apiUrl: envSafe.PAYPAY_API_URL || 'https://gateway.paypayafrica.com/recv.do',
+      partnerId: envSafe.PAYPAY_PARTNER_ID || '',
+      privateKey: envSafe.PAYPAY_PRIVATE_KEY || '',
+      webhookSecret: envSafe.PAYPAY_WEBHOOK_SECRET || '',
+    });
+
+    this.paypalAdapter = new PayPalAdapter({
+      apiUrl: envSafe.PAYPAL_API_URL || 'https://api-m.sandbox.paypal.com',
+      clientId: envSafe.PAYPAL_CLIENT_ID || '',
+      clientSecret: envSafe.PAYPAL_CLIENT_SECRET || '',
+      webhookId: envSafe.PAYPAL_WEBHOOK_ID || '',
+    });
   }
 
   /**
-   * Implements Section 29 (Phase 6):
-   * 1. Finds existing Order in PENDING_PAYMENT state (INV-002).
-   * 2. Reuses active attempt if not expired (idempotency).
-   * 3. Fetches customer profile.
-   * 4. Calls ProxyPayAdapter to generate 9-digit Multicaixa reference.
-   * 5. Persists payment attempt in payment_attempts.
-   * 6. Emits audit log.
-   * 7. Returns instructions to customer.
+   * Implements Section 29 (Phase 6) + Multi-Gateway Support (Express, Referência, PayPay, PayPal).
    */
   async initiatePayment(params: {
     orderId: string;
     actorId: string;
     requestId: string;
+    paymentMethod?: CheckoutPaymentMethod;
+    customerPhone?: string;
   }): Promise<PaymentAttemptRecord> {
-    const { orderId, actorId, requestId } = params;
+    const { orderId, actorId, requestId, paymentMethod = 'MULTICAIXA_REFERENCE', customerPhone } = params;
 
     // 1. Fetch Order and enforce state (INV-002)
     const { data: order, error: orderError } = await this.client
@@ -104,7 +132,11 @@ export class PaymentService {
 
     if (existingAttempts && existingAttempts.length > 0) {
       const latest = existingAttempts[0];
-      if (latest && new Date(latest.expires_at) > now) {
+      if (
+        latest &&
+        new Date(latest.expires_at) > now &&
+        latest.payment_method === paymentMethod
+      ) {
         return {
           ...latest,
           amount_minor: BigInt(latest.amount_minor),
@@ -121,17 +153,27 @@ export class PaymentService {
 
     const customerEmail = profile?.email || 'cliente@hot-m.ao';
     const customerName = profile?.full_name || 'Comprador HOT-M';
+    const effectivePhone = customerPhone || profile?.phone_number || undefined;
 
-    // 4. Invoke ProxyPay Gateway
+    // 4. Invoke Selected Payment Gateway Adapter
     const moneyAmount = Money.fromMinor(BigInt(order.total_amount_minor), order.currency);
-    const creationResult = await this.proxypayAdapter.createPayment({
+    const selectedAdapter =
+      paymentMethod === 'MULTICAIXA_EXPRESS'
+        ? this.expressAdapter
+        : paymentMethod === 'PAYPAY_AO'
+        ? this.paypayAdapter
+        : paymentMethod === 'PAYPAL'
+        ? this.paypalAdapter
+        : this.proxypayAdapter;
+
+    const creationResult = await selectedAdapter.createPayment({
       orderId: order.id,
       amount: moneyAmount,
       customer: {
         id: actorId,
         email: customerEmail,
         name: customerName,
-        phone: profile?.phone_number || undefined,
+        phone: effectivePhone,
       },
     });
 
@@ -140,7 +182,7 @@ export class PaymentService {
       .from('payment_attempts')
       .insert({
         order_id: order.id,
-        provider: 'PROXYPAY',
+        provider: selectedAdapter.providerName,
         provider_reference: creationResult.providerReference,
         payment_method: creationResult.paymentMethod,
         amount_minor: order.total_amount_minor,

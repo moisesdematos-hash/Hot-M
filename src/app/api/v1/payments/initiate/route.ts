@@ -7,6 +7,11 @@ import { PaymentService } from '@/modules/payments/payment-service';
 
 const initiatePaymentSchema = z.object({
   orderId: z.string().uuid('ID do pedido inválido'),
+  paymentMethod: z
+    .enum(['MULTICAIXA_EXPRESS', 'MULTICAIXA_REFERENCE', 'PAYPAY_AO', 'PAYPAL'])
+    .optional()
+    .default('MULTICAIXA_REFERENCE'),
+  customerPhone: z.string().max(30).optional(),
 });
 
 export async function POST(request: Request) {
@@ -35,6 +40,8 @@ export async function POST(request: Request) {
       orderId: parsed.data.orderId,
       actorId: session!.id,
       requestId,
+      paymentMethod: parsed.data.paymentMethod,
+      customerPhone: parsed.data.customerPhone,
     });
 
     return NextResponse.json({

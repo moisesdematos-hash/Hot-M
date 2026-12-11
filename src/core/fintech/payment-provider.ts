@@ -21,12 +21,25 @@ export interface PaymentCreationRequest {
   metadata?: Record<string, string>;
 }
 
+export type SupportedPaymentMethod =
+  | 'MULTICAIXA_EXPRESS'
+  | 'MULTICAIXA_REFERENCE'
+  | 'PAYPAY_AO'
+  | 'PAYPAL'
+  | 'CREDIT_CARD'
+  | 'WALLET';
+
 export interface PaymentCreationResponse {
-  providerReference: string; // e.g. ProxyPay reference ID
-  paymentMethod: 'MULTICAIXA_REFERENCE' | 'CREDIT_CARD' | 'WALLET';
+  providerReference: string; // e.g. ProxyPay reference ID, GPO token, PayPay/PayPal order ID
+  paymentMethod: SupportedPaymentMethod;
   instructions: {
     entity?: string; // e.g. 00000 for ProxyPay
     reference?: string; // 9-digit Multicaixa reference
+    phone?: string; // Multicaixa Express / PayPay customer mobile number
+    checkoutUrl?: string; // Hosted approval URL (EMIS GPO Frame / PayPay / PayPal)
+    qrCodePayload?: string; // PayPay QR payload
+    gatewayMode?: 'LIVE' | 'SANDBOX';
+    note?: string;
     amount: string;
     expiresAt: string;
   };

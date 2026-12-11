@@ -538,7 +538,7 @@ export default function HotplaceMarketplacePage() {
                   onClick={() => handleBuyProduct(selectedProduct)}
                   className="flex-1 sm:flex-none px-6 py-3 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold shadow-lg shadow-orange-600/30 transition flex items-center justify-center gap-2"
                 >
-                  <span>Garantir Minha Vaga</span>
+                  <span>Comprar</span>
                   <span>&rarr;</span>
                 </button>
               </div>
