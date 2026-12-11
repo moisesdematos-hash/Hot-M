@@ -73,6 +73,7 @@ export default function ProductAiStudioPage({
   const [isGenerating, setIsGenerating] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [renderingKey, setRenderingKey] = useState<string | null>(null);
+  const [expandingKey, setExpandingKey] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -265,6 +266,65 @@ export default function ProductAiStudioPage({
       setError(err instanceof Error ? err.message : 'Erro ao abrir Estúdio Whiteboard.');
     } finally {
       setWhiteboardLoadingKey(null);
+    }
+  }
+
+  async function handleExpandLesson(modIdx: number, lesIdx: number) {
+    if (!blueprint) return;
+    const mod = blueprint.modules[modIdx];
+    const lesson = mod?.lessons[lesIdx];
+    if (!mod || !lesson) return;
+
+    const key = `${modIdx}-${lesIdx}`;
+    setExpandingKey(key);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const res = await fetch('/api/v1/ai-studio/expand-lesson', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          courseTitle: blueprint.courseTitle,
+          moduleTitle: mod.title,
+          lessonTitle: lesson.title,
+          currentScript: lesson.avatarScript,
+          avatarName: blueprint.avatarName,
+          targetAudience,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Falha ao aprofundar aula');
+
+      setBlueprint((prev) => {
+        if (!prev) return prev;
+        const modules = prev.modules.map((m, mi) => {
+          if (mi !== modIdx) return m;
+          return {
+            ...m,
+            lessons: m.lessons.map((l, li) =>
+              li === lesIdx
+                ? {
+                    ...l,
+                    avatarScript: data.avatarScript || l.avatarScript,
+                    keyTakeaways:
+                      Array.isArray(data.keyTakeaways) && data.keyTakeaways.length > 0
+                        ? data.keyTakeaways
+                        : l.keyTakeaways,
+                    durationMinutes: data.durationMinutes || l.durationMinutes,
+                  }
+                : l
+            ),
+          };
+        });
+        return { ...prev, modules };
+      });
+
+      setSuccess(`✨ Aula "${lesson.title}" aprofundada para formato Masterclass!`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao aprofundar aula.');
+    } finally {
+      setExpandingKey(null);
     }
   }
 
@@ -694,6 +754,14 @@ export default function ProductAiStudioPage({
                           <div className="flex items-center gap-2 flex-wrap">
                             <button
                               type="button"
+                              disabled={expandingKey === copyId}
+                              onClick={() => handleExpandLesson(mIdx, lIdx)}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 transition disabled:opacity-50"
+                            >
+                              {expandingKey === copyId ? '✨ Aprofundando...' : '✨ Aprofundar Aula'}
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => handleCopyScript(copyId, lesson.avatarScript)}
                               className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-[11px] font-bold text-slate-700 dark:text-slate-200 transition"
                             >
@@ -729,16 +797,37 @@ export default function ProductAiStudioPage({
                         </div>
 
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-400 uppercase mb-1">
-                            Roteiro do Avatar (Teleprompter)
-                          </label>
+                          <div className="flex items-center justify-between mb-1">
+                            <label className="block text-[11px] font-bold text-slate-400 uppercase">
+                              Roteiro Completo da Aula (Teleprompter &amp; Conteúdo)
+                            </label>
+                            <span className="text-[11px] font-semibold text-slate-400">
+                              {lesson.avatarScript.trim().split(/\s+/).filter(Boolean).length} palavras &bull; ~{lesson.durationMinutes} min
+                            </span>
+                          </div>
                           <textarea
-                            rows={3}
+                            rows={8}
                             value={lesson.avatarScript}
                             onChange={(e) => updateLessonField(mIdx, lIdx, 'avatarScript', e.target.value)}
-                            className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-2.5 text-xs text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-3 text-xs leading-relaxed text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                           />
                         </div>
+
+                        {lesson.keyTakeaways && lesson.keyTakeaways.length > 0 && (
+                          <div className="rounded-lg bg-slate-50 dark:bg-slate-950/70 border border-slate-200/70 dark:border-slate-800 p-3">
+                            <span className="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">
+                              ✅ Pontos-Chave &amp; Ações Práticas
+                            </span>
+                            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs text-slate-600 dark:text-slate-300">
+                              {lesson.keyTakeaways.map((item, kIdx) => (
+                                <li key={kIdx} className="flex items-start gap-1.5">
+                                  <span className="text-emerald-600 font-bold">•</span>
+                                  <span>{item}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
 
                         <div>
                           <label className="block text-[11px] font-bold text-slate-400 uppercase mb-1">

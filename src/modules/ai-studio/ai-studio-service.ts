@@ -156,25 +156,112 @@ export class AiStudioService {
     return this.buildFallbackBlueprint(input, avatar);
   }
 
+  /**
+   * Expands a single lesson into a deep 550-750 word masterclass script with
+   * step-by-step execution, real-world Angola/Lusophone examples, mistakes to avoid, and exercises.
+   */
+  async expandLessonScript(input: {
+    courseTitle: string;
+    moduleTitle: string;
+    lessonTitle: string;
+    currentScript: string;
+    avatarName: string;
+    targetAudience?: string;
+  }): Promise<{ avatarScript: string; keyTakeaways: string[]; durationMinutes: number; generatedBy: 'GROQ_AI' | 'HOTM_TEMPLATE_ENGINE' }> {
+    const systemPrompt = `Você é o instrutor especialista "${input.avatarName}" a gravar uma MASTERCLASS aprofundada para a plataforma HOT-M (Angola).
+Transforme a aula recebida num roteiro COMPLETO, DENSO, PRÁTICO e ENVOLVENTE (entre 550 e 750 palavras), estruturado em parágrafos bem separados (\\n\\n):
+1. Abertura impactante com um problema real do mercado (sem clichês de "nesta aula vamos ver...").
+2. Explicação técnica detalhada com conceitos, métricas e critérios reais de decisão.
+3. Guia prático passo a passo (Passo 1, Passo 2, Passo 3, Passo 4) com instruções concretas.
+4. Estudo de caso / exemplo numérico realista (ex.: orçamento em Kz ou USD, conversão no Multicaixa Express / WhatsApp, ROI real).
+5. Os 2 erros mais caros que iniciantes cometem e como evitá-los.
+6. Exercício prático imediato (desafio de 15 minutos) para o aluno aplicar hoje.
+
+Responda EXCLUSIVAMENTE em JSON válido:
+{
+  "avatarScript": "Roteiro completo de 550 a 750 palavras...",
+  "keyTakeaways": ["Ponto prático 1", "Ponto prático 2", "Ponto prático 3", "Ponto prático 4", "Exercício final"],
+  "durationMinutes": 12
+}`;
+
+    const groqResult = await callGroqChatWithFailover({
+      apiKey: this.groqApiKey,
+      preferredModel: this.groqModel,
+      temperature: 0.65,
+      maxTokens: 3500,
+      jsonMode: true,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        {
+          role: 'user',
+          content: `Curso: ${input.courseTitle}\nMódulo: ${input.moduleTitle}\nAula: ${input.lessonTitle}\nPúblico-alvo: ${input.targetAudience || 'Empreendedores e profissionais'}\nRascunho atual:\n${input.currentScript}`,
+        },
+      ],
+    });
+
+    if (groqResult?.content) {
+      try {
+        const parsed = JSON.parse(groqResult.content) as {
+          avatarScript?: string;
+          keyTakeaways?: string[];
+          durationMinutes?: number;
+        };
+        if (parsed.avatarScript && parsed.avatarScript.length > 200) {
+          return {
+            avatarScript: parsed.avatarScript,
+            keyTakeaways: Array.isArray(parsed.keyTakeaways) ? parsed.keyTakeaways : [],
+            durationMinutes: parsed.durationMinutes || 12,
+            generatedBy: 'GROQ_AI',
+          };
+        }
+      } catch {
+        // fallback below
+      }
+    }
+
+    return {
+      avatarScript: `${input.currentScript}\n\n[APROFUNDAMENTO PRÁTICO — ${input.lessonTitle.toUpperCase()}]\n\nPasso 1 — Diagnóstico Inicial: Antes de investir qualquer kwanza ou hora de trabalho, defina com clareza qual o indicador principal de sucesso desta etapa e registe o seu ponto de partida.\n\nPasso 2 — Execução Estruturada: Aplique o método dividindo o processo em blocos de 30 minutos. Documente cada decisão tomada para poder medir o retorno real no final da semana.\n\nPasso 3 — Erro Fatal a Evitar: O erro mais caro que vemos no mercado é tentar escalar antes de validar o básico com os primeiros 10 clientes ou testes reais.\n\nExercício Prático (15 minutos): Abra agora o seu caderno ou folha de cálculo, liste as 3 ações imediatas relacionadas a "${input.lessonTitle}" e execute a primeira ainda hoje antes de avançar para a próxima aula.`,
+      keyTakeaways: [
+        `Definir a métrica principal de "${input.lessonTitle}" antes de executar`,
+        'Executar em ciclos validados antes de escalar orçamento',
+        'Evitar erros de improvisação com checklist documentado',
+        'Completar o exercício prático de 15 minutos hoje',
+      ],
+      durationMinutes: 10,
+      generatedBy: 'HOTM_TEMPLATE_ENGINE',
+    };
+  }
+
   private async callGroqForBlueprint(
     input: GenerateCourseBlueprintInput,
     avatar: AvatarPreset
   ): Promise<CourseBlueprint | null> {
-    const systemPrompt = `Você é um arquiteto instrucional sênior da plataforma HOT-M (Angola).
-Crie a estrutura completa de um curso online apresentado pelo instrutor virtual "${avatar.name}" (${avatar.role}).
-Responda EXCLUSIVAMENTE com um JSON válido (sem markdown, sem comentários) seguindo exatamente o formato:
+    const systemPrompt = `Você é um professor especialista e arquiteto instrucional sênior da plataforma HOT-M (Angola).
+Crie um curso online PROFUNDO, PRÁTICO e COMPLETO apresentado pelo instrutor "${avatar.name}" (${avatar.role}).
+
+REGRAS OBRIGATÓRIAS DE QUALIDADE (NÃO QUEBRE ESTAS REGRAS):
+1. PROIBIDO escrever resumos vagos ou promessas do tipo "nesta aula vamos compreender...", "falaremos sobre...", "abordarei a importância de...".
+2. ENSINE DE VERDADE dentro do campo "avatarScript": cada aula deve ser uma aula real completa (entre 280 e 420 palavras por aula), dividida em parágrafos claros (usando \\n\\n) contendo:
+   - Abertura direta ao problema prático real do aluno;
+   - Explicação técnica concreta (métricas, ferramentas, conceitos reais, números);
+   - Passo a passo prático numerado (Passo 1, Passo 2, Passo 3) que o aluno consegue executar hoje;
+   - Um exemplo prático realista adaptado ao mercado angolano/lusófono (quando relevante: Kz, Multicaixa Express, WhatsApp Business, Meta/Google/TikTok Ads, etc.);
+   - 1 erro comum que faz perder dinheiro/tempo e 1 tarefa prática imediata no final.
+3. Cada aula deve ter conteúdo 100% único, progressivo e sem repetição entre aulas.
+
+Responda EXCLUSIVAMENTE com um JSON válido (sem markdown fora do JSON) seguindo exatamente o formato:
 {
   "courseTitle": "string",
-  "courseDescription": "string",
+  "courseDescription": "string (descrição rica de 2 a 3 frases)",
   "modules": [
     {
       "title": "Módulo 1: ...",
       "lessons": [
         {
           "title": "Aula 1.1: ...",
-          "durationMinutes": 6,
-          "avatarScript": "Texto completo falado pelo avatar em primeira pessoa, pronto para leitura em teleprompter (120 a 220 palavras), natural em português.",
-          "keyTakeaways": ["Ponto 1", "Ponto 2", "Ponto 3"]
+          "durationMinutes": 10,
+          "avatarScript": "Roteiro completo, profundo e prático de 280 a 420 palavras pronto para o instrutor apresentar ou publicar.",
+          "keyTakeaways": ["Ação prática concreta 1", "Métrica ou regra prática 2", "Checklist ou erro a evitar 3", "Exercício final 4"]
         }
       ]
     }
@@ -186,12 +273,15 @@ Público-alvo: ${input.targetAudience}
 Tom de voz: ${input.tone}
 Quantidade de módulos: ${input.modulesCount}
 Aulas por módulo: ${input.lessonsPerModule}
-Instrutor Virtual (Avatar): ${avatar.name} — ${avatar.role}`;
+Instrutor Virtual (Avatar): ${avatar.name} — ${avatar.role}
+
+Escreva aulas ricas, técnicas e imediatamente aplicáveis — nada superficial ou genérico.`;
 
     const groqResult = await callGroqChatWithFailover({
       apiKey: this.groqApiKey,
       preferredModel: this.groqModel,
-      temperature: 0.6,
+      temperature: 0.65,
+      maxTokens: 8000,
       jsonMode: true,
       messages: [
         { role: 'system', content: systemPrompt },

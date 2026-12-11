@@ -195,20 +195,21 @@ export class WhiteboardService {
         ? 'Français'
         : 'Español';
 
-    const systemPrompt = `Você é um diretor criativo do HOT-M Whiteboard Studio.
-Transforme o pedido em EXATAMENTE ${desiredScenes} cenas visuais ricas para animação em quadro branco / cartoon em ${langLabel}.
+    const systemPrompt = `Você é um diretor criativo e professor sênior do HOT-M Whiteboard Studio.
+Transforme o pedido em EXATAMENTE ${desiredScenes} cenas visuais RICAS, TÉCNICAS e PRÁTICAS para animação em quadro branco / cartoon em ${langLabel}.
+PROIBIDO escrever textos vagos como "vamos falar sobre X". ENSINE DE VERDADE em cada cena com dados, passos práticos, ferramentas reais e exemplos concretos.
 ${input.projectType === 'FULL_COURSE' ? 'Como é um CURSO COMPLETO, cada cena deve representar uma aula/módulo sequencial com título "Aula X: ...".' : ''}
 Responda APENAS com JSON válido no formato:
 {
   "scenes": [
     {
-      "title": "Título curto da cena (máx 45 chars)",
-      "narration": "Texto falado pelo narrador (20 a 45 palavras, natural e no tom pedido)",
+      "title": "Título curto e específico da cena (máx 45 chars)",
+      "narration": "Explicação rica, prática e didática falada pelo narrador (45 a 80 palavras, com exemplo ou passo concreto)",
       "subtitleText": "Legenda concisa para exibição no ecrã",
-      "bullets": ["Ponto 1 (máx 52 chars)", "Ponto 2", "Ponto 3"],
+      "bullets": ["Passo ou dado concreto 1 (máx 54 chars)", "Passo ou métrica 2", "Ação prática ou erro a evitar 3"],
       "illustration": "rocket" | "money" | "chart" | "brain" | "target" | "shield" | "check" | "globe",
       "expression": "happy" | "explaining" | "excited" | "thinking",
-      "durationSeconds": 8
+      "durationSeconds": 10
     }
   ]
 }`;
@@ -229,7 +230,8 @@ Responda APENAS com JSON válido no formato:
 
     const groqRes = await callGroqChatWithFailover({
       apiKey: input.groqApiKey,
-      temperature: 0.55,
+      temperature: 0.6,
+      maxTokens: 4500,
       jsonMode: true,
       messages: [
         { role: 'system', content: systemPrompt },
