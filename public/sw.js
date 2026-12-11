@@ -1,5 +1,5 @@
 // HOT-M Canonical Service Worker (PWA)
-const CACHE_NAME = 'hot-m-cache-v1';
+const CACHE_NAME = 'hot-m-cache-v2';
 const OFFLINE_URL = '/offline';
 
 const PRECACHE_ASSETS = [
@@ -47,9 +47,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Never cache Next.js JS/CSS chunks or API routes to avoid stale deploys
+  if (url.pathname.startsWith('/_next/') || url.pathname.startsWith('/api/')) {
+    return;
+  }
+
   // A. Static assets & Icons: Cache-First with Network fallback
   if (
-    url.pathname.startsWith('/_next/static/') ||
     url.pathname.startsWith('/icons/') ||
     url.pathname.endsWith('.png') ||
     url.pathname.endsWith('.svg') ||

@@ -109,7 +109,10 @@ export default function CreatorProductsPage() {
         /* VISTA MOSAICO */
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {products.map((p) => {
-            const isSaas = p.title.toLowerCase().includes('saas') || p.slug.toLowerCase().includes('saas');
+            const safeTitle = p.title || 'Produto sem título';
+            const safeSlug = p.slug || '';
+            const isSaas = safeTitle.toLowerCase().includes('saas') || safeSlug.toLowerCase().includes('saas');
+            const createdLabel = p.created_at ? new Date(p.created_at).toLocaleDateString('pt-AO') : '—';
             return (
               <div
                 key={p.id}
@@ -148,9 +151,9 @@ export default function CreatorProductsPage() {
                   </div>
 
                   <div className="p-4 space-y-2">
-                    <h3 className="font-black text-base leading-snug line-clamp-2">{p.title}</h3>
+                    <h3 className="font-black text-base leading-snug line-clamp-2">{safeTitle}</h3>
                     <p className="text-[11px] text-slate-500 font-mono line-clamp-1">
-                      slug: {p.slug} &bull; {new Date(p.created_at).toLocaleDateString('pt-AO')}
+                      slug: {safeSlug} &bull; {createdLabel}
                     </p>
                   </div>
                 </div>
@@ -221,7 +224,10 @@ export default function CreatorProductsPage() {
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {products.map((p) => {
-                  const isSaas = p.title.toLowerCase().includes('saas') || p.slug.toLowerCase().includes('saas');
+                  const safeTitle = p.title || 'Produto sem título';
+                  const safeSlug = p.slug || '';
+                  const isSaas = safeTitle.toLowerCase().includes('saas') || safeSlug.toLowerCase().includes('saas');
+                  const createdLabel = p.created_at ? new Date(p.created_at).toLocaleDateString('pt-AO') : '—';
                   return (
                     <tr key={p.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
                       <td className="p-4 max-w-md">
@@ -263,7 +269,7 @@ export default function CreatorProductsPage() {
                         </span>
                       </td>
                       <td className="p-4 text-slate-500 font-mono">
-                        {new Date(p.created_at).toLocaleDateString('pt-AO')}
+                        {createdLabel}
                       </td>
                       <td className="p-4 text-right">
                         <div className="inline-flex items-center gap-1.5 flex-wrap justify-end">
