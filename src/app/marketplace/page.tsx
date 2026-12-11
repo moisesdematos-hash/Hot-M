@@ -13,6 +13,8 @@ interface MarketplaceProduct {
   category: string;
   productType: 'COURSE' | 'DIGITAL_DOWNLOAD';
   isSaas?: boolean;
+  isBundle?: boolean;
+  isFree?: boolean;
   coverImageUrl: string;
   creatorName: string;
   temperature: number;
@@ -46,6 +48,10 @@ export default function HotplaceMarketplacePage() {
   const [viewMode, setViewMode] = useState<'MOSAIC' | 'DETAILS'>('MOSAIC');
   const [selectedProduct, setSelectedProduct] = useState<MarketplaceProduct | null>(null);
   const [isProcessingCheckout, setIsProcessingCheckout] = useState<string | null>(null);
+  const [freeClaimUpsell, setFreeClaimUpsell] = useState<{
+    message: string;
+    upsell: { title: string; slug: string; productId: string; priceLabel: string };
+  } | null>(null);
 
   useEffect(() => {
     async function fetchMarketplaceData() {
@@ -80,6 +86,27 @@ export default function HotplaceMarketplacePage() {
   const handleBuyProduct = async (product: MarketplaceProduct) => {
     setIsProcessingCheckout(product.id);
     try {
+      // Isca Digital Gratuita (0 Kz): libera acesso imediato + mostra Upsell especial!
+      if (product.isFree || Number(product.priceAmountMinor) === 0) {
+        const freeRes = await fetch('/api/v1/marketplace/claim-free', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ productId: product.id }),
+        });
+        if (freeRes.status === 401) {
+          router.push('/auth/signup?redirect=/marketplace');
+          return;
+        }
+        const freeData = await freeRes.json();
+        if (freeRes.ok && freeData.upsell) {
+          setFreeClaimUpsell({
+            message: freeData.message || 'Material gratuito liberado na sua Biblioteca!',
+            upsell: freeData.upsell,
+          });
+          return;
+        }
+      }
+
       const res = await fetch('/api/v1/marketplace/instant-checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -309,6 +336,8 @@ export default function HotplaceMarketplacePage() {
                 className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-orange-500"
               >
                 <option value="ALL">Todos os Formatos</option>
+                <option value="BUNDLE">📦 Combos / Pacotes (Economia)</option>
+                <option value="FREE">🎁 Grátis (0 Kz • Iscas)</option>
                 <option value="COURSE">🎓 Cursos em Vídeo (LMS)</option>
                 <option value="DIGITAL_DOWNLOAD">📘 E-books &amp; Arquivos</option>
                 <option value="SAAS">🚀 Softwares SaaS</option>
@@ -451,9 +480,19 @@ export default function HotplaceMarketplacePage() {
                       type="button"
                       disabled={isProcessingCheckout === item.id}
                       onClick={() => handleBuyProduct(item)}
-                      className="flex-1 px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-black transition disabled:opacity-50"
+                      className={`flex-1 px-4 py-2 rounded-xl text-white text-xs font-black transition disabled:opacity-50 ${
+                        item.isFree
+                          ? 'bg-emerald-600 hover:bg-emerald-700'
+                          : 'bg-orange-600 hover:bg-orange-700'
+                      }`}
                     >
-                      {isProcessingCheckout === item.id ? '...' : 'Comprar'}
+                      {isProcessingCheckout === item.id
+                        ? '...'
+                        : item.isFree
+                          ? '🎁 Baixar Grátis'
+                          : item.isBundle
+                            ? '📦 Comprar Combo'
+                            : 'Comprar'}
                     </button>
                   </div>
                 </div>
@@ -595,13 +634,17 @@ export default function HotplaceMarketplacePage() {
                     <button
                       onClick={() => handleBuyProduct(item)}
                       disabled={isProcessingCheckout === item.id}
-                      className="w-full py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-xs font-bold text-white shadow-sm transition flex items-center justify-center gap-1.5"
+                      className={`w-full py-2.5 rounded-xl text-xs font-bold text-white shadow-sm transition flex items-center justify-center gap-1.5 ${
+                        item.isFree
+                          ? 'bg-emerald-600 hover:bg-emerald-500'
+                          : 'bg-orange-600 hover:bg-orange-500'
+                      }`}
                     >
                       {isProcessingCheckout === item.id ? (
                         <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
                       ) : (
                         <>
-                          <span>Comprar</span>
+                          <span>{item.isFree ? '🎁 Baixar Grátis' : item.isBundle ? '📦 Comprar Combo' : 'Comprar'}</span>
                           <span>&rarr;</span>
                         </>
                       )}
@@ -706,13 +749,17 @@ export default function HotplaceMarketplacePage() {
                 <button
                   onClick={() => handleBuyProduct(selectedProduct)}
                   disabled={isProcessingCheckout === selectedProduct.id}
-                  className="flex-1 sm:flex-none px-6 py-3 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold shadow-lg shadow-orange-600/30 transition flex items-center justify-center gap-2 disabled:opacity-60"
+                  className={`flex-1 sm:flex-none px-6 py-3 rounded-xl text-white text-xs font-bold shadow-lg transition flex items-center justify-center gap-2 disabled:opacity-60 ${
+                    selectedProduct.isFree
+                      ? 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/30'
+                      : 'bg-orange-600 hover:bg-orange-500 shadow-orange-600/30'
+                  }`}
                 >
                   {isProcessingCheckout === selectedProduct.id ? (
-                    <span>Abrindo Checkout...</span>
+                    <span>{selectedProduct.isFree ? 'Liberando Acesso...' : 'Abrindo Checkout...'}</span>
                   ) : (
                     <>
-                      <span>Comprar</span>
+                      <span>{selectedProduct.isFree ? '🎁 Baixar Grátis Agora' : selectedProduct.isBundle ? '📦 Comprar Combo' : 'Comprar'}</span>
                       <span>&rarr;</span>
                     </>
                   )}
@@ -767,6 +814,84 @@ export default function HotplaceMarketplacePage() {
           </div>
         </div>
       </footer>
+
+      {/* 8. Modal de Acesso Gratuito Liberado + Oferta Especial (Upsell Imediato) */}
+      {freeClaimUpsell && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="relative w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-emerald-500/40 shadow-2xl p-6 sm:p-8 space-y-6">
+            <button
+              type="button"
+              onClick={() => setFreeClaimUpsell(null)}
+              className="absolute top-4 right-4 w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white flex items-center justify-center text-sm font-bold"
+            >
+              ✕
+            </button>
+
+            <div className="text-center space-y-2">
+              <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-3xl shadow-inner">
+                🎁
+              </div>
+              <span className="inline-block px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
+                Acesso Gratuito Liberado!
+              </span>
+              <h3 className="text-xl font-black text-slate-900 dark:text-white">
+                {freeClaimUpsell.message}
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                O seu material gratuito já está disponível na sua Biblioteca pessoal.
+              </p>
+            </div>
+
+            {/* Bloco de Upsell Especial */}
+            <div className="p-5 rounded-2xl bg-gradient-to-br from-orange-50 via-amber-50 to-white dark:from-orange-950/40 dark:via-slate-900 dark:to-slate-900 border-2 border-orange-400/60 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-black uppercase tracking-widest text-orange-600 dark:text-orange-400">
+                  🔥 Oferta Única de Boas-Vindas (Combo)
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-orange-600 text-white text-[10px] font-black">
+                  ECONOMIZE ATÉ 55%
+                </span>
+              </div>
+              <h4 className="text-base font-black text-slate-900 dark:text-white leading-snug">
+                {freeClaimUpsell.upsell.title}
+              </h4>
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                Leve o pacote completo agora com desconto exclusivo e pagamento imediato via Multicaixa Express, Referência, PayPay ou PayPal.
+              </p>
+              <div className="flex items-center justify-between pt-2">
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-slate-400 block">Preço Especial do Combo</span>
+                  <span className="text-xl font-black text-orange-600 dark:text-orange-400">
+                    {freeClaimUpsell.upsell.priceLabel}
+                  </span>
+                </div>
+                <Link
+                  href={`/checkout/direct?productId=${encodeURIComponent(freeClaimUpsell.upsell.productId)}`}
+                  className="px-5 py-3 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-black shadow-lg shadow-orange-600/30 transition"
+                >
+                  Aproveitar Oferta &rarr;
+                </Link>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
+              <Link
+                href="/library"
+                className="w-full sm:w-auto text-center px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition"
+              >
+                📚 Abrir na Minha Biblioteca
+              </Link>
+              <button
+                type="button"
+                onClick={() => setFreeClaimUpsell(null)}
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              >
+                Continuar no Hotplace
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

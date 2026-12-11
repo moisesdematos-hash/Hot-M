@@ -11,6 +11,8 @@ export interface MarketplaceProduct {
   category: string;
   productType: 'COURSE' | 'DIGITAL_DOWNLOAD';
   isSaas?: boolean;
+  isBundle?: boolean;
+  isFree?: boolean;
   coverImageUrl: string;
   creatorName: string;
   creatorAvatar?: string;
@@ -299,10 +301,18 @@ export async function GET(request: Request) {
           const offers = (p.offers as unknown as OfferItem[]) || [];
           const activeOffer = offers.find((o) => o.is_active && o.is_default) || offers[0];
           const priceObj = activeOffer?.prices?.[0];
-          const rawAmountMinor = priceObj?.amount_minor || '2500000';
+          const rawAmountMinor = priceObj?.amount_minor !== undefined ? String(priceObj.amount_minor) : '2500000';
           const currency = priceObj?.currency || 'AOA';
           const major = Number(rawAmountMinor) / 100;
-          const formatted = `${major.toLocaleString('pt-AO')} ${currency === 'AOA' ? 'Kz' : currency}`;
+          const isFree =
+            Number(rawAmountMinor) === 0 ||
+            p.title.toLowerCase().includes('[grátis]') ||
+            p.slug.toLowerCase().startsWith('gratis-');
+          const isBundle =
+            p.title.toLowerCase().includes('[combo') || p.slug.toLowerCase().startsWith('combo-');
+          const formatted = isFree
+            ? 'GRÁTIS'
+            : `${major.toLocaleString('pt-AO')} ${currency === 'AOA' ? 'Kz' : currency}`;
           const profile = p.user_profiles as unknown as { full_name?: string } | null;
           const isSponsored = activeSponsoredIds.has(p.id);
           const isSaas =
@@ -353,6 +363,8 @@ export async function GET(request: Request) {
             category: inferredCategory,
             productType: (p.product_type === 'COURSE' ? 'COURSE' : 'DIGITAL_DOWNLOAD') as 'COURSE' | 'DIGITAL_DOWNLOAD',
             isSaas,
+            isBundle,
+            isFree,
             coverImageUrl: p.cover_image_url || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=80',
             creatorName: profile?.full_name || 'Produtor HOT-M',
             temperature: computedTemp,
@@ -365,6 +377,10 @@ export async function GET(request: Request) {
             guaranteeDays: 7,
             badge: isSponsored
               ? '⭐ PATROCINADO'
+              : isFree
+              ? '🎁 GRÁTIS (0 KZ)'
+              : isBundle
+              ? '📦 COMBO ECONOMIA'
               : isSaas
               ? '🚀 SAAS ASSINATURA'
               : salesCount >= 5
@@ -413,10 +429,14 @@ export async function GET(request: Request) {
       allProducts = allProducts.filter((p) => p.category === category);
     }
 
-    // 3. Filtrar por tipo (suporta SAAS!)
+    // 3. Filtrar por tipo (suporta SAAS, BUNDLE e FREE!)
     if (productType && productType !== 'ALL') {
       if (productType === 'SAAS') {
         allProducts = allProducts.filter((p) => Boolean(p.isSaas));
+      } else if (productType === 'BUNDLE') {
+        allProducts = allProducts.filter((p) => Boolean(p.isBundle));
+      } else if (productType === 'FREE') {
+        allProducts = allProducts.filter((p) => Boolean(p.isFree));
       } else {
         allProducts = allProducts.filter((p) => p.productType === productType);
       }

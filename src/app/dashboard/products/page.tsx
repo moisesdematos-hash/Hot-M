@@ -19,8 +19,37 @@ export default function CreatorProductsPage() {
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [viewMode, setViewMode] = useState<'MOSAIC' | 'DETAILS'>('MOSAIC');
   const [chartProduct, setChartProduct] = useState<{ id: string; title: string } | null>(null);
+  const [preparingId, setPreparingId] = useState<string | null>(null);
+  const [prepareNotice, setPrepareNotice] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  async function handleAutoPrepare(productId: string, productTitle: string) {
+    if (
+      !confirm(
+        `Preparar "${productTitle}" automaticamente em 1 clique?\n\nA IA vai:\n1. Criar e publicar a Página de Vendas (/p/[slug])\n2. Gerar o E-book/Guia Oficial e vincular à entrega privada pós-compra.`
+      )
+    ) {
+      return;
+    }
+    setPreparingId(productId);
+    setError(null);
+    setPrepareNotice(null);
+    try {
+      const res = await fetch('/api/v1/ai-studio/auto-prepare-product', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erro ao preparar produto');
+      setPrepareNotice(data.message || `⚡ "${productTitle}" preparado com sucesso!`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao preparar produto');
+    } finally {
+      setPreparingId(null);
+    }
+  }
 
   useEffect(() => {
     async function loadProducts() {
@@ -89,7 +118,12 @@ export default function CreatorProductsPage() {
 
       {error && (
         <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 text-sm">
-          {error}
+          ⚠️ {error}
+        </div>
+      )}
+      {prepareNotice && (
+        <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-sm font-semibold">
+          {prepareNotice}
         </div>
       )}
 
@@ -161,19 +195,28 @@ export default function CreatorProductsPage() {
                 </div>
 
                 <div className="px-4 pb-4 pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-3 gap-1.5">
                     <button
                       type="button"
-                      onClick={() => setChartProduct({ id: p.id, title: p.title })}
-                      className="w-full py-2 rounded-xl bg-slate-900 dark:bg-cyan-600 hover:bg-slate-800 dark:hover:bg-cyan-500 text-white text-xs font-bold transition"
+                      disabled={preparingId === p.id}
+                      onClick={() => handleAutoPrepare(p.id, safeTitle)}
+                      className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition disabled:opacity-50"
+                      title="Gera Página de Vendas + E-book de entrega em 1 clique"
                     >
-                      📈 Gráfico de Vendas
+                      {preparingId === p.id ? '⚡...' : '⚡ Preparar'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setChartProduct({ id: p.id, title: safeTitle })}
+                      className="w-full py-2 rounded-xl bg-slate-900 dark:bg-cyan-600 hover:bg-slate-800 dark:hover:bg-cyan-500 text-white text-[11px] font-bold transition"
+                    >
+                      📈 Gráfico
                     </button>
                     <Link
                       href={`/dashboard/products/${p.id}/edit`}
-                      className="w-full py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold text-center transition"
+                      className="w-full py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-[11px] font-bold text-center transition"
                     >
-                      ✏️ Editar &amp; Preço
+                      ✏️ Editar
                     </Link>
                   </div>
 
