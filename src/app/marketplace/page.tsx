@@ -6,14 +6,20 @@ import { useRouter } from 'next/navigation';
 
 interface MarketplaceProduct {
   id: string;
+  rank?: number;
   title: string;
   slug: string;
   description: string;
   category: string;
   productType: 'COURSE' | 'DIGITAL_DOWNLOAD';
+  isSaas?: boolean;
   coverImageUrl: string;
   creatorName: string;
   temperature: number;
+  blueprintScore?: number;
+  salesCount?: number;
+  affiliateCommissionPercent?: number;
+  affiliateProgramId?: string;
   rating: number;
   reviewCount: number;
   guaranteeDays: number;
@@ -263,6 +269,29 @@ export default function HotplaceMarketplacePage() {
           </button>
         </div>
 
+        {/* Abas de Ranking Estilo Hotmart (#1 Mais Vendido -> Último) */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
+          {[
+            { id: 'trending', label: '🔥 Mais Quentes (°C)' },
+            { id: 'bestsellers', label: '🏆 Mais Vendidos (#1 → Último)' },
+            { id: 'rating', label: '⭐ Mais Queridos' },
+            { id: 'commission', label: '🤝 Maior Comissão Afiliados' },
+            { id: 'newest', label: '🆕 Mais Recentes' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setSortBy(tab.id)}
+              className={`px-3.5 py-2 rounded-xl text-xs font-black whitespace-nowrap transition ${
+                sortBy === tab.id
+                  ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow'
+                  : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-orange-400'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
         {/* Barra de Formato e Ordenação */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
           <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -279,8 +308,9 @@ export default function HotplaceMarketplacePage() {
                 className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-orange-500"
               >
                 <option value="ALL">Todos os Formatos</option>
-                <option value="COURSE">Cursos em Vídeo (LMS)</option>
-                <option value="DIGITAL_DOWNLOAD">E-books & Arquivos</option>
+                <option value="COURSE">🎓 Cursos em Vídeo (LMS)</option>
+                <option value="DIGITAL_DOWNLOAD">📘 E-books &amp; Arquivos</option>
+                <option value="SAAS">🚀 Softwares SaaS</option>
               </select>
             </div>
 
@@ -293,7 +323,10 @@ export default function HotplaceMarketplacePage() {
                 className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-orange-500"
               >
                 <option value="trending">🔥 Mais Quentes (150°)</option>
+                <option value="bestsellers">🏆 Mais Vendidos (#1 → Último)</option>
                 <option value="rating">⭐ Mais Bem Avaliados</option>
+                <option value="commission">🤝 Maior Comissão Afiliados</option>
+                <option value="newest">🆕 Mais Recentes</option>
                 <option value="price_asc">Menor Preço</option>
                 <option value="price_desc">Maior Preço</option>
               </select>
@@ -344,10 +377,39 @@ export default function HotplaceMarketplacePage() {
                       className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
                     />
 
-                    {/* Temperatura Hotmart */}
-                    <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-black bg-black/75 text-orange-400 backdrop-blur-md flex items-center gap-1 shadow-sm">
-                      <span>🔥</span>
-                      <span>{item.temperature}°</span>
+                    {/* Posição no Ranking + Temperatura Hotmart */}
+                    <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                      {item.rank && (
+                        <span
+                          className={`px-2 py-1 rounded-full text-[11px] font-black shadow-sm ${
+                            item.rank === 1
+                              ? 'bg-amber-400 text-slate-950'
+                              : item.rank === 2
+                              ? 'bg-slate-200 text-slate-900'
+                              : item.rank === 3
+                              ? 'bg-orange-400 text-slate-950'
+                              : 'bg-slate-900/80 text-white backdrop-blur-md'
+                          }`}
+                        >
+                          #{item.rank}
+                        </span>
+                      )}
+                      <div className="px-2.5 py-1 rounded-full text-[11px] font-black bg-black/75 text-orange-400 backdrop-blur-md flex items-center gap-1 shadow-sm">
+                        <span>🔥</span>
+                        <span>{item.temperature}°</span>
+                      </div>
+                    </div>
+
+                    {/* Métricas Hotmart (Blueprint + Vendas + Comissão) na base da capa */}
+                    <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between gap-1.5 text-[10px] font-bold">
+                      <span className="px-2 py-0.5 rounded-md bg-black/70 text-white backdrop-blur-sm">
+                        {item.salesCount ?? 0} vendas &bull; Blueprint {item.blueprintScore ?? 90}%
+                      </span>
+                      {item.affiliateCommissionPercent ? (
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-600/90 text-white">
+                          🤝 {item.affiliateCommissionPercent}% Afiliado
+                        </span>
+                      ) : null}
                     </div>
 
                     {/* Badge do Produto */}

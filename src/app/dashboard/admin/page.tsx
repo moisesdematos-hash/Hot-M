@@ -56,14 +56,35 @@ interface AdminRefund {
   created_at?: string;
 }
 
+interface AdminRankedProduct {
+  rank: number;
+  id: string;
+  title: string;
+  slug: string;
+  productType: string;
+  isSaas: boolean;
+  status: string;
+  creatorName: string;
+  creatorEmail: string;
+  salesCount: number;
+  refundCount: number;
+  revenueMajor: string;
+  temperature: number;
+  rating: number;
+  reviewCount: number;
+  blueprintScore: number;
+  affiliateCommissionPercent: number;
+}
+
 export default function AdminOperationsPage() {
   const [metrics, setMetrics] = useState<PlatformMetrics | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [settings, setSettings] = useState<PlatformSetting[]>([]);
   const [withdrawals, setWithdrawals] = useState<AdminWithdrawal[]>([]);
   const [refunds, setRefunds] = useState<AdminRefund[]>([]);
+  const [rankedProducts, setRankedProducts] = useState<AdminRankedProduct[]>([]);
   const [userSearch, setUserSearch] = useState('');
-  const [activeTab, setActiveTab] = useState<'METRICS' | 'USERS' | 'WITHDRAWALS' | 'REFUNDS' | 'SETTINGS'>('METRICS');
+  const [activeTab, setActiveTab] = useState<'METRICS' | 'RANKING' | 'USERS' | 'WITHDRAWALS' | 'REFUNDS' | 'SETTINGS'>('METRICS');
   const [processingId, setProcessingId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -77,12 +98,13 @@ export default function AdminOperationsPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const [metricsRes, usersRes, settingsRes, wdRes, refRes] = await Promise.all([
+      const [metricsRes, usersRes, settingsRes, wdRes, refRes, rankRes] = await Promise.all([
         fetch('/api/v1/admin/analytics'),
         fetch(`/api/v1/admin/users${userSearch ? `?search=${encodeURIComponent(userSearch)}` : ''}`),
         fetch('/api/v1/admin/settings'),
         fetch('/api/v1/finance/withdrawals?scope=admin'),
         fetch('/api/v1/finance/refunds'),
+        fetch('/api/v1/admin/products-ranking'),
       ]);
 
       const metricsData = await metricsRes.json();
@@ -90,6 +112,7 @@ export default function AdminOperationsPage() {
       const settingsData = await settingsRes.json();
       const wdData = await wdRes.json().catch(() => ({}));
       const refData = await refRes.json().catch(() => ({}));
+      const rankData = await rankRes.json().catch(() => ({}));
 
       if (metricsRes.ok) setMetrics(metricsData.metrics);
       else setError(metricsData.error);
@@ -98,6 +121,7 @@ export default function AdminOperationsPage() {
       if (settingsRes.ok) setSettings(settingsData.settings || []);
       if (wdRes.ok) setWithdrawals(wdData.withdrawals || []);
       if (refRes.ok) setRefunds(refData.refundRequests || []);
+      if (rankRes.ok) setRankedProducts(rankData.products || []);
     } catch {
       setError('Falha de comunicação com o servidor de administração');
     } finally {
@@ -256,9 +280,10 @@ export default function AdminOperationsPage() {
         )}
 
         {/* Futuristic Segmented Tabs */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 p-1.5 rounded-2xl bg-slate-900/80 border border-slate-800/80 backdrop-blur-md">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 p-1.5 rounded-2xl bg-slate-900/80 border border-slate-800/80 backdrop-blur-md">
           {[
-            { id: 'METRICS' as const, label: '📊 Telemetria & KPIs' },
+            { id: 'METRICS' as const, label: '📊 Telemetria' },
+            { id: 'RANKING' as const, label: `🏆 Ranking (${rankedProducts.length})` },
             { id: 'USERS' as const, label: `👥 Utilizadores (${users.length})` },
             { id: 'WITHDRAWALS' as const, label: `💸 Saques (${withdrawals.length})` },
             { id: 'REFUNDS' as const, label: `↩️ Reembolsos (${refunds.length})` },
@@ -398,6 +423,100 @@ export default function AdminOperationsPage() {
                 </div>
               </div>
             </div>
+          </div>
+        ) : activeTab === 'RANKING' ? (
+          <div className="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-black text-white">
+                  🏆 Ranking Global de Produtos — Do #1 Mais Vendido até ao Último ({rankedProducts.length})
+                </h2>
+                <p className="text-xs text-slate-400">
+                  Controlo estilo Hotmart: Temperatura (°C), Vendas Reais, GMV, Blueprint % e Estado de cada produto/SaaS da plataforma.
+                </p>
+              </div>
+              <Link
+                href="/marketplace"
+                target="_blank"
+                className="px-3.5 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold whitespace-nowrap"
+              >
+                🔥 Ver Ranking Público
+              </Link>
+            </div>
+
+            {rankedProducts.length === 0 ? (
+              <p className="text-xs text-slate-400">Nenhum produto cadastrado na plataforma.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-950/80 uppercase text-slate-400 font-bold border-b border-slate-800">
+                    <tr>
+                      <th className="p-3">#</th>
+                      <th className="p-3">Produto / SaaS</th>
+                      <th className="p-3">Produtor</th>
+                      <th className="p-3">Temp.</th>
+                      <th className="p-3">Vendas</th>
+                      <th className="p-3">GMV (AOA)</th>
+                      <th className="p-3">Blueprint</th>
+                      <th className="p-3">Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/80">
+                    {rankedProducts.map((p) => (
+                      <tr key={p.id} className="hover:bg-slate-800/40 transition">
+                        <td className="p-3">
+                          <span
+                            className={`inline-flex items-center justify-center w-7 h-7 rounded-full text-[11px] font-black ${
+                              p.rank === 1
+                                ? 'bg-amber-400 text-slate-950'
+                                : p.rank === 2
+                                ? 'bg-slate-200 text-slate-900'
+                                : p.rank === 3
+                                ? 'bg-orange-400 text-slate-950'
+                                : 'bg-slate-800 text-slate-300'
+                            }`}
+                          >
+                            #{p.rank}
+                          </span>
+                        </td>
+                        <td className="p-3">
+                          <div className="font-bold text-white line-clamp-1">{p.title}</div>
+                          <div className="text-[10px] text-slate-400">
+                            {p.isSaas ? '🚀 SAAS' : p.productType} &bull; slug: {p.slug}
+                          </div>
+                        </td>
+                        <td className="p-3 text-slate-300">
+                          <div>{p.creatorName}</div>
+                          <div className="text-[10px] text-slate-500">{p.creatorEmail}</div>
+                        </td>
+                        <td className="p-3 font-black text-orange-400">🔥 {p.temperature}°</td>
+                        <td className="p-3 font-black text-cyan-400">
+                          {p.salesCount}
+                          {p.refundCount > 0 && (
+                            <span className="text-rose-400 font-normal ml-1">(-{p.refundCount})</span>
+                          )}
+                        </td>
+                        <td className="p-3 font-black text-emerald-400">
+                          {Number(p.revenueMajor).toLocaleString('pt-AO', { minimumFractionDigits: 2 })} Kz
+                        </td>
+                        <td className="p-3 font-mono text-slate-300">{p.blueprintScore}%</td>
+                        <td className="p-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                              p.status === 'PUBLISHED'
+                                ? 'bg-emerald-500/15 text-emerald-300'
+                                : 'bg-slate-800 text-slate-400'
+                            }`}
+                          >
+                            {p.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         ) : activeTab === 'USERS' ? (
           <div className="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4">

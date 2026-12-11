@@ -4,15 +4,21 @@ import { SponsorshipService } from '@/modules/marketing/sponsorship-service';
 
 export interface MarketplaceProduct {
   id: string;
+  rank?: number;
   title: string;
   slug: string;
   description: string;
   category: string;
   productType: 'COURSE' | 'DIGITAL_DOWNLOAD';
+  isSaas?: boolean;
   coverImageUrl: string;
   creatorName: string;
   creatorAvatar?: string;
-  temperature: number; // Ex: 150 graus Hotmart
+  temperature: number; // 0 a 150 graus Hotmart
+  blueprintScore?: number; // 0 a 100% qualidade da ficha
+  salesCount?: number;
+  affiliateCommissionPercent?: number;
+  affiliateProgramId?: string;
   rating: number;
   reviewCount: number;
   guaranteeDays: number;
@@ -24,6 +30,7 @@ export interface MarketplaceProduct {
   features: string[];
   modulesCount?: number;
   durationHours?: number;
+  createdAt?: string;
   isCurated?: boolean;
   isSponsored?: boolean;
 }
@@ -237,6 +244,56 @@ export async function GET(request: Request) {
         .order('created_at', { ascending: false });
 
       if (!error && data) {
+        const productIds = data.map((p) => p.id);
+        const salesAllMap = new Map<string, number>();
+        const sales30dMap = new Map<string, number>();
+        const ratingMap = new Map<string, { sum: number; count: number }>();
+        const affMap = new Map<string, { percent: number; programId: string }>();
+
+        if (productIds.length > 0) {
+          const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+
+          const [itemsRes, reviewsRes, affRes] = await Promise.all([
+            supabase
+              .from('order_items')
+              .select('product_id, quantity, orders!inner(status, created_at)')
+              .in('product_id', productIds),
+            supabase
+              .from('product_reviews')
+              .select('product_id, rating')
+              .in('product_id', productIds),
+            supabase
+              .from('affiliate_programs')
+              .select('id, product_id, commission_percent, is_active')
+              .in('product_id', productIds)
+              .eq('is_active', true),
+          ]);
+
+          for (const row of itemsRes.data || []) {
+            const ord = Array.isArray(row.orders) ? row.orders[0] : row.orders;
+            if (!ord || ord.status !== 'PAID') continue;
+            const qty = Number(row.quantity || 1);
+            salesAllMap.set(row.product_id, (salesAllMap.get(row.product_id) || 0) + qty);
+            if (ord.created_at && ord.created_at >= thirtyDaysAgo) {
+              sales30dMap.set(row.product_id, (sales30dMap.get(row.product_id) || 0) + qty);
+            }
+          }
+
+          for (const rev of reviewsRes.data || []) {
+            const cur = ratingMap.get(rev.product_id) || { sum: 0, count: 0 };
+            cur.sum += Number(rev.rating || 0);
+            cur.count += 1;
+            ratingMap.set(rev.product_id, cur);
+          }
+
+          for (const af of affRes.data || []) {
+            affMap.set(af.product_id, {
+              percent: Number(af.commission_percent || 0),
+              programId: af.id,
+            });
+          }
+        }
+
         dbProducts = data.map((p) => {
           type OfferItem = { id: string; is_default: boolean; is_active: boolean; prices?: Array<{ amount_minor: string; currency: string }> };
           const offers = (p.offers as unknown as OfferItem[]) || [];
@@ -248,25 +305,76 @@ export async function GET(request: Request) {
           const formatted = `${major.toLocaleString('pt-AO')} ${currency === 'AOA' ? 'Kz' : currency}`;
           const profile = p.user_profiles as unknown as { full_name?: string } | null;
           const isSponsored = activeSponsoredIds.has(p.id);
+          const isSaas =
+            p.title.toLowerCase().includes('saas') || p.slug.toLowerCase().includes('saas');
+
+          const salesCount = salesAllMap.get(p.id) || 0;
+          const sales30d = sales30dMap.get(p.id) || 0;
+          const revInfo = ratingMap.get(p.id);
+          const avgRating = revInfo && revInfo.count > 0 ? Number((revInfo.sum / revInfo.count).toFixed(1)) : 5.0;
+          const reviewCount = revInfo?.count || 0;
+          const aff = affMap.get(p.id);
+
+          // Hotmart-style Blueprint Completeness (0-100%)
+          let blueprint = 40;
+          if (p.cover_image_url) blueprint += 20;
+          if (p.description && p.description.length >= 60) blueprint += 20;
+          if (activeOffer) blueprint += 20;
+
+          // Hotmart-style Temperature (0° to 150°)
+          const computedTemp = Math.min(
+            150,
+            Math.max(
+              15,
+              sales30d * 10 +
+                salesCount * 3 +
+                Math.round(avgRating * 4) +
+                (aff ? 10 : 0) +
+                (isSponsored ? 30 : 0)
+            )
+          );
+
+          const inferredCategory =
+            p.title.toLowerCase().includes('tráfego') || p.title.toLowerCase().includes('whatsapp') || p.title.toLowerCase().includes('viral')
+              ? 'MARKETING'
+              : p.title.toLowerCase().includes('finança') || p.title.toLowerCase().includes('bodiva') || p.title.toLowerCase().includes('contabilidade')
+              ? 'FINANCE'
+              : p.title.toLowerCase().includes('ia') || p.title.toLowerCase().includes('full stack') || p.title.toLowerCase().includes('excel') || isSaas
+              ? 'TECH'
+              : p.title.toLowerCase().includes('inglês')
+              ? 'EDUCATION'
+              : 'BUSINESS';
 
           return {
             id: p.id,
             title: p.title,
             slug: p.slug,
             description: p.description || 'Produto oficial HOT-M disponível com entrega instantânea.',
-            category: 'BUSINESS',
+            category: inferredCategory,
             productType: (p.product_type === 'COURSE' ? 'COURSE' : 'DIGITAL_DOWNLOAD') as 'COURSE' | 'DIGITAL_DOWNLOAD',
+            isSaas,
             coverImageUrl: p.cover_image_url || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=80',
             creatorName: profile?.full_name || 'Produtor HOT-M',
-            temperature: isSponsored ? 200 : 100,
-            rating: 5.0,
-            reviewCount: 1,
+            temperature: computedTemp,
+            blueprintScore: blueprint,
+            salesCount,
+            affiliateCommissionPercent: aff?.percent,
+            affiliateProgramId: aff?.programId,
+            rating: avgRating,
+            reviewCount,
             guaranteeDays: 7,
-            badge: isSponsored ? '⭐ PATROCINADO' : '🔥 NOVO NO HOTPLACE',
+            badge: isSponsored
+              ? '⭐ PATROCINADO'
+              : isSaas
+              ? '🚀 SAAS ASSINATURA'
+              : salesCount >= 5
+              ? `🔥 MAIS QUENTE (${computedTemp}°)`
+              : '✨ OFICIAL HOT-M',
             priceAmountMinor: rawAmountMinor,
             priceFormatted: formatted,
             currency,
             offerId: activeOffer?.id,
+            createdAt: p.created_at,
             features: [
               'Acesso imediato pós-pagamento Multicaixa',
               'Garantia de 7 dias com devolução total',
@@ -305,25 +413,39 @@ export async function GET(request: Request) {
       allProducts = allProducts.filter((p) => p.category === category);
     }
 
-    // 3. Filtrar por tipo
+    // 3. Filtrar por tipo (suporta SAAS!)
     if (productType && productType !== 'ALL') {
-      allProducts = allProducts.filter((p) => p.productType === productType);
+      if (productType === 'SAAS') {
+        allProducts = allProducts.filter((p) => Boolean(p.isSaas));
+      } else {
+        allProducts = allProducts.filter((p) => p.productType === productType);
+      }
     }
 
-    // 4. Ordenação (1º Patrocinados, 2º Produtos Reais do Banco, 3º Vitrine de Demonstração)
+    // 4. Ordenação Hotmart (Mais Vendidos #1 -> Último, Mais Quentes, Mais Queridos, Comissão, Recentes, Preço)
     allProducts.sort((a, b) => {
-      if (a.isSponsored && !b.isSponsored) return -1;
-      if (!a.isSponsored && b.isSponsored) return 1;
+      if (sort !== 'bestsellers' && sort !== 'price_asc' && sort !== 'price_desc' && sort !== 'newest') {
+        if (a.isSponsored && !b.isSponsored) return -1;
+        if (!a.isSponsored && b.isSponsored) return 1;
+      }
 
       const aIsReal = !a.isCurated;
       const bIsReal = !b.isCurated;
       if (aIsReal && !bIsReal) return -1;
       if (!aIsReal && bIsReal) return 1;
 
-      if (sort === 'trending') {
+      if (sort === 'bestsellers') {
+        const diff = (b.salesCount || 0) - (a.salesCount || 0);
+        if (diff !== 0) return diff;
+        return b.temperature - a.temperature;
+      } else if (sort === 'trending') {
         return b.temperature - a.temperature;
       } else if (sort === 'rating') {
         return b.rating - a.rating;
+      } else if (sort === 'commission') {
+        return (b.affiliateCommissionPercent || 0) - (a.affiliateCommissionPercent || 0);
+      } else if (sort === 'newest') {
+        return (b.createdAt || '').localeCompare(a.createdAt || '');
       } else if (sort === 'price_asc') {
         return Number(a.priceAmountMinor) - Number(b.priceAmountMinor);
       } else if (sort === 'price_desc') {
@@ -331,6 +453,12 @@ export async function GET(request: Request) {
       }
       return 0;
     });
+
+    // Atribui posição exata no ranking (#1 até ao último produto)
+    allProducts = allProducts.map((p, idx) => ({
+      ...p,
+      rank: idx + 1,
+    }));
 
     return NextResponse.json({
       success: true,
