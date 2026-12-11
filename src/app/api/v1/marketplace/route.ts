@@ -282,8 +282,13 @@ export async function GET(request: Request) {
       dbProducts = [];
     }
 
-    // Combinar produtos do banco com o catálogo curado
-    let allProducts = [...dbProducts, ...CURATED_SHOWCASE_PRODUCTS];
+    // Combinar produtos do banco com o catálogo curado sem duplicados (produtos reais substituem os de demonstração)
+    const dbIds = new Set(dbProducts.map((p) => p.id));
+    const dbSlugs = new Set(dbProducts.map((p) => p.slug));
+    const remainingCurated = CURATED_SHOWCASE_PRODUCTS.filter(
+      (c) => !dbIds.has(c.id) && !dbSlugs.has(c.slug)
+    );
+    let allProducts = [...dbProducts, ...remainingCurated];
 
     // 1. Filtrar por busca (search)
     if (search) {
