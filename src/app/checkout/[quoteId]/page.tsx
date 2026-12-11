@@ -88,6 +88,8 @@ export default function CheckoutPage({
   const [isUpdatingQuote, setIsUpdatingQuote] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [couponInput, setCouponInput] = useState('');
+  const [couponError, setCouponError] = useState<string | null>(null);
 
   const handleCurrencyChange = async (targetCurr: 'AOA' | 'USD' | 'EUR' | 'BRL') => {
     setDisplayCurrency(targetCurr);
@@ -220,6 +222,37 @@ export default function CheckoutPage({
       window.history.replaceState(null, '', `/checkout/${data.quote.quoteId}`);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Falha ao atualizar valor com o Order Bump');
+    } finally {
+      setIsUpdatingQuote(false);
+    }
+  };
+
+  const handleApplyCoupon = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quote || !couponInput.trim()) return;
+    setCouponError(null);
+    setIsUpdatingQuote(true);
+
+    try {
+      const res = await fetch('/api/v1/pricing/quote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          offerId: quote.offerId,
+          currency: quote.currency,
+          couponCode: couponInput.trim().toUpperCase(),
+          orderBumpOfferIds: selectedBumpOfferIds,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Cupom inválido ou expirado');
+      }
+      setQuote(data.quote);
+      setCouponInput('');
+      window.history.replaceState(null, '', `/checkout/${data.quote.quoteId}`);
+    } catch (err: unknown) {
+      setCouponError(err instanceof Error ? err.message : 'Cupom inválido');
     } finally {
       setIsUpdatingQuote(false);
     }
@@ -441,6 +474,27 @@ export default function CheckoutPage({
               </div>
             </div>
           </div>
+
+          {/* Cupom de Desconto */}
+          <form onSubmit={handleApplyCoupon} className="pt-2 space-y-1.5">
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={couponInput}
+                onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                placeholder="Tem um cupom de desconto? Ex: BEMVINDO20"
+                className="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-xs font-mono uppercase focus:outline-none focus:ring-2 focus:ring-orange-500"
+              />
+              <button
+                type="submit"
+                disabled={isUpdatingQuote || !couponInput.trim()}
+                className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold transition disabled:opacity-40"
+              >
+                Aplicar
+              </button>
+            </div>
+            {couponError && <p className="text-xs text-red-500 font-medium">⚠️ {couponError}</p>}
+          </form>
 
           <button
             onClick={handleCreateOrder}

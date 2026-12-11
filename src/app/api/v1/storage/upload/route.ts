@@ -1,0 +1,110 @@
+import { NextResponse } from 'next/server';
+import crypto from 'crypto';
+import { createServerSupabaseClient } from '@/core/database/supabase-server';
+import { createAdminSupabaseClient } from '@/core/database/supabase-admin';
+import { AuthService } from '@/modules/auth/auth-service';
+
+const ALLOWED_BUCKETS = ['product_covers', 'digital_assets'] as const;
+type AllowedBucket = (typeof ALLOWED_BUCKETS)[number];
+
+const MAX_COVER_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_ASSET_BYTES = 50 * 1024 * 1024; // 50 MB
+
+function sanitizeFilename(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .toLowerCase();
+}
+
+export async function POST(request: Request) {
+  try {
+    const supabase = await createServerSupabaseClient();
+    const authService = new AuthService(supabase);
+    const session = await authService.getCurrentSession();
+
+    if (!session) {
+      return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
+    }
+
+    const formData = await request.formData();
+    const file = formData.get('file');
+    const rawBucket = String(formData.get('bucket') || 'digital_assets') as AllowedBucket;
+
+    if (!ALLOWED_BUCKETS.includes(rawBucket)) {
+      return NextResponse.json(
+        { error: 'Bucket inválido. Use product_covers ou digital_assets.' },
+        { status: 400 }
+      );
+    }
+
+    if (!(file instanceof File)) {
+      return NextResponse.json({ error: 'Nenhum arquivo enviado.' }, { status: 400 });
+    }
+
+    const maxSize = rawBucket === 'product_covers' ? MAX_COVER_BYTES : MAX_ASSET_BYTES;
+    if (file.size > maxSize) {
+      const maxMb = Math.round(maxSize / (1024 * 1024));
+      return NextResponse.json(
+        { error: `Arquivo excede o limite máximo permitido de ${maxMb} MB.` },
+        { status: 400 }
+      );
+    }
+
+    if (rawBucket === 'product_covers' && !file.type.startsWith('image/')) {
+      return NextResponse.json(
+        { error: 'A capa do produto deve ser uma imagem (JPG, PNG ou WebP).' },
+        { status: 400 }
+      );
+    }
+
+    const arrayBuffer = await file.arrayBuffer();
+    const buffer = Buffer.from(arrayBuffer);
+    const cleanName = sanitizeFilename(file.name || 'arquivo');
+    const uniquePrefix = `${session.id}/${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+    const objectPath = `${uniquePrefix}_${cleanName}`;
+
+    const adminClient = createAdminSupabaseClient();
+
+    // Ensure bucket exists on first upload
+    await adminClient.storage
+      .createBucket(rawBucket, { public: rawBucket === 'product_covers' })
+      .catch(() => {});
+
+    const { error: uploadError } = await adminClient.storage
+      .from(rawBucket)
+      .upload(objectPath, buffer, {
+        contentType: file.type || 'application/octet-stream',
+        upsert: true,
+      });
+
+    if (uploadError) {
+      return NextResponse.json(
+        { error: `Falha ao enviar arquivo para o Storage: ${uploadError.message}` },
+        { status: 400 }
+      );
+    }
+
+    let publicUrl: string | null = null;
+    if (rawBucket === 'product_covers') {
+      const { data: urlData } = adminClient.storage.from(rawBucket).getPublicUrl(objectPath);
+      publicUrl = urlData.publicUrl;
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        bucket: rawBucket,
+        path: objectPath,
+        publicUrl,
+        fileName: file.name,
+        sizeBytes: file.size,
+      },
+      { status: 201 }
+    );
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Erro ao processar upload';
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}

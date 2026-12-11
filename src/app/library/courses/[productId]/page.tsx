@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback, use } from 'react';
 import Link from 'next/link';
+import LessonCommunityAndCertificate from '@/components/lms/LessonCommunityAndCertificate';
 
 interface Lesson {
   id: string;
@@ -350,6 +351,13 @@ export default function StudentCourseClassroomPage({
                   </div>
                 </div>
               )}
+
+              {/* Certificado 100%, Comentários da Aula e Avaliação Verificada */}
+              <LessonCommunityAndCertificate
+                productId={productId}
+                lessonId={currentLesson.id}
+                progressPercentage={curriculum.progress.percentage}
+              />
 
               {/* Navigation buttons: Prev / Next */}
               <div className="flex items-center justify-between pt-4 border-t border-slate-800">

@@ -120,6 +120,12 @@ export default function CreatorProductsPage() {
                   🎯 Pixels
                 </Link>
                 <Link
+                  href={`/dashboard/products/${p.id}/coupons`}
+                  className="text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 transition font-medium"
+                >
+                  🎟️ Cupons
+                </Link>
+                <Link
                   href={`/dashboard/products/${p.id}/sponsor`}
                   className="text-amber-600 dark:text-amber-400 hover:text-amber-500 transition font-semibold"
                 >
@@ -130,6 +136,12 @@ export default function CreatorProductsPage() {
                   className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 transition font-semibold"
                 >
                   🤖 Estúdio IA
+                </Link>
+                <Link
+                  href={`/dashboard/products/${p.id}/subscriptions`}
+                  className="text-teal-600 dark:text-teal-400 hover:text-teal-500 transition font-medium"
+                >
+                  🔄 Assinaturas
                 </Link>
                 {p.product_type === 'COURSE' && (
                   <Link

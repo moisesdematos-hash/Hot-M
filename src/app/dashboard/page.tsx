@@ -220,6 +220,12 @@ export default function DashboardMainHubPage() {
             >
               Solicitar Saque
             </Link>
+            <Link
+              href="/dashboard/recovery"
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600/90 hover:bg-emerald-600 border border-white/20 px-4 py-3 text-sm font-semibold text-white transition"
+            >
+              💬 Recuperar Vendas
+            </Link>
           </div>
         </div>
 

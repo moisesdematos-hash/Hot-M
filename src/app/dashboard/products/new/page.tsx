@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import FileDropzone from '@/components/storage/FileDropzone';
 
 export default function NewProductPage() {
   const router = useRouter();
@@ -108,25 +109,40 @@ export default function NewProductPage() {
           />
         </div>
 
-        <div>
-          <label className="block text-sm font-medium mb-1" htmlFor="coverImage">
-            URL da Imagem de Capa (Opcional)
+        <div className="space-y-2">
+          <label className="block text-sm font-medium" htmlFor="coverImage">
+            Imagem de Capa (Upload Direto ou URL)
           </label>
+          <FileDropzone
+            bucket="product_covers"
+            label="Arraste a imagem de capa aqui ou clique para selecionar"
+            helperText="JPG, PNG ou WebP até 5 MB"
+            accept="image/*"
+            onUploaded={(res) => {
+              if (res.publicUrl) setCoverImageUrl(res.publicUrl);
+            }}
+          />
           <input
             id="coverImage"
             type="url"
             value={coverImageUrl}
             onChange={(e) => setCoverImageUrl(e.target.value)}
             className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
-            placeholder="https://exemplo.com/capa.jpg"
+            placeholder="Ou cole a URL da imagem: https://exemplo.com/capa.jpg"
           />
         </div>
 
         {productType === 'DIGITAL_DOWNLOAD' && (
-          <div>
-            <label className="block text-sm font-medium mb-1" htmlFor="assetFile">
-              Caminho do Arquivo ou Link de Entrega
+          <div className="space-y-2">
+            <label className="block text-sm font-medium" htmlFor="assetFile">
+              Arquivo para Entrega (Upload Direto Seguro ou Link)
             </label>
+            <FileDropzone
+              bucket="digital_assets"
+              label="Arraste o PDF, E-book, ZIP ou Planilha aqui"
+              helperText="Até 50 MB • Guardado no cofre privado com proteção anti-pirataria"
+              onUploaded={(res) => setAssetFileUrl(res.path)}
+            />
             <input
               id="assetFile"
               type="text"
@@ -135,8 +151,8 @@ export default function NewProductPage() {
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
               placeholder="Ex: products/ebook.pdf ou https://drive.google.com/..."
             />
-            <p className="text-xs text-slate-500 mt-1">
-              Coloque o caminho do arquivo no Supabase Storage (bucket privado <code>digital_assets</code>) para gerar links temporários anti-pirataria, ou cole um link direto (Google Drive, Dropbox, Notion, etc.).
+            <p className="text-xs text-slate-500">
+              O envio direto guarda o arquivo no bucket privado <code>digital_assets</code> (links temporários de 15 min) ou você pode colar um link externo (Google Drive, Dropbox, Notion).
             </p>
           </div>
         )}
