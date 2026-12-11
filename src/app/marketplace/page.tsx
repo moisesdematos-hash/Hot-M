@@ -89,9 +89,10 @@ export default function HotplaceMarketplacePage() {
         return;
       }
 
-      alert(data.error || 'Não foi possível abrir o checkout deste produto agora.');
+      // Garante redirecionamento imediato para a página de opções de pagamento mesmo sem cotação prévia
+      router.push(`/checkout/direct?productId=${encodeURIComponent(product.id)}`);
     } catch {
-      alert('Erro de comunicação ao abrir o checkout. Tente novamente.');
+      router.push(`/checkout/direct?productId=${encodeURIComponent(product.id)}`);
     } finally {
       setIsProcessingCheckout(null);
     }
