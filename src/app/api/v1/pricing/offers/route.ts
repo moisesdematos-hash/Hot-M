@@ -3,6 +3,39 @@ import { createServerSupabaseClient } from '@/core/database/supabase-server';
 import { AuthService } from '@/modules/auth/auth-service';
 import { createOfferSchema } from '@/modules/pricing/schemas';
 
+export async function GET(request: Request) {
+  try {
+    const supabase = await createServerSupabaseClient();
+    const authService = new AuthService(supabase);
+    const session = await authService.getCurrentSession();
+
+    if (!session) {
+      return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const productId = searchParams.get('productId');
+    if (!productId) {
+      return NextResponse.json({ error: 'productId obrigatório' }, { status: 400 });
+    }
+
+    const { data: offers, error } = await supabase
+      .from('offers')
+      .select('id, name, is_default, is_active, created_at, prices(id, currency, amount_minor, is_active)')
+      .eq('product_id', productId)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      return NextResponse.json({ error: 'Erro ao listar ofertas' }, { status: 500 });
+    }
+
+    return NextResponse.json({ success: true, offers: offers || [] });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Erro ao listar ofertas';
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+
 export async function POST(request: Request) {
   try {
     const supabase = await createServerSupabaseClient();

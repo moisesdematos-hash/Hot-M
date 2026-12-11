@@ -1,0 +1,489 @@
+'use client';
+
+import React, { useEffect, useState, useCallback } from 'react';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import FileDropzone from '@/components/storage/FileDropzone';
+
+interface ProductData {
+  id: string;
+  title: string;
+  slug: string;
+  description: string | null;
+  product_type: 'DIGITAL_DOWNLOAD' | 'COURSE';
+  status: 'DRAFT' | 'UNDER_REVIEW' | 'PUBLISHED' | 'SUSPENDED' | 'ARCHIVED';
+  cover_image_url: string | null;
+  asset_file_url: string | null;
+}
+
+interface OfferPrice {
+  id: string;
+  currency: 'AOA' | 'USD' | 'EUR';
+  amount_minor: number;
+  is_active: boolean;
+}
+
+interface OfferItem {
+  id: string;
+  name: string;
+  is_default: boolean;
+  is_active: boolean;
+  prices: OfferPrice[];
+}
+
+export default function EditProductPage() {
+  const params = useParams();
+  const productId = String(params?.id || '');
+
+  const [product, setProduct] = useState<ProductData | null>(null);
+  const [offers, setOffers] = useState<OfferItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  // Edit form fields
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [coverImageUrl, setCoverImageUrl] = useState('');
+  const [assetFileUrl, setAssetFileUrl] = useState('');
+
+  // New Offer form fields
+  const [offerName, setOfferName] = useState('Oferta Padrão');
+  const [priceAOA, setPriceAOA] = useState('25000');
+  const [priceUSD, setPriceUSD] = useState('29');
+  const [priceEUR, setPriceEUR] = useState('27');
+  const [isDefaultOffer, setIsDefaultOffer] = useState(true);
+
+  const [isSaving, setIsSaving] = useState(false);
+  const [isCreatingOffer, setIsCreatingOffer] = useState(false);
+  const [isChangingStatus, setIsChangingStatus] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  const loadAll = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const [prodRes, offRes] = await Promise.all([
+        fetch(`/api/v1/products/${productId}`),
+        fetch(`/api/v1/pricing/offers?productId=${encodeURIComponent(productId)}`),
+      ]);
+      const prodData = await prodRes.json();
+      const offData = await offRes.json();
+
+      if (!prodRes.ok || !prodData.product) {
+        throw new Error(prodData.error || 'Produto não encontrado');
+      }
+
+      const p: ProductData = prodData.product;
+      setProduct(p);
+      setTitle(p.title || '');
+      setDescription(p.description || '');
+      setCoverImageUrl(p.cover_image_url || '');
+      setAssetFileUrl(p.asset_file_url || '');
+
+      if (offRes.ok) {
+        setOffers(offData.offers || []);
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao carregar dados do produto');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [productId]);
+
+  useEffect(() => {
+    if (productId) void loadAll();
+  }, [productId, loadAll]);
+
+  async function handleSaveDetails(e: React.FormEvent) {
+    e.preventDefault();
+    setIsSaving(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const res = await fetch(`/api/v1/products/${productId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: title.trim(),
+          description: description.trim(),
+          coverImageUrl: coverImageUrl.trim(),
+          assetFileUrl: assetFileUrl.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Falha ao salvar alterações');
+
+      setProduct(data.product);
+      setSuccess('✅ Dados do produto salvos com sucesso!');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao salvar produto');
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function handleCreateOffer(e: React.FormEvent) {
+    e.preventDefault();
+    setIsCreatingOffer(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const prices: Array<{ currency: 'AOA' | 'USD' | 'EUR'; amountMinor: number }> = [];
+      const aoaVal = Math.round(Number(priceAOA) * 100);
+      const usdVal = Math.round(Number(priceUSD) * 100);
+      const eurVal = Math.round(Number(priceEUR) * 100);
+
+      if (aoaVal > 0) prices.push({ currency: 'AOA', amountMinor: aoaVal });
+      if (usdVal > 0) prices.push({ currency: 'USD', amountMinor: usdVal });
+      if (eurVal > 0) prices.push({ currency: 'EUR', amountMinor: eurVal });
+
+      if (prices.length === 0) {
+        throw new Error('Informe pelo menos um preço maior que zero.');
+      }
+
+      const res = await fetch('/api/v1/pricing/offers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productId,
+          name: offerName.trim() || 'Oferta Padrão',
+          isDefault: isDefaultOffer,
+          prices,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Falha ao criar oferta');
+
+      setSuccess('💰 Oferta e preços cadastrados com sucesso!');
+      await loadAll();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao criar oferta');
+    } finally {
+      setIsCreatingOffer(false);
+    }
+  }
+
+  async function handleTransitionStatus(nextStatus: 'PUBLISHED' | 'UNDER_REVIEW' | 'ARCHIVED' | 'DRAFT') {
+    const label =
+      nextStatus === 'PUBLISHED'
+        ? 'PUBLICAR este produto no Marketplace'
+        : nextStatus === 'UNDER_REVIEW'
+        ? 'ENVIAR este produto para revisão'
+        : nextStatus === 'ARCHIVED'
+        ? 'ARQUIVAR este produto'
+        : 'voltar para RASCUNHO';
+
+    if (!confirm(`Confirmar: deseja ${label}?`)) return;
+
+    setIsChangingStatus(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const res = await fetch(`/api/v1/products/${productId}/status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Falha ao alterar estado do produto');
+
+      setProduct(data.product);
+      setSuccess(`🚀 Estado do produto atualizado para ${nextStatus}!`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao alterar estado');
+    } finally {
+      setIsChangingStatus(false);
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <div className="max-w-5xl mx-auto p-8 text-center text-sm text-slate-500">
+        Carregando configurações do produto...
+      </div>
+    );
+  }
+
+  if (!product) {
+    return (
+      <div className="max-w-5xl mx-auto p-8 space-y-4">
+        <div className="p-4 rounded-xl bg-red-50 text-red-700 text-sm">
+          {error || 'Produto não encontrado.'}
+        </div>
+        <Link href="/dashboard/products" className="text-sm font-bold text-orange-600 hover:underline">
+          &larr; Voltar para Meus Produtos
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-5xl mx-auto p-4 sm:p-6 lg:p-8 space-y-8">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
+        <div>
+          <Link href="/dashboard/products" className="text-xs font-bold text-orange-600 hover:underline">
+            &larr; Meus Produtos
+          </Link>
+          <h1 className="text-2xl sm:text-3xl font-black mt-1">✏️ Editar Produto, Preço &amp; Publicação</h1>
+          <p className="text-xs text-slate-500 font-mono mt-0.5">
+            slug: {product.slug} &bull; tipo: {product.product_type}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <span
+            className={`px-3 py-1 rounded-full text-xs font-black ${
+              product.status === 'PUBLISHED'
+                ? 'bg-emerald-100 text-emerald-700'
+                : product.status === 'UNDER_REVIEW'
+                ? 'bg-amber-100 text-amber-700'
+                : 'bg-slate-200 text-slate-700'
+            }`}
+          >
+            Estado: {product.status}
+          </span>
+          <Link
+            href={`/p/${product.slug}`}
+            target="_blank"
+            className="px-3.5 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold hover:bg-slate-800"
+          >
+            🌐 Ver Página Pública
+          </Link>
+        </div>
+      </div>
+
+      {error && <div className="p-4 rounded-xl bg-red-50 text-red-700 text-sm">⚠️ {error}</div>}
+      {success && <div className="p-4 rounded-xl bg-emerald-50 text-emerald-700 text-sm">{success}</div>}
+
+      {/* Section 1: Publication Controls */}
+      <div className="p-5 rounded-2xl border-2 border-orange-500/30 bg-orange-50/40 dark:bg-orange-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="font-black text-base">🚀 Controlo de Publicação no Marketplace</h2>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            Para vender no HOT-M, defina pelo menos uma oferta de preço abaixo e altere o estado para <strong>PUBLISHED</strong>.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 flex-wrap">
+          {product.status !== 'PUBLISHED' && (
+            <button
+              type="button"
+              disabled={isChangingStatus}
+              onClick={() => handleTransitionStatus('PUBLISHED')}
+              className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow transition disabled:opacity-50"
+            >
+              🚀 Publicar Agora
+            </button>
+          )}
+          {product.status === 'DRAFT' && (
+            <button
+              type="button"
+              disabled={isChangingStatus}
+              onClick={() => handleTransitionStatus('UNDER_REVIEW')}
+              className="px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition disabled:opacity-50"
+            >
+              Enviar p/ Revisão
+            </button>
+          )}
+          {product.status === 'PUBLISHED' && (
+            <button
+              type="button"
+              disabled={isChangingStatus}
+              onClick={() => handleTransitionStatus('ARCHIVED')}
+              className="px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50"
+            >
+              📦 Arquivar
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Section 2: Edit Product Details */}
+      <form
+        onSubmit={handleSaveDetails}
+        className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-5 shadow-sm"
+      >
+        <h2 className="text-lg font-black">1. Informações Gerais, Capa &amp; Entrega</h2>
+
+        <div>
+          <label className="block text-xs font-bold text-slate-500 mb-1">Nome do Produto *</label>
+          <input
+            type="text"
+            required
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-4 py-2.5 text-sm"
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-slate-500 mb-1">Descrição Completa</label>
+          <textarea
+            rows={5}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-4 py-2.5 text-sm"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="space-y-2">
+            <label className="block text-xs font-bold text-slate-500">Imagem de Capa</label>
+            <FileDropzone
+              bucket="product_covers"
+              accept="image/*"
+              label="Arraste a imagem de capa (JPG/PNG/WebP)"
+              helperText="Máximo 5 MB • JPG, PNG ou WebP"
+              onUploaded={(res) => {
+                if (res.publicUrl) setCoverImageUrl(res.publicUrl);
+              }}
+            />
+            <input
+              type="url"
+              value={coverImageUrl}
+              onChange={(e) => setCoverImageUrl(e.target.value)}
+              placeholder="Ou cole a URL da imagem de capa..."
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3.5 py-2 text-xs"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <label className="block text-xs font-bold text-slate-500">
+              Arquivo de Entrega Digital (PDF / ZIP / Link)
+            </label>
+            <FileDropzone
+              bucket="digital_assets"
+              label="Arraste o ficheiro do produto (Bucket Privado)"
+              helperText="Máximo 50 MB • Liberado via URL assinada pós-compra"
+              onUploaded={(res) => {
+                if (res.path) setAssetFileUrl(res.path);
+              }}
+            />
+            <input
+              type="text"
+              value={assetFileUrl}
+              onChange={(e) => setAssetFileUrl(e.target.value)}
+              placeholder="Caminho no bucket privado ou link externo (Drive/Notion)"
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3.5 py-2 text-xs font-mono"
+            />
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          disabled={isSaving}
+          className="px-6 py-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold shadow transition disabled:opacity-50"
+        >
+          {isSaving ? 'Salvando...' : '💾 Salvar Alterações do Produto'}
+        </button>
+      </form>
+
+      {/* Section 3: Pricing & Offers */}
+      <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-5 shadow-sm">
+        <div>
+          <h2 className="text-lg font-black">2. Preços &amp; Ofertas (AOA / USD / EUR)</h2>
+          <p className="text-xs text-slate-500">
+            Cadastre o preço principal em Kwanzas (AOA) e opcionalmente em USD e EUR para vendas internacionais.
+          </p>
+        </div>
+
+        {offers.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {offers.map((off) => (
+              <div
+                key={off.id}
+                className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-1.5"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-sm">{off.name}</span>
+                  {off.is_default && (
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black">
+                      OFERTA PADRÃO
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {(off.prices || []).map((pr) => (
+                    <span
+                      key={pr.id}
+                      className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-black"
+                    >
+                      {(pr.amount_minor / 100).toLocaleString('pt-AO', { minimumFractionDigits: 2 })} {pr.currency}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <form onSubmit={handleCreateOffer} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="lg:col-span-2">
+            <label className="block text-xs font-bold text-slate-500 mb-1">Nome da Oferta</label>
+            <input
+              type="text"
+              required
+              value={offerName}
+              onChange={(e) => setOfferName(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-500 mb-1">Preço em AOA (Kz)</label>
+            <input
+              type="number"
+              min={0}
+              step="100"
+              value={priceAOA}
+              onChange={(e) => setPriceAOA(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm font-bold"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-500 mb-1">Preço em USD ($)</label>
+            <input
+              type="number"
+              min={0}
+              step="1"
+              value={priceUSD}
+              onChange={(e) => setPriceUSD(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm font-bold"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-500 mb-1">Preço em EUR (€)</label>
+            <input
+              type="number"
+              min={0}
+              step="1"
+              value={priceEUR}
+              onChange={(e) => setPriceEUR(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm font-bold"
+            />
+          </div>
+
+          <div className="sm:col-span-2 lg:col-span-5 flex items-center justify-between flex-wrap gap-3 pt-1">
+            <label className="inline-flex items-center gap-2 text-xs font-semibold">
+              <input
+                type="checkbox"
+                checked={isDefaultOffer}
+                onChange={(e) => setIsDefaultOffer(e.target.checked)}
+              />
+              Definir como Oferta Padrão do Checkout
+            </label>
+            <button
+              type="submit"
+              disabled={isCreatingOffer}
+              className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow transition disabled:opacity-50"
+            >
+              {isCreatingOffer ? 'Cadastrando...' : '💰 + Adicionar Oferta & Preços'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

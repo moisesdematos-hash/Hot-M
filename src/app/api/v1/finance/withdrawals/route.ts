@@ -4,7 +4,7 @@ import { AuthService } from '@/modules/auth/auth-service';
 import { WithdrawalService } from '@/modules/withdrawals/withdrawal-service';
 import { CurrencyCode, Money } from '@/core/fintech/money';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const supabase = await createServerSupabaseClient();
     const authService = new AuthService(supabase);
@@ -12,6 +12,52 @@ export async function GET() {
 
     if (!session) {
       return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const scope = searchParams.get('scope');
+
+    if (scope === 'admin') {
+      const hasAdminRole = session.roles.some((r) =>
+        ['FINANCE', 'ADMIN', 'SUPER_ADMIN'].includes(r)
+      );
+      if (!hasAdminRole) {
+        return NextResponse.json(
+          { error: 'Acesso negado: Requer privilégios de FINANCE ou ADMIN' },
+          { status: 403 }
+        );
+      }
+
+      const { data, error } = await supabase
+        .from('withdrawals')
+        .select('id, user_id, currency, amount_minor, status, reference_code, rejection_reason, requested_at, processed_at, withdrawal_methods(bank_name, iban, account_holder_name)')
+        .order('requested_at', { ascending: false })
+        .limit(50);
+
+      if (error) {
+        return NextResponse.json({ error: `Erro ao listar saques globais: ${error.message}` }, { status: 500 });
+      }
+
+      return NextResponse.json({
+        success: true,
+        withdrawals: (data || []).map((w) => {
+          const minor = BigInt(String(w.amount_minor || 0));
+          const cur = (w.currency || 'AOA') as CurrencyCode;
+          return {
+            id: w.id,
+            userId: w.user_id,
+            currency: cur,
+            amountMinor: minor.toString(),
+            amount: Money.fromMinor(minor, cur).toMajorString(),
+            status: w.status,
+            referenceCode: w.reference_code,
+            rejectionReason: w.rejection_reason,
+            requestedAt: w.requested_at,
+            processedAt: w.processed_at,
+            method: w.withdrawal_methods,
+          };
+        }),
+      });
     }
 
     const withdrawalService = new WithdrawalService(supabase);
