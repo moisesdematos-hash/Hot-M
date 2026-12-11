@@ -73,28 +73,25 @@ export default function HotplaceMarketplacePage() {
   const handleBuyProduct = async (product: MarketplaceProduct) => {
     setIsProcessingCheckout(product.id);
     try {
-      if (product.offerId) {
-        // Produto cadastrado no banco: gerar cotação real
-        const quoteRes = await fetch('/api/v1/pricing/quote', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            offerId: product.offerId,
-            currency: product.currency || 'AOA',
-          }),
-        });
+      const res = await fetch('/api/v1/marketplace/instant-checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productId: product.id,
+          offerId: product.offerId || undefined,
+          currency: product.currency || 'AOA',
+        }),
+      });
 
-        if (quoteRes.ok) {
-          const quoteData = await quoteRes.json();
-          router.push(`/checkout/${quoteData.quote.quoteId}`);
-          return;
-        }
+      const data = await res.json();
+      if (res.ok && data.quoteId) {
+        router.push(`/checkout/${data.quoteId}`);
+        return;
       }
 
-      // Se for produto demonstrativo ou sem cotação pronta, abre modal de detalhes
-      setSelectedProduct(product);
+      alert(data.error || 'Não foi possível abrir o checkout deste produto agora.');
     } catch {
-      setSelectedProduct(product);
+      alert('Erro de comunicação ao abrir o checkout. Tente novamente.');
     } finally {
       setIsProcessingCheckout(null);
     }
@@ -536,10 +533,17 @@ export default function HotplaceMarketplacePage() {
                 </button>
                 <button
                   onClick={() => handleBuyProduct(selectedProduct)}
-                  className="flex-1 sm:flex-none px-6 py-3 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold shadow-lg shadow-orange-600/30 transition flex items-center justify-center gap-2"
+                  disabled={isProcessingCheckout === selectedProduct.id}
+                  className="flex-1 sm:flex-none px-6 py-3 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold shadow-lg shadow-orange-600/30 transition flex items-center justify-center gap-2 disabled:opacity-60"
                 >
-                  <span>Comprar</span>
-                  <span>&rarr;</span>
+                  {isProcessingCheckout === selectedProduct.id ? (
+                    <span>Abrindo Checkout...</span>
+                  ) : (
+                    <>
+                      <span>Comprar</span>
+                      <span>&rarr;</span>
+                    </>
+                  )}
                 </button>
               </div>
             </div>
