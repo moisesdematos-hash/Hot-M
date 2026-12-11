@@ -5,7 +5,19 @@
 
 export interface KnowledgeTopic {
   id: string;
-  category: 'MULTICAIXA' | 'FINANCE' | 'PRODUCTS' | 'CONVERSION' | 'AFFILIATES' | 'HOTPLACE' | 'PWA' | 'ADMIN' | 'SUPPORT' | 'GENERAL';
+  category:
+    | 'MULTICAIXA'
+    | 'FINANCE'
+    | 'PRODUCTS'
+    | 'CONVERSION'
+    | 'AFFILIATES'
+    | 'HOTPLACE'
+    | 'PWA'
+    | 'ADMIN'
+    | 'SUPPORT'
+    | 'AI_STUDIO'
+    | 'SAAS'
+    | 'GENERAL';
   title: string;
   keywords: string[];
   intentPatterns: RegExp[];
@@ -460,11 +472,161 @@ Você configura ambos diretamente na página de edição do produto no menu **Pr
       'Como cadastrar um produto digital ou curso em vídeo',
     ],
   },
+
+  // 10. AI STUDIO & WHITEBOARD STUDIO
+  {
+    id: 'ai-studio-whiteboard',
+    category: 'AI_STUDIO',
+    title: 'Como usar o HOT-M AI Studio e o Whiteboard Studio',
+    keywords: ['ai studio', 'whiteboard', 'avatar', 'heygen', 'd-id', 'cartoon', 'animacao', 'video', 'estudio', 'roteiro', 'groq'],
+    intentPatterns: [
+      /ai studio/i,
+      /whiteboard/i,
+      /avatar/i,
+      /heygen|d-id/i,
+      /anima[cç][aã]o/i,
+      /est[uú]dio/i,
+    ],
+    summary: 'Produção completa com IA: Whiteboard Studio, Hybrid Studio, Avatar Studio e E-book Builder.',
+    answer: `O **HOT-M AI Studio** é o centro completo de produção de infoprodutos com Inteligência Artificial (Groq com failover automático), organizado em **4 modalidades**:
+
+1. **Whiteboard Studio (Destaque — Custo Zero de APIs):** Crie vídeos educativos com desenhos progressivos SVG, **4 estilos visuais** (*Classic Whiteboard, Colorful Premium, Cartoon Animation, Hybrid Whiteboard*), **6 personagens cartoon**, narração, legendas .SRT e Editor Visual completo com Autosave.
+2. **Hybrid Studio:** Combina roteiros aprofundados (280–420 palavras por aula + botão **✨ Aprofundar Aula Masterclass**), Whiteboard e Avatares.
+3. **Avatar Studio:** Integração nativa com **HeyGen** e **D-ID** (quando configurados) ou links externos de vídeo.
+4. **E-book & Course Builder:** Escreve e-books profissionais capítulo a capítulo com fotos realistas e gráficos SVG.
+
+Acesse em **Meus Produtos ➔ botão Estúdio IA** de qualquer produto!`,
+    actionLinks: [
+      { label: '📦 Abrir Meus Produtos (AI Studio)', href: '/dashboard/products' },
+      { label: '➕ Criar Novo Produto', href: '/dashboard/products/new' },
+    ],
+    suggestedFollowUps: [
+      'Como criar E-books com fotos realistas e gráficos?',
+      'Como funciona o botão Preparar em 1 clique?',
+      'Como publicar uma aula do AI Studio no curso?',
+    ],
+  },
+
+  // 11. E-BOOKS COM IMAGENS REALISTAS, GRÁFICOS & KIT 360°
+  {
+    id: 'ai-studio-ebooks-visuals',
+    category: 'AI_STUDIO',
+    title: 'Como criar E-books com fotos realistas, gráficos e Kit 360°',
+    keywords: ['ebook', 'e-book', 'livro', 'pdf', 'imagem', 'imagens', 'foto', 'fotos', 'grafico', 'graficos', 'capitulo', 'palavras', 'kit 360', 'preparar'],
+    intentPatterns: [
+      /e-?book/i,
+      /fotos? realistas?/i,
+      /gr[aá]ficos? no e-?book/i,
+      /kit 360/i,
+      /preparar produto/i,
+      /1500 palavras/i,
+    ],
+    summary: 'E-books de 1 a 15 capítulos (≥ 1.500 palavras/capítulo) com fotos realistas, gráficos SVG e entrega automática.',
+    answer: `O gerador editorial de **E-books do HOT-M** entrega livros com acabamento de editora:
+
+- **Configuração Completa:** Escolha de **1 a 15 capítulos**, meta mínima de **1.500 palavras por capítulo**, idioma (PT-AO, PT-PT, EN, FR, ES) e preset de mercado (Angola AOA, Portugal EUR, Brasil BRL, Global USD).
+- **Fotos Realistas & Gráficos SVG:** Cada capítulo recebe automaticamente uma **fotografia realista relacionada ao tema** (com botão **🖼️ Trocar Foto** para escolher outra ou colar URL própria) e **gráficos vetoriais SVG** (Barras, Linha ou Pizza) nos capítulos analíticos.
+- **8 Superpoderes IA:** Memória anti-repetição, upload das notas do produtor, Revisor Editorial IA, tabelas Markdown, caixas visuais (*Dica de Ouro, Erro Fatal*), **Kit de Vendas 360°** e publicação em 1 clique no bucket privado \`digital_assets\`.
+- **⚡ Preparar em 1 Clique:** Na aba **Meus Produtos**, clique em **⚡ Preparar** para gerar e publicar automaticamente a Página de Vendas (\`/p/[slug]\`) + E-book ilustrado oficial!`,
+    actionLinks: [
+      { label: '📦 Ir para Meus Produtos', href: '/dashboard/products' },
+      { label: '🔥 Ver E-books no Hotplace', href: '/marketplace' },
+    ],
+    suggestedFollowUps: [
+      'Como usar o Whiteboard Studio?',
+      'Como funcionam os Combos e Iscas Gratuitas?',
+      'Quais gateways de pagamento o HOT-M aceita?',
+    ],
+  },
+
+  // 12. 4 GATEWAYS DE PAGAMENTO (EXPRESS, REFERÊNCIA, PAYPAY, PAYPAL)
+  {
+    id: 'payment-gateways-all',
+    category: 'MULTICAIXA',
+    title: 'Quais meios de pagamento o HOT-M aceita (Express, Referência, PayPay e PayPal)',
+    keywords: ['paypay', 'paypal', 'express', 'referencia', 'gateway', 'meios de pagamento', 'dolar', 'usd', 'kwanza', 'internacional'],
+    intentPatterns: [
+      /paypay/i,
+      /paypal/i,
+      /meios de pagamento|formas de pagamento|gateways/i,
+      /vender (fora|internacional|em d[oó]lar)/i,
+    ],
+    summary: 'Checkout multi-gateway pronto para Multicaixa Express, Referência, PayPay África e PayPal.',
+    answer: `O checkout do HOT-M suporta **4 meios de pagamento integrados** para vendas locais em Angola e internacionais:
+
+1. **Multicaixa Express:** Pagamento instantâneo por telefone em Kwanzas (AOA).
+2. **Referência Multicaixa (ProxyPay):** Entidade e Referência para ATM ou Internet Banking.
+3. **PayPay África:** Carteira digital e QR Code móvel em Angola.
+4. **PayPal (Internacional):** Receba vendas em USD/EUR de clientes na diáspora e no mundo todo.
+
+Ao clicar em **Comprar** em qualquer produto do Hotplace, o comprador escolhe o método preferido diretamente na tela de pagamento.`,
+    actionLinks: [
+      { label: '🔥 Explorar Hotplace', href: '/marketplace' },
+      { label: '💱 Ver Câmbio & Moedas', href: '/dashboard/finance/exchange-rates' },
+    ],
+    suggestedFollowUps: [
+      'Como solicitar saque para conta bancária angolana',
+      'Como funcionam os Combos e Iscas Gratuitas?',
+    ],
+  },
+
+  // 13. COMBOS (BUNDLES) & ISCAS DIGITAIS GRATUITAS (0 KZ)
+  {
+    id: 'bundles-and-free-lead-magnets',
+    category: 'CONVERSION',
+    title: 'Como funcionam os Combos com Desconto e Iscas Gratuitas (0 Kz)',
+    keywords: ['combo', 'combos', 'bundle', 'pacote', 'gratis', 'gratuito', '0 kz', 'isca', 'lead magnet', 'desconto'],
+    intentPatterns: [
+      /combo|pacote|bundle/i,
+      /gr[aá]tis|gratuit|0\s*kz|isca/i,
+    ],
+    summary: 'Pacotes combinados com até 60% de economia e materiais gratuitos (0 Kz) com Upsell imediato.',
+    answer: `O Hotplace agora conta com duas alavancas poderosas de conversão:
+
+1. **📦 Combos / Pacotes (Bundles):** Reúnem vários infoprodutos com até **60% de desconto** (ex: *Combo 10 em 1 Gastronomia Mundial* e *Combo Empreendedor Digital Pro*). Filtre por **📦 Combos** no Hotplace!
+2. **🎁 Iscas Digitais Gratuitas (0 Kz):** Materiais gratuitos que qualquer utilizador pode resgatar em 1 clique (**🎁 Baixar Grátis**). O acesso cai imediatamente na **Biblioteca (\`/library\`)** e exibe uma **Oferta Especial de Boas-Vindas (Upsell)** de um Combo relacionado.`,
+    actionLinks: [
+      { label: '🔥 Ver Combos & Grátis no Hotplace', href: '/marketplace' },
+      { label: '📚 Abrir Minha Biblioteca', href: '/library' },
+    ],
+    suggestedFollowUps: [
+      'Como funciona o Ranking e a Temperatura dos produtos?',
+      'Como comercializar SaaS e Assinaturas no HOT-M?',
+    ],
+  },
+
+  // 14. SAAS, ASSINATURAS & RANKING HOTMART-GRADE
+  {
+    id: 'saas-subscriptions-ranking',
+    category: 'SAAS',
+    title: 'SaaS, Assinaturas Recorrentes, Temperatura e Analytics Pro',
+    keywords: ['saas', 'assinatura', 'assinaturas', 'recorrente', 'mensal', 'temperatura', 'ranking', 'blueprint', 'analytics', 'mais vendidos', 'grafico vendas'],
+    intentPatterns: [
+      /saas|assinatura|recorr[eê]ncia/i,
+      /temperatura|blueprint|ranking|mais vendidos/i,
+      /analytics|gr[aá]fico de vendas/i,
+    ],
+    summary: 'Venda software por assinatura recorrente e acompanhe Temperatura (0°–150°C), Ranking e gráficos por produto.',
+    answer: `O HOT-M também funciona como plataforma completa de **SaaS & Assinaturas** + **Analytics Profissional**:
+
+- **🚀 SaaS & Planos Recorrentes:** Cadastre planos mensais/anuais na aba de Assinaturas do produto; os clientes gerem tudo em **Minha Biblioteca (\`/library\`)**.
+- **🔥 Ranking & Temperatura (0°–150°C):** O Hotplace exibe a posição no ranking (#1 até o último), **Temperatura**, **Blueprint %** e **Comissão de Afiliados**, com alternância entre visualização **⊞ Mosaico** e **☰ Detalhes**.
+- **📈 Gráficos por Produto & Analytics Pro:** Em **Meus Produtos**, clique em **📊 Gráfico** em qualquer item para ver a curva de vendas desde a criação, ou abra **Analytics do Produtor** (\`/dashboard/analytics\`) para KPIs completos.`,
+    actionLinks: [
+      { label: '📈 Abrir Analytics do Produtor', href: '/dashboard/analytics' },
+      { label: '📦 Ver Meus Produtos & Gráficos', href: '/dashboard/products' },
+      { label: '🔥 Ver Ranking no Hotplace', href: '/marketplace' },
+    ],
+    suggestedFollowUps: [
+      'Como usar o HOT-M AI Studio e o Whiteboard Studio?',
+      'Como solicitar saque para conta bancária angolana',
+    ],
+  },
 ];
 
 /**
  * Motor de Busca Inteligente Offline / Local do HOT-M.
- * Não utiliza chaves de API externas nem internet; utiliza pontuação probabilística ponderada.
+ * Serve como motor instantâneo e fallback automático quando o utilizador está offline.
  */
 export function searchKnowledgeBase(query: string): AssistantAnswer {
   const normalized = query.toLowerCase().trim();
@@ -472,21 +634,22 @@ export function searchKnowledgeBase(query: string): AssistantAnswer {
   if (!normalized) {
     return {
       topicId: 'welcome',
-      title: 'Olá! Sou o Assistente Oficial do HOT-M ⚡',
+      title: 'Olá! Sou o Assistente Inteligente HOT-M ✨',
       category: 'GENERAL',
-      content: `Olá! Sou o guia autônomo da plataforma **HOT-M**. Conheço em detalhes todos os 21 módulos do sistema: pagamentos por **Multicaixa Express**, **saques para bancos angolanos**, **criação de cursos e LMS**, **afiliados**, **Order Bumps**, o catálogo **Hotplace** e o aplicativo **PWA**.
+      content: `Olá! Sou o **Assistente Oficial HOT-M (IA Online + Modo Offline)**. Conheço toda a plataforma em tempo real: **AI Studio & Whiteboard**, **E-books com fotos realistas e gráficos**, **Multicaixa Express / Referência / PayPay / PayPal**, **Combos & Iscas Gratuitas**, **SaaS & Assinaturas**, **Afiliados**, **Ranking/Temperatura** e **Saques**.
 
-Como posso ajudar você hoje? Escolha um tema abaixo ou digite sua pergunta!`,
+Como posso ajudar você hoje? Escolha um atalho acima ou escreva a sua dúvida!`,
       actionLinks: [
         { label: '🔥 Explorar Hotplace', href: '/marketplace' },
-        { label: '🚀 Ir para o Painel', href: '/dashboard' },
+        { label: '📦 Meus Produtos & AI Studio', href: '/dashboard/products' },
+        { label: '📈 Analytics Pro', href: '/dashboard/analytics' },
       ],
       suggestedFollowUps: [
-        'Como pagar com Multicaixa Express?',
-        'Como cadastrar um curso em vídeo?',
+        'Como criar E-books com fotos realistas e gráficos?',
+        'Como usar o Whiteboard Studio?',
+        'Quais meios de pagamento o HOT-M aceita?',
+        'Como funcionam os Combos e Iscas Gratuitas?',
         'Como sacar dinheiro para minha conta bancária?',
-        'O que é o Hotplace?',
-        'Como instalar o app no celular?',
       ],
       confidence: 1.0,
     };
