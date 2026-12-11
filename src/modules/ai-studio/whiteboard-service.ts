@@ -42,11 +42,18 @@ export type SceneTransition = z.infer<typeof SceneTransitionEnum>;
 
 export const generateWhiteboardSchema = z.object({
   lessonTitle: z.string().min(2, 'Título da aula obrigatório').max(200),
-  script: z.string().min(10, 'Roteiro muito curto').max(6000),
+  script: z.string().min(10, 'Roteiro muito curto').max(8000),
   avatarName: z.string().max(100).optional(),
   visualStyle: VisualStyleEnum.optional().default('COLORFUL_PREMIUM'),
   language: z.enum(['pt-AO', 'pt-PT', 'en', 'fr', 'es']).optional().default('pt-AO'),
   character: CartoonCharacterEnum.optional().default('professor'),
+  projectType: z.enum(['SINGLE_VIDEO', 'FULL_COURSE']).optional().default('SINGLE_VIDEO'),
+  learningObjective: z.string().max(400).optional(),
+  knowledgeLevel: z.string().max(60).optional(),
+  tone: z.string().max(80).optional(),
+  targetDurationMinutes: z.number().min(0.5).max(30).optional(),
+  lessonCount: z.number().int().min(1).max(12).optional(),
+  voiceType: z.enum(['AUTO', 'MALE', 'FEMALE', 'NONE']).optional().default('AUTO'),
 });
 
 export interface WhiteboardScene {
@@ -157,12 +164,25 @@ export class WhiteboardService {
     visualStyle?: VisualStyle;
     language?: string;
     character?: CartoonCharacter;
+    projectType?: 'SINGLE_VIDEO' | 'FULL_COURSE';
+    learningObjective?: string;
+    knowledgeLevel?: string;
+    tone?: string;
+    targetDurationMinutes?: number;
+    lessonCount?: number;
+    voiceType?: 'AUTO' | 'MALE' | 'FEMALE' | 'NONE';
     groqApiKey?: string;
   }): Promise<WhiteboardStoryboard> {
     const presenterName = input.avatarName || 'HOT-M Academy';
     const visualStyle: VisualStyle = input.visualStyle || 'COLORFUL_PREMIUM';
     const language = input.language || 'pt-AO';
     const defaultChar: CartoonCharacter = input.character || 'professor';
+    const desiredScenes =
+      input.projectType === 'FULL_COURSE' && input.lessonCount
+        ? Math.min(10, Math.max(4, input.lessonCount))
+        : input.targetDurationMinutes && input.targetDurationMinutes >= 3
+        ? 7
+        : 5;
 
     const langLabel =
       language === 'pt-AO'
@@ -176,21 +196,36 @@ export class WhiteboardService {
         : 'Español';
 
     const systemPrompt = `Você é um diretor criativo do HOT-M Whiteboard Studio.
-Transforme o roteiro em EXATAMENTE 4 a 5 cenas visuais ricas para animação em quadro branco / cartoon em ${langLabel}.
+Transforme o pedido em EXATAMENTE ${desiredScenes} cenas visuais ricas para animação em quadro branco / cartoon em ${langLabel}.
+${input.projectType === 'FULL_COURSE' ? 'Como é um CURSO COMPLETO, cada cena deve representar uma aula/módulo sequencial com título "Aula X: ...".' : ''}
 Responda APENAS com JSON válido no formato:
 {
   "scenes": [
     {
       "title": "Título curto da cena (máx 45 chars)",
-      "narration": "Texto falado pelo narrador (20 a 45 palavras, natural e didático)",
+      "narration": "Texto falado pelo narrador (20 a 45 palavras, natural e no tom pedido)",
       "subtitleText": "Legenda concisa para exibição no ecrã",
       "bullets": ["Ponto 1 (máx 52 chars)", "Ponto 2", "Ponto 3"],
       "illustration": "rocket" | "money" | "chart" | "brain" | "target" | "shield" | "check" | "globe",
       "expression": "happy" | "explaining" | "excited" | "thinking",
-      "durationSeconds": 7
+      "durationSeconds": 8
     }
   ]
 }`;
+
+    const metaContext = [
+      `Título: ${input.lessonTitle}`,
+      `Tipo: ${input.projectType === 'FULL_COURSE' ? `Curso Completo (${input.lessonCount || desiredScenes} aulas)` : 'Vídeo Individual'}`,
+      input.learningObjective ? `Objetivo Educativo: ${input.learningObjective}` : null,
+      input.knowledgeLevel ? `Nível de Conhecimento: ${input.knowledgeLevel}` : null,
+      input.tone ? `Tom da Comunicação: ${input.tone}` : null,
+      input.targetDurationMinutes ? `Duração Pretendida: ${input.targetDurationMinutes} min` : null,
+      `Estilo Visual: ${visualStyle}`,
+      `Apresentador: ${presenterName}`,
+      `Roteiro / Conteúdo Base:\n${input.script}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
 
     const groqRes = await callGroqChatWithFailover({
       apiKey: input.groqApiKey,
@@ -200,7 +235,7 @@ Responda APENAS com JSON válido no formato:
         { role: 'system', content: systemPrompt },
         {
           role: 'user',
-          content: `Título: ${input.lessonTitle}\nEstilo: ${visualStyle}\nApresentador: ${presenterName}\nRoteiro:\n${input.script}`,
+          content: metaContext,
         },
       ],
     });
@@ -220,7 +255,7 @@ Responda APENAS com JSON válido no formato:
         };
 
         if (Array.isArray(parsed.scenes) && parsed.scenes.length > 0) {
-          const scenes: WhiteboardScene[] = parsed.scenes.slice(0, 6).map((s, idx) => ({
+          const scenes: WhiteboardScene[] = parsed.scenes.slice(0, 10).map((s, idx) => ({
             id: `scene_${Date.now()}_${idx}`,
             sceneNumber: idx + 1,
             title: (s.title || `Cena ${idx + 1}`).slice(0, 60),

@@ -27,10 +27,20 @@ export default function WhiteboardHubPanel({
   const [ebook, setEbook] = useState<GeneratedEbook | null>(null);
 
   // Wizard state
+  const [projectType, setProjectType] = useState<'SINGLE_VIDEO' | 'FULL_COURSE'>('SINGLE_VIDEO');
   const [title, setTitle] = useState(productTitle || '');
   const [topic, setTopic] = useState(productTitle || '');
+  const [learningObjective, setLearningObjective] = useState(
+    'Capacitar o aluno com passo a passo prático e aplicável desde o primeiro dia'
+  );
   const [targetAudience, setTargetAudience] = useState('Empreendedores e alunos em Angola');
+  const [knowledgeLevel, setKnowledgeLevel] = useState('Iniciante ao Avançado');
+  const [tone, setTone] = useState('Didático, claro e motivacional');
+  const [targetDurationMinutes, setTargetDurationMinutes] = useState<number>(2);
+  const [lessonCount, setLessonCount] = useState<number>(5);
+  const [voiceType, setVoiceType] = useState<'AUTO' | 'MALE' | 'FEMALE' | 'NONE'>('AUTO');
   const [scriptInput, setScriptInput] = useState('');
+  const [uploadedDocName, setUploadedDocName] = useState<string | null>(null);
   const [visualStyle, setVisualStyle] = useState<VisualStyle>('COLORFUL_PREMIUM');
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>('16:9');
   const [language, setLanguage] = useState<'pt-AO' | 'pt-PT' | 'en' | 'fr' | 'es'>('pt-AO');
@@ -65,6 +75,20 @@ export default function WhiteboardHubPanel({
     void loadProjects();
   }, [loadProjects]);
 
+  function handleDocumentUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadedDocName(file.name);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = typeof reader.result === 'string' ? reader.result : '';
+      if (content.trim()) {
+        setScriptInput(content.slice(0, 7500));
+      }
+    };
+    reader.readAsText(file);
+  }
+
   async function handleCreateWhiteboardProject(e: React.FormEvent) {
     e.preventDefault();
     setIsGenerating(true);
@@ -74,7 +98,7 @@ export default function WhiteboardHubPanel({
     try {
       const effectiveScript =
         scriptInput.trim() ||
-        `Aula completa sobre ${topic} direcionada para ${targetAudience}. Vamos explorar os fundamentos, o passo a passo prático, os erros comuns a evitar e o plano de ação para resultados imediatos.`;
+        `${projectType === 'FULL_COURSE' ? `Curso completo com ${lessonCount} aulas` : 'Vídeo educativo'} sobre ${topic}, nível ${knowledgeLevel}, direcionado para ${targetAudience}. Objetivo educativo: ${learningObjective}. Tom: ${tone}.`;
 
       // 1. Generate AI Whiteboard Storyboard
       const wbRes = await fetch('/api/v1/ai-studio/whiteboard', {
@@ -87,6 +111,13 @@ export default function WhiteboardHubPanel({
           visualStyle,
           language,
           character,
+          projectType,
+          learningObjective: learningObjective.trim(),
+          knowledgeLevel,
+          tone,
+          targetDurationMinutes,
+          lessonCount: projectType === 'FULL_COURSE' ? lessonCount : 1,
+          voiceType,
         }),
       });
       const wbData = await wbRes.json();
@@ -340,6 +371,39 @@ export default function WhiteboardHubPanel({
               </div>
             </div>
 
+            {/* Passo 1: Tipo de Produção */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setProjectType('SINGLE_VIDEO')}
+                className={`p-3.5 rounded-xl border-2 text-left transition ${
+                  projectType === 'SINGLE_VIDEO'
+                    ? 'border-orange-500 bg-orange-50/70 dark:bg-orange-950/30'
+                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'
+                }`}
+              >
+                <div className="font-bold text-sm">🎬 Vídeo Individual</div>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Uma aula animada, vídeo explicativo, anúncio ou Reels/TikTok.
+                </p>
+              </button>
+              <button
+                type="button"
+                onClick={() => setProjectType('FULL_COURSE')}
+                className={`p-3.5 rounded-xl border-2 text-left transition ${
+                  projectType === 'FULL_COURSE'
+                    ? 'border-orange-500 bg-orange-50/70 dark:bg-orange-950/30'
+                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300'
+                }`}
+              >
+                <div className="font-bold text-sm">🎓 Curso Completo (Várias Aulas)</div>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Sequência estruturada com múltiplas aulas prontas para editar e publicar no LMS.
+                </p>
+              </button>
+            </div>
+
+            {/* Passo 2: Identidade Pedagógica */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-bold text-slate-500 mb-1">Nome do Projeto *</label>
@@ -373,47 +437,115 @@ export default function WhiteboardHubPanel({
               </div>
             </div>
 
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="md:col-span-1">
+                <label className="block text-xs font-bold text-slate-500 mb-1">Objetivo Educativo</label>
+                <input
+                  type="text"
+                  value={learningObjective}
+                  onChange={(e) => setLearningObjective(e.target.value)}
+                  placeholder="O que o aluno vai aprender ou conseguir fazer?"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3.5 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-500 mb-1">Nível de Conhecimento</label>
+                <select
+                  value={knowledgeLevel}
+                  onChange={(e) => setKnowledgeLevel(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-xs font-bold"
+                >
+                  <option value="Iniciante (Do Zero)">Iniciante (Do Zero)</option>
+                  <option value="Intermédio">Intermédio</option>
+                  <option value="Avançado / Especialista">Avançado / Especialista</option>
+                  <option value="Iniciante ao Avançado">Todos os Níveis (Iniciante ao Avançado)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-500 mb-1">Tom da Comunicação</label>
+                <select
+                  value={tone}
+                  onChange={(e) => setTone(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-xs font-bold"
+                >
+                  <option value="Didático, claro e motivacional">Didático, Claro &amp; Motivacional</option>
+                  <option value="Profissional e Corporativo">Profissional &amp; Corporativo</option>
+                  <option value="Descontraído e Conversacional">Descontraído &amp; Conversacional</option>
+                  <option value="Académico e Técnico">Académico &amp; Técnico</option>
+                  <option value="Persuasivo (Vendas / Marketing)">Persuasivo (Vendas &amp; Marketing)</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Passo 3: Texto Base ou Carregar Documento */}
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1">
-                Texto Base / Roteiro / Documento (Opcional — se deixar vazio a Groq IA escreve do zero)
-              </label>
+              <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
+                <label className="block text-xs font-bold text-slate-500">
+                  Texto Base / Roteiro / Documento (Opcional — se deixar vazio a Groq IA escreve do zero)
+                </label>
+                <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-orange-300 dark:border-orange-800 bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 text-[11px] font-bold hover:bg-orange-100 transition">
+                  📄 {uploadedDocName ? `Carregado: ${uploadedDocName}` : 'Carregar Documento (.txt / .md)'}
+                  <input
+                    type="file"
+                    accept=".txt,.md,.csv,.srt"
+                    onChange={handleDocumentUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
               <textarea
                 rows={3}
                 value={scriptInput}
                 onChange={(e) => setScriptInput(e.target.value)}
-                placeholder="Cole aqui um texto, resumo ou roteiro existente, ou deixe em branco para a IA criar automaticamente..."
+                placeholder="Cole aqui um texto, resumo ou roteiro existente, carregue um documento acima ou deixe em branco para a IA criar automaticamente..."
                 className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3.5 py-2.5 text-xs"
               />
             </div>
 
+            {/* Passo 4: Duração, Aulas e Narração */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {projectType === 'FULL_COURSE' && (
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">Número de Aulas</label>
+                  <input
+                    type="number"
+                    min={2}
+                    max={12}
+                    value={lessonCount}
+                    onChange={(e) => setLessonCount(Math.min(12, Math.max(2, Number(e.target.value) || 5)))}
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-bold"
+                  />
+                </div>
+              )}
+
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1">Estilo Visual</label>
+                <label className="block text-xs font-bold text-slate-500 mb-1">
+                  {projectType === 'FULL_COURSE' ? 'Duração de Cada Aula' : 'Duração Pretendida'}
+                </label>
                 <select
-                  value={visualStyle}
-                  onChange={(e) => setVisualStyle(e.target.value as VisualStyle)}
+                  value={targetDurationMinutes}
+                  onChange={(e) => setTargetDurationMinutes(Number(e.target.value))}
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-bold"
                 >
-                  <option value="COLORFUL_PREMIUM">🎨 Colorful Premium (Padrão)</option>
-                  <option value="CLASSIC_WHITEBOARD">✏️ Classic Whiteboard</option>
-                  <option value="CARTOON_ANIMATION">🎭 Cartoon Animation</option>
-                  <option value="HYBRID_WHITEBOARD">⚡ Hybrid Whiteboard</option>
+                  <option value={0.5}>30 segundos (Curto / Reels)</option>
+                  <option value={1}>1 minuto (Pílula / Resumo)</option>
+                  <option value={2}>2 a 3 minutos (Aula Padrão)</option>
+                  <option value={5}>5 minutos (Aula Completa)</option>
+                  <option value={10}>10 minutos (Masterclass)</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1">Personagem Cartoon</label>
+                <label className="block text-xs font-bold text-slate-500 mb-1">Tipo de Narração</label>
                 <select
-                  value={character}
-                  onChange={(e) => setCharacter(e.target.value as CartoonCharacter)}
+                  value={voiceType}
+                  onChange={(e) => setVoiceType(e.target.value as 'AUTO' | 'MALE' | 'FEMALE' | 'NONE')}
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-bold"
                 >
-                  <option value="professor">👔 Prof. Mateus</option>
-                  <option value="empresaria">💼 Dra. Beatriz</option>
-                  <option value="estudante">🎓 João (Aluno)</option>
-                  <option value="tecnico">💻 Eng. Wilson</option>
-                  <option value="medica">🩺 Dra. Ana</option>
-                  <option value="none">Sem personagem</option>
+                  <option value="AUTO">🎙️ Voz Automática (Narrador IA)</option>
+                  <option value="MALE">👨 Voz Masculina</option>
+                  <option value="FEMALE">👩 Voz Feminina</option>
+                  <option value="NONE">🔇 Sem Narração (Apenas Legendas)</option>
                 </select>
               </div>
 
@@ -433,7 +565,7 @@ export default function WhiteboardHubPanel({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1">Formato do Vídeo</label>
+                <label className="block text-xs font-bold text-slate-500 mb-1">Orientação / Formato</label>
                 <select
                   value={aspectRatio}
                   onChange={(e) => setAspectRatio(e.target.value as AspectRatio)}
@@ -442,6 +574,39 @@ export default function WhiteboardHubPanel({
                   <option value="16:9">16:9 (Horizontal • Curso/YouTube)</option>
                   <option value="9:16">9:16 (Vertical • Reels/TikTok)</option>
                   <option value="1:1">1:1 (Quadrado • Instagram)</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Passo 5: Estilo Visual & Personagem Cartoon */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-500 mb-1">Estilo Visual</label>
+                <select
+                  value={visualStyle}
+                  onChange={(e) => setVisualStyle(e.target.value as VisualStyle)}
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-bold"
+                >
+                  <option value="COLORFUL_PREMIUM">🎨 Colorful Premium (Padrão Recomendado)</option>
+                  <option value="CLASSIC_WHITEBOARD">✏️ Classic Whiteboard (Mão a Desenhar)</option>
+                  <option value="CARTOON_ANIMATION">🎭 Cartoon Animation (Personagens &amp; Expressões)</option>
+                  <option value="HYBRID_WHITEBOARD">⚡ Hybrid Whiteboard (Motion + Infográficos)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-500 mb-1">Personagem Cartoon Principal</label>
+                <select
+                  value={character}
+                  onChange={(e) => setCharacter(e.target.value as CartoonCharacter)}
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-bold"
+                >
+                  <option value="professor">👔 Prof. Mateus (Educador)</option>
+                  <option value="empresaria">💼 Dra. Beatriz (Negócios / Finanças)</option>
+                  <option value="estudante">🎓 João (Estudante / Jovem)</option>
+                  <option value="tecnico">💻 Eng. Wilson (Tecnologia / TI)</option>
+                  <option value="medica">🩺 Dra. Ana (Saúde / Ciência)</option>
+                  <option value="none">Sem personagem (Apenas ilustrações)</option>
                 </select>
               </div>
             </div>
