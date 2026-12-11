@@ -1,5 +1,6 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
+import { callGroqChatWithFailover } from '@/core/ai/groq-client';
 
 export const faqItemSchema = z.object({
   question: z.string().min(3),
@@ -56,50 +57,38 @@ export class SalesPageService {
 
     if (apiKey) {
       try {
-        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${apiKey}`,
-          },
-          body: JSON.stringify({
-            model,
-            temperature: 0.7,
-            response_format: { type: 'json_object' },
-            messages: [
-              {
-                role: 'system',
-                content:
-                  'Você é um copywriter especialista em infoprodutos para Angola (Multicaixa Express / HOT-M). Retorne APENAS JSON válido com: { "headline": string, "subheadline": string, "ctaText": string, "benefits": string[5], "faq": [{ "question": string, "answer": string }] (3 itens) }.',
-              },
-              {
-                role: 'user',
-                content: `Produto: ${params.title}\nDescrição: ${params.description || 'Produto digital prático e completo'}`,
-              },
-            ],
-          }),
+        const groqResult = await callGroqChatWithFailover({
+          apiKey,
+          preferredModel: model,
+          temperature: 0.7,
+          jsonMode: true,
+          messages: [
+            {
+              role: 'system',
+              content:
+                'Você é um copywriter especialista em infoprodutos para Angola (Multicaixa Express / HOT-M). Retorne APENAS JSON válido com: { "headline": string, "subheadline": string, "ctaText": string, "benefits": string[5], "faq": [{ "question": string, "answer": string }] (3 itens) }.',
+            },
+            {
+              role: 'user',
+              content: `Produto: ${params.title}\nDescrição: ${params.description || 'Produto digital prático e completo'}`,
+            },
+          ],
         });
 
-        if (res.ok) {
-          const data = (await res.json()) as {
-            choices?: Array<{ message?: { content?: string } }>;
-          };
-          const raw = data.choices?.[0]?.message?.content;
-          if (raw) {
-            const parsed = JSON.parse(raw) as Partial<SalesPageConfig>;
-            if (parsed.headline && Array.isArray(parsed.benefits)) {
-              return {
-                headline: parsed.headline,
-                subheadline:
-                  parsed.subheadline ||
-                  `Descubra o método completo de ${params.title} com acesso imediato após pagamento por Multicaixa Express.`,
-                ctaText: parsed.ctaText || 'Quero Garantir Meu Acesso Agora',
-                accentColor: '#ea580c',
-                guaranteeDays: 7,
-                benefits: parsed.benefits.slice(0, 6),
-                faq: Array.isArray(parsed.faq) ? parsed.faq.slice(0, 5) : [],
-              };
-            }
+        if (groqResult?.content) {
+          const parsed = JSON.parse(groqResult.content) as Partial<SalesPageConfig>;
+          if (parsed.headline && Array.isArray(parsed.benefits)) {
+            return {
+              headline: parsed.headline,
+              subheadline:
+                parsed.subheadline ||
+                `Descubra o método completo de ${params.title} com acesso imediato após pagamento por Multicaixa Express.`,
+              ctaText: parsed.ctaText || 'Quero Garantir Meu Acesso Agora',
+              accentColor: '#ea580c',
+              guaranteeDays: 7,
+              benefits: parsed.benefits.slice(0, 6),
+              faq: Array.isArray(parsed.faq) ? parsed.faq.slice(0, 5) : [],
+            };
           }
         }
       } catch {

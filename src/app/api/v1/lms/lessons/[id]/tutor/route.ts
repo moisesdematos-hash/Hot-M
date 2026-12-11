@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
 import { AuthService } from '@/modules/auth/auth-service';
+import { callGroqChatWithFailover } from '@/core/ai/groq-client';
 
 const tutorRequestSchema = z.object({
   question: z.string().min(2, 'Escreva sua dúvida').max(1000),
@@ -30,46 +31,29 @@ export async function POST(
     }
 
     const { question, lessonTitle, lessonContent } = parsed.data;
-    const groqKey = process.env.GROQ_API_KEY;
-    const groqModel = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
 
-    if (groqKey) {
-      try {
-        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${groqKey}`,
-          },
-          body: JSON.stringify({
-            model: groqModel,
-            temperature: 0.4,
-            max_tokens: 450,
-            messages: [
-              {
-                role: 'system',
-                content: `Você é o Tutor IA 24h da plataforma HOT-M (Angola). Responda em português de forma clara, didática e encorajadora, com base no contexto da aula "${lessonTitle || lessonId}".`,
-              },
-              {
-                role: 'user',
-                content: `Contexto da aula:\n${lessonContent || 'Aula em vídeo/texto do curso.'}\n\nDúvida do aluno:\n${question}`,
-              },
-            ],
-          }),
-        });
+    const groqResult = await callGroqChatWithFailover({
+      temperature: 0.4,
+      maxTokens: 450,
+      messages: [
+        {
+          role: 'system',
+          content: `Você é o Tutor IA 24h da plataforma HOT-M (Angola). Responda em português de forma clara, didática e encorajadora, com base no contexto da aula "${lessonTitle || lessonId}".`,
+        },
+        {
+          role: 'user',
+          content: `Contexto da aula:\n${lessonContent || 'Aula em vídeo/texto do curso.'}\n\nDúvida do aluno:\n${question}`,
+        },
+      ],
+    });
 
-        if (res.ok) {
-          const data = (await res.json()) as {
-            choices?: Array<{ message?: { content?: string } }>;
-          };
-          const reply = data.choices?.[0]?.message?.content;
-          if (reply) {
-            return NextResponse.json({ success: true, answer: reply, source: 'GROQ_AI' });
-          }
-        }
-      } catch {
-        // Fallback below
-      }
+    if (groqResult?.content) {
+      return NextResponse.json({
+        success: true,
+        answer: groqResult.content,
+        source: 'GROQ_AI',
+        modelUsed: groqResult.modelUsed,
+      });
     }
 
     // Context-aware structured fallback when GROQ_API_KEY is not configured

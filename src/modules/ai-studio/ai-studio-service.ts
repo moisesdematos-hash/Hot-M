@@ -1,5 +1,6 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { LmsService } from '@/modules/lms/lms-service';
+import { callGroqChatWithFailover } from '@/core/ai/groq-client';
 import {
   GenerateCourseBlueprintInput,
   PublishBlueprintInput,
@@ -187,34 +188,22 @@ Quantidade de módulos: ${input.modulesCount}
 Aulas por módulo: ${input.lessonsPerModule}
 Instrutor Virtual (Avatar): ${avatar.name} — ${avatar.role}`;
 
-    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${this.groqApiKey}`,
-      },
-      body: JSON.stringify({
-        model: this.groqModel,
-        temperature: 0.6,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
-        ],
-      }),
+    const groqResult = await callGroqChatWithFailover({
+      apiKey: this.groqApiKey,
+      preferredModel: this.groqModel,
+      temperature: 0.6,
+      jsonMode: true,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt },
+      ],
     });
 
-    if (!response.ok) {
+    if (!groqResult?.content) {
       return null;
     }
 
-    const data = (await response.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const content = data.choices?.[0]?.message?.content;
-    if (!content) {
-      return null;
-    }
+    const content = groqResult.content;
 
     const parsed = JSON.parse(content) as {
       courseTitle?: string;
