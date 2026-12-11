@@ -7,20 +7,27 @@ import type {
 } from '@/modules/ai-studio/whiteboard-service';
 
 interface EbookEditorialReaderProps {
+  productId: string;
   ebook: GeneratedEbook;
   minWordsPerChapter: number;
   isGenerating: boolean;
   expandingChapterNum: number | null;
   reviewingChapterNum: number | null;
   isSavingEbook: boolean;
+  isPublishingAsset: boolean;
+  publishedAssetPath: string | null;
   savedProjectId: string | null;
   isGeneratingKit: boolean;
+  isApplyingSalesPage: boolean;
+  appliedSalesPageSlug: string | null;
   marketingKit: Marketing360Kit | null;
   onExpandChapter: (chapterNumber: number) => void;
   onReviewChapter: (chapterNumber: number) => void;
   onUpdateChapterContent: (chapterNumber: number, newContent: string) => void;
   onSaveEbook: () => void;
+  onPublishAssetToProduct: () => void;
   onGenerateMarketingKit: () => void;
+  onApplyKitToSalesPage: () => void;
 }
 
 function renderRichEditorialContent(content: string): React.ReactNode[] {
@@ -156,20 +163,27 @@ const COVER_GRADIENTS: Record<string, string> = {
 };
 
 export default function EbookEditorialReader({
+  productId,
   ebook,
   minWordsPerChapter,
   isGenerating,
   expandingChapterNum,
   reviewingChapterNum,
   isSavingEbook,
+  isPublishingAsset,
+  publishedAssetPath,
   savedProjectId,
   isGeneratingKit,
+  isApplyingSalesPage,
+  appliedSalesPageSlug,
   marketingKit,
   onExpandChapter,
   onReviewChapter,
   onUpdateChapterContent,
   onSaveEbook,
+  onPublishAssetToProduct,
   onGenerateMarketingKit,
+  onApplyKitToSalesPage,
 }: EbookEditorialReaderProps) {
   const [editingChapterNum, setEditingChapterNum] = useState<number | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -209,6 +223,19 @@ export default function EbookEditorialReader({
 
           <button
             type="button"
+            disabled={isPublishingAsset || isGenerating}
+            onClick={onPublishAssetToProduct}
+            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition disabled:opacity-50"
+          >
+            {isPublishingAsset
+              ? '📤 Publicando entrega...'
+              : publishedAssetPath
+              ? '✅ Entrega Vinculada (Atualizar)'
+              : '🚀 Publicar na Entrega do Produto'}
+          </button>
+
+          <button
+            type="button"
             disabled={isGeneratingKit || isGenerating}
             onClick={onGenerateMarketingKit}
             className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition disabled:opacity-50"
@@ -242,20 +269,50 @@ export default function EbookEditorialReader({
 
           {/* Sales Page Copy */}
           <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between flex-wrap gap-2">
               <span className="text-xs font-black uppercase text-orange-600">🎯 Copy da Página de Vendas</span>
-              <button
-                type="button"
-                onClick={() =>
-                  copyText(
-                    'sales',
-                    `${marketingKit.salesPageHeadline}\n\n${marketingKit.salesPageSubheadline}\n\n${marketingKit.salesPageBullets.map((b) => `✓ ${b}`).join('\n')}`
-                  )
-                }
-                className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-bold"
-              >
-                {copiedId === 'sales' ? '✓ Copiado!' : '📋 Copiar Copy'}
-              </button>
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  disabled={isApplyingSalesPage}
+                  onClick={onApplyKitToSalesPage}
+                  className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition disabled:opacity-50"
+                >
+                  {isApplyingSalesPage
+                    ? '⚡ Aplicando...'
+                    : appliedSalesPageSlug
+                    ? '✅ Aplicado na Página de Vendas'
+                    : '⚡ Aplicar na Página de Vendas'}
+                </button>
+                {appliedSalesPageSlug && (
+                  <a
+                    href={`/p/${appliedSalesPageSlug}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-2.5 py-1 rounded-lg bg-orange-100 text-orange-700 text-[11px] font-bold hover:bg-orange-200"
+                  >
+                    🌐 Abrir /p/{appliedSalesPageSlug}
+                  </a>
+                )}
+                <a
+                  href={`/dashboard/products/${productId}/sales-page`}
+                  className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-700 dark:text-slate-200"
+                >
+                  ✏️ Editor da Página
+                </a>
+                <button
+                  type="button"
+                  onClick={() =>
+                    copyText(
+                      'sales',
+                      `${marketingKit.salesPageHeadline}\n\n${marketingKit.salesPageSubheadline}\n\n${marketingKit.salesPageBullets.map((b) => `✓ ${b}`).join('\n')}`
+                    )
+                  }
+                  className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-bold"
+                >
+                  {copiedId === 'sales' ? '✓ Copiado!' : '📋 Copiar Copy'}
+                </button>
+              </div>
             </div>
             <p className="font-black text-base">{marketingKit.salesPageHeadline}</p>
             <p className="text-xs text-slate-600 dark:text-slate-300">{marketingKit.salesPageSubheadline}</p>

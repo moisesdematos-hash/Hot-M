@@ -63,7 +63,11 @@ export default function WhiteboardHubPanel({
   const [reviewingChapterNum, setReviewingChapterNum] = useState<number | null>(null);
   const [savedEbookProjectId, setSavedEbookProjectId] = useState<string | null>(null);
   const [isSavingEbook, setIsSavingEbook] = useState(false);
+  const [isPublishingAsset, setIsPublishingAsset] = useState(false);
+  const [publishedAssetPath, setPublishedAssetPath] = useState<string | null>(null);
   const [isGeneratingKit, setIsGeneratingKit] = useState(false);
+  const [isApplyingSalesPage, setIsApplyingSalesPage] = useState(false);
+  const [appliedSalesPageSlug, setAppliedSalesPageSlug] = useState<string | null>(null);
   const [marketingKit, setMarketingKit] = useState<Marketing360Kit | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -443,11 +447,112 @@ export default function WhiteboardHubPanel({
       if (!res.ok) throw new Error(data.error || 'Erro ao gerar Kit 360°');
 
       setMarketingKit(data.kit);
+      setAppliedSalesPageSlug(null);
       setSuccess('🚀 Kit de Vendas 360° (Página de Vendas + 5 Anúncios + 3 Mensagens WhatsApp) pronto!');
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erro ao gerar Kit 360°.');
     } finally {
       setIsGeneratingKit(false);
+    }
+  }
+
+  async function handlePublishEbookAssetToProduct() {
+    if (!ebook) return;
+    if (
+      !confirm(
+        'Publicar este E-book no bucket privado do Supabase e vinculá-lo como entrega automática pós-compra deste produto?'
+      )
+    ) {
+      return;
+    }
+
+    setIsPublishingAsset(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const res = await fetch('/api/v1/ai-studio/ebook/publish-asset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productId,
+          ebook,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erro ao publicar E-book no produto');
+
+      setPublishedAssetPath(data.assetPath || 'vinculado');
+      setSuccess(
+        '🚀 E-book publicado no bucket privado e vinculado à entrega automática do produto! Quem comprar recebe acesso imediato.'
+      );
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao publicar entrega do E-book.');
+    } finally {
+      setIsPublishingAsset(false);
+    }
+  }
+
+  async function handleApplyKitToSalesPage() {
+    if (!marketingKit) return;
+    if (
+      !confirm(
+        'Aplicar a Headline, Subheadline e Benefícios do Kit 360° diretamente na Página de Vendas pública (/p/[slug]) deste produto?'
+      )
+    ) {
+      return;
+    }
+
+    setIsApplyingSalesPage(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      // 1. Fetch product slug first so we can show the live /p/[slug] link
+      const infoRes = await fetch(`/api/v1/products/${productId}/sales-page`);
+      const infoData = await infoRes.json().catch(() => ({}));
+
+      // 2. Upsert live Sales Page with Kit 360° copy
+      const res = await fetch(`/api/v1/products/${productId}/sales-page`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          headline: marketingKit.salesPageHeadline.slice(0, 220),
+          subheadline: marketingKit.salesPageSubheadline.slice(0, 600),
+          ctaText: 'Comprar Agora (Acesso Imediato)',
+          accentColor: '#ea580c',
+          guaranteeDays: 7,
+          benefits: marketingKit.salesPageBullets.slice(0, 12),
+          faq: [
+            {
+              question: 'Como recebo o acesso após o pagamento?',
+              answer:
+                'Assim que o pagamento (Multicaixa Express, Referência, PayPay ou PayPal) é confirmado, o acesso é liberado automaticamente na sua Biblioteca HOT-M.',
+            },
+            {
+              question: 'Posso baixar o material em PDF para ler offline?',
+              answer:
+                'Sim! O livro digital inclui layout editorial pronto para leitura e exportação direta em PDF.',
+            },
+          ],
+          isPublished: true,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erro ao aplicar Kit 360° na Página de Vendas');
+
+      const slug = infoData.productSlug || '';
+      setAppliedSalesPageSlug(slug || 'publicada');
+      setSuccess(
+        slug
+          ? `⚡ Página de Vendas atualizada e publicada em /p/${slug}!`
+          : '⚡ Copy do Kit 360° aplicada e publicada na Página de Vendas do produto!'
+      );
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao aplicar na Página de Vendas.');
+    } finally {
+      setIsApplyingSalesPage(false);
     }
   }
 
@@ -719,14 +824,19 @@ export default function WhiteboardHubPanel({
         {/* Editorial Book Reader + PDF + 360° Kit */}
         {ebook && (
           <EbookEditorialReader
+            productId={productId}
             ebook={ebook}
             minWordsPerChapter={ebookMinWords}
             isGenerating={isGenerating}
             expandingChapterNum={expandingChapterNum}
             reviewingChapterNum={reviewingChapterNum}
             isSavingEbook={isSavingEbook}
+            isPublishingAsset={isPublishingAsset}
+            publishedAssetPath={publishedAssetPath}
             savedProjectId={savedEbookProjectId}
             isGeneratingKit={isGeneratingKit}
+            isApplyingSalesPage={isApplyingSalesPage}
+            appliedSalesPageSlug={appliedSalesPageSlug}
             marketingKit={marketingKit}
             onExpandChapter={handleExpandEbookChapter}
             onReviewChapter={handleReviewEbookChapter}
@@ -734,7 +844,9 @@ export default function WhiteboardHubPanel({
             onSaveEbook={() => {
               if (ebook) void saveEbookToSupabase(ebook, savedEbookProjectId);
             }}
+            onPublishAssetToProduct={handlePublishEbookAssetToProduct}
             onGenerateMarketingKit={handleGenerateMarketing360Kit}
+            onApplyKitToSalesPage={handleApplyKitToSalesPage}
           />
         )}
 
