@@ -226,6 +226,12 @@ export default function DashboardMainHubPage() {
             >
               💬 Recuperar Vendas
             </Link>
+            <Link
+              href="/dashboard/leaderboard"
+              className="inline-flex items-center gap-2 rounded-xl bg-amber-500/90 hover:bg-amber-500 border border-white/20 px-4 py-3 text-sm font-bold text-slate-950 transition"
+            >
+              🏆 Ranking &amp; XP
+            </Link>
           </div>
         </div>
 

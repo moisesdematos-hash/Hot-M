@@ -92,6 +92,13 @@ export default function FinanceWalletPage() {
             📊 Analytics
           </Link>
 
+          <a
+            href={`/api/v1/finance/export-csv?currency=${currency}`}
+            className="inline-flex items-center justify-center rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 transition shadow-sm"
+          >
+            📄 Exportar CSV
+          </a>
+
           <Link
             href="/dashboard/finance/exchange-rates"
             className="inline-flex items-center justify-center rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition shadow-sm"

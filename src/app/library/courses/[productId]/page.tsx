@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback, use } from 'react';
 import Link from 'next/link';
 import LessonCommunityAndCertificate from '@/components/lms/LessonCommunityAndCertificate';
+import AiLessonTutor from '@/components/lms/AiLessonTutor';
 
 interface Lesson {
   id: string;
@@ -351,6 +352,14 @@ export default function StudentCourseClassroomPage({
                   </div>
                 </div>
               )}
+
+              {/* Tutor IA 24h da Aula */}
+              <AiLessonTutor
+                key={currentLesson.id}
+                lessonId={currentLesson.id}
+                lessonTitle={currentLesson.title}
+                lessonContent={currentLesson.bodyText}
+              />
 
               {/* Certificado 100%, Comentários da Aula e Avaliação Verificada */}
               <LessonCommunityAndCertificate

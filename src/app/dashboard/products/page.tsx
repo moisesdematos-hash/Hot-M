@@ -143,6 +143,18 @@ export default function CreatorProductsPage() {
                 >
                   🔄 Assinaturas
                 </Link>
+                <Link
+                  href={`/dashboard/products/${p.id}/sales-page`}
+                  className="text-pink-600 dark:text-pink-400 hover:text-pink-500 transition font-medium"
+                >
+                  🌐 Página de Vendas
+                </Link>
+                <Link
+                  href={`/dashboard/products/${p.id}/webhooks`}
+                  className="text-cyan-600 dark:text-cyan-400 hover:text-cyan-500 transition font-medium"
+                >
+                  🔌 Webhooks
+                </Link>
                 {p.product_type === 'COURSE' && (
                   <Link
                     href={`/dashboard/products/${p.id}/course`}

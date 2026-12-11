@@ -204,6 +204,13 @@ export default function OrderSummaryPage({
                 Acessar Conteúdo na Minha Biblioteca &rarr;
               </Link>
 
+              <Link
+                href={`/orders/${order.id}/receipt`}
+                className="inline-block w-full rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              >
+                🧾 Ver Fatura-Recibo (PDF)
+              </Link>
+
               <button
                 type="button"
                 onClick={() => setShowRefundModal(true)}
