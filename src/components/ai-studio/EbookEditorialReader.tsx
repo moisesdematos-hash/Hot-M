@@ -591,8 +591,8 @@ export default function EbookEditorialReader({
                   </div>
                 )}
 
-                {/* Realistic Editorial Chapter Photograph */}
-                <figure className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 shadow-sm print:break-inside-avoid">
+                {/* Realistic Editorial Chapter Photograph (Compact Editorial Size) */}
+                <figure className="max-w-md mx-auto rounded-xl overflow-hidden border border-slate-200 bg-slate-100 shadow-sm print:break-inside-avoid">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={chapterPhoto}
@@ -601,26 +601,26 @@ export default function EbookEditorialReader({
                     onError={(e) => {
                       e.currentTarget.style.display = 'none';
                     }}
-                    className="w-full h-56 sm:h-72 object-cover"
+                    className="w-full h-32 sm:h-40 object-cover"
                   />
-                  <figcaption className="px-4 py-2.5 text-xs italic text-slate-600 bg-slate-50 border-t border-slate-200">
+                  <figcaption className="px-3 py-1.5 text-[11px] italic text-slate-600 bg-slate-50 border-t border-slate-200 text-center">
                     {chapterCaption}
                   </figcaption>
                 </figure>
 
-                {/* Analytical Vector SVG Chart (Included on key chapters) */}
+                {/* Analytical Vector SVG Chart (Compact Editorial Size) */}
                 {activeChart && (
-                  <figure className="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-sm space-y-3 print:break-inside-avoid">
+                  <figure className="max-w-md mx-auto p-3.5 rounded-xl border border-slate-200 bg-white shadow-sm space-y-2 print:break-inside-avoid">
                     <div className="flex items-start justify-between gap-2 flex-wrap">
                       <div>
                         <span className="text-[10px] font-black uppercase tracking-wider text-indigo-600 block">
                           📊 Gráfico Analítico &bull; Capítulo {ch.number}
                         </span>
-                        <h4 className="text-sm sm:text-base font-black text-slate-900">
+                        <h4 className="text-xs sm:text-sm font-black text-slate-900">
                           {activeChart.title}
                         </h4>
                         {activeChart.subtitle && (
-                          <p className="text-xs text-slate-500">{activeChart.subtitle}</p>
+                          <p className="text-[11px] text-slate-500">{activeChart.subtitle}</p>
                         )}
                       </div>
                       <div className="flex items-center gap-1 print:hidden">
@@ -631,7 +631,7 @@ export default function EbookEditorialReader({
                             onClick={() =>
                               setChartTypeOverrides((prev) => ({ ...prev, [ch.number]: t }))
                             }
-                            className={`px-2 py-1 rounded-lg text-[10px] font-bold transition ${
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition ${
                               activeChart.type === t
                                 ? 'bg-indigo-600 text-white'
                                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
@@ -643,7 +643,7 @@ export default function EbookEditorialReader({
                       </div>
                     </div>
                     <div
-                      className="w-full overflow-hidden rounded-xl"
+                      className="w-full overflow-hidden rounded-lg"
                       dangerouslySetInnerHTML={{ __html: renderChartSvgString(activeChart) }}
                     />
                   </figure>

@@ -722,14 +722,14 @@ export function renderPublishedEbookHtml(ebook: EbookVisualBook): string {
     .badge { font-size: 11px; font-weight: 800; color: #ea580c; letter-spacing: 1px; }
     h2 { font-size: 26px; margin: 6px 0 20px; }
     h3 { font-size: 18px; margin-top: 26px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
-    .chapter-photo { margin: 20px 0 24px; border-radius: 14px; overflow: hidden; border: 1px solid #e2e8f0; background: #f8fafc; page-break-inside: avoid; }
-    .chapter-photo img { display: block; width: 100%; height: 290px; object-fit: cover; }
-    .chapter-photo figcaption { padding: 10px 14px; font-size: 12px; color: #475569; font-style: italic; background: #f8fafc; border-top: 1px solid #e2e8f0; }
-    .chart-box { margin: 24px 0; padding: 18px; border-radius: 14px; border: 1px solid #cbd5e1; background: #ffffff; page-break-inside: avoid; }
-    .chart-head { margin-bottom: 12px; }
-    .chart-tag { display: inline-block; font-size: 10px; font-weight: 800; color: #4f46e5; letter-spacing: 0.8px; margin-bottom: 4px; }
-    .chart-head strong { display: block; font-size: 15px; color: #0f172a; }
-    .chart-sub { margin: 2px 0 0; font-size: 12px; color: #64748b; }
+    .chapter-photo { max-width: 400px; margin: 16px auto 20px; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; background: #f8fafc; page-break-inside: avoid; }
+    .chapter-photo img { display: block; width: 100%; height: 150px; object-fit: cover; }
+    .chapter-photo figcaption { padding: 7px 12px; font-size: 11px; color: #475569; font-style: italic; text-align: center; background: #f8fafc; border-top: 1px solid #e2e8f0; }
+    .chart-box { max-width: 420px; margin: 18px auto; padding: 14px; border-radius: 12px; border: 1px solid #cbd5e1; background: #ffffff; page-break-inside: avoid; }
+    .chart-head { margin-bottom: 8px; }
+    .chart-tag { display: inline-block; font-size: 9px; font-weight: 800; color: #4f46e5; letter-spacing: 0.8px; margin-bottom: 2px; }
+    .chart-head strong { display: block; font-size: 13px; color: #0f172a; }
+    .chart-sub { margin: 2px 0 0; font-size: 11px; color: #64748b; }
     .table-wrap { overflow-x: auto; margin: 18px 0; border-radius: 10px; border: 1px solid #e2e8f0; page-break-inside: avoid; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th { background: #0f172a; color: #fff; text-align: left; padding: 10px 12px; }
