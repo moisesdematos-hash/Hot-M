@@ -94,4 +94,30 @@ describe('Whiteboard Studio Pro Unit Tests (Phase 25)', () => {
     expect(chapter.content.length).toBeGreaterThan(100);
     expect(chapter.wordCount).toBeGreaterThan(20);
   });
+
+  it('supports editorial review agent and 360 marketing sales kit generation', async () => {
+    const review = await WhiteboardService.reviewAndPolishChapter({
+      bookTitle: 'Guia Mestre',
+      chapterTitle: 'Capítulo 1 — Fundamentos',
+      content:
+        'Este capítulo apresenta as bases práticas de vendas digitais em Angola com Multicaixa Express e WhatsApp Business.',
+      marketPreset: 'ANGOLA_AOA',
+      groqApiKey: '',
+    });
+
+    expect(review.wordCount).toBeGreaterThan(10);
+    expect(review.improvementsSummary.length).toBeGreaterThanOrEqual(1);
+
+    const kit = await WhiteboardService.generateMarketing360Kit({
+      title: 'Guia Mestre de Vendas',
+      topic: 'Tráfego Pago em Angola',
+      marketPreset: 'ANGOLA_AOA',
+      groqApiKey: '',
+    });
+
+    expect(kit.salesPageHeadline.length).toBeGreaterThan(10);
+    expect(kit.adScripts.length).toBeGreaterThanOrEqual(2);
+    expect(kit.whatsappSequence.length).toBe(3);
+    expect(kit.certificationExam.length).toBeGreaterThanOrEqual(1);
+  });
 });

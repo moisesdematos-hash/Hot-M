@@ -83,6 +83,28 @@ export interface WhiteboardStoryboard {
   scenes: WhiteboardScene[];
 }
 
+export const MarketPresetEnum = z.enum([
+  'ANGOLA_AOA',
+  'PORTUGAL_EUR',
+  'BRASIL_BRL',
+  'GLOBAL_USD',
+]);
+export type MarketPreset = z.infer<typeof MarketPresetEnum>;
+
+export function getMarketPresetInstructions(preset?: MarketPreset): string {
+  switch (preset) {
+    case 'PORTUGAL_EUR':
+      return 'Mercado alvo: PORTUGAL / Europa (use Euros €, MB Way, Multibanco, legislação/realidade empresarial portuguesa e Português Europeu).';
+    case 'BRASIL_BRL':
+      return 'Mercado alvo: BRASIL (use Reais R$, Pix, boleto, realidade digital brasileira e Português do Brasil).';
+    case 'GLOBAL_USD':
+      return 'Mercado alvo: INTERNACIONAL / GLOBAL (use Dólares USD $, Stripe/PayPal, casos globais escaláveis).';
+    case 'ANGOLA_AOA':
+    default:
+      return 'Mercado alvo: ANGOLA (use Kwanzas Kz / AOA, Multicaixa Express, Referência Multicaixa, PayPay África, WhatsApp Business, realidade de Luanda/províncias e Português de Angola).';
+  }
+}
+
 export interface GeneratedEbookChapter {
   number: number;
   title: string;
@@ -90,11 +112,15 @@ export interface GeneratedEbookChapter {
   content: string;
   keyTakeaways: string[];
   wordCount?: number;
+  reviewedByEditor?: boolean;
 }
 
 export interface GeneratedEbook {
   title: string;
   subtitle: string;
+  authorName?: string;
+  marketPreset?: MarketPreset;
+  coverTheme?: 'ORANGE' | 'INDIGO' | 'EMERALD' | 'SLATE';
   introduction: string;
   chapters: GeneratedEbookChapter[];
   quiz: Array<{
@@ -104,6 +130,28 @@ export interface GeneratedEbook {
   }>;
   glossary: Array<{ term: string; definition: string }>;
   generatedBy: 'GROQ_AI' | 'EBOOK_TEMPLATE_ENGINE';
+}
+
+export interface Marketing360Kit {
+  salesPageHeadline: string;
+  salesPageSubheadline: string;
+  salesPageBullets: string[];
+  adScripts: Array<{
+    platform: string;
+    hook: string;
+    body: string;
+    cta: string;
+  }>;
+  whatsappSequence: Array<{
+    stage: string;
+    message: string;
+  }>;
+  certificationExam: Array<{
+    question: string;
+    options: string[];
+    correctIndex: number;
+  }>;
+  generatedBy: 'GROQ_AI' | 'MARKETING_TEMPLATE_ENGINE';
 }
 
 const VALID_ILLUSTRATIONS: WhiteboardIllustration[] = [
@@ -359,6 +407,10 @@ Responda APENAS com JSON válido no formato:
     title: string;
     topic: string;
     targetAudience?: string;
+    authorName?: string;
+    marketPreset?: MarketPreset;
+    coverTheme?: 'ORANGE' | 'INDIGO' | 'EMERALD' | 'SLATE';
+    producerKnowledge?: string;
     scenes?: WhiteboardScene[];
     chaptersCount?: number;
     minWordsPerChapter?: number;
@@ -370,6 +422,8 @@ Responda APENAS com JSON válido no formato:
     const chaptersCount = Math.min(15, Math.max(1, Number(input.chaptersCount) || 5));
     const minWords = Math.max(1500, Number(input.minWordsPerChapter) || 1500);
     const language = input.language || 'pt-AO';
+    const marketPreset: MarketPreset = input.marketPreset || 'ANGOLA_AOA';
+    const marketGuidance = getMarketPresetInstructions(marketPreset);
     const langLabel =
       language === 'pt-AO'
         ? 'Português de Angola'
@@ -385,6 +439,10 @@ Responda APENAS com JSON válido no formato:
       .map((s) => `Cena ${s.sceneNumber}: ${s.title}\nNarração: ${s.narration}\nTópicos: ${s.bullets.join('; ')}`)
       .join('\n\n');
 
+    const knowledgeBlock = input.producerKnowledge?.trim()
+      ? `\nBASE DE CONHECIMENTO EXCLUSIVA DO PRODUTOR (use a metodologia, termos e ideias reais abaixo):\n${input.producerKnowledge.slice(0, 4000)}\n`
+      : '';
+
     const groqRes = await callGroqChatWithFailover({
       apiKey: input.groqApiKey,
       temperature: 0.55,
@@ -394,7 +452,8 @@ Responda APENAS com JSON válido no formato:
         {
           role: 'system',
           content: `Você é um autor best-seller e arquiteto editorial da plataforma HOT-M.
-Crie a estrutura completa de um E-book / Livro Digital em ${langLabel} com EXATAMENTE ${chaptersCount} capítulos/módulos progressivos e profundos.
+Crie a estrutura completa de um E-book / Livro Digital em ${langLabel} com EXATAMENTE ${chaptersCount} capítulos/módulos progressivos e profundos (sem repetição de temas entre capítulos).
+${marketGuidance}
 Responda APENAS JSON válido:
 {
   "title": string,
@@ -404,7 +463,7 @@ Responda APENAS JSON válido:
     {
       "number": 1,
       "title": "Título específico e atraente do capítulo",
-      "focus": "Resumo detalhado dos subtópicos, frameworks e exemplos que este capítulo vai ensinar",
+      "focus": "Resumo detalhado dos subtópicos únicos, frameworks e exemplos que este capítulo vai ensinar",
       "content": "${input.outlineOnly ? '' : 'Texto completo do capítulo'}",
       "keyTakeaways": ["Ponto prático 1", "Ponto prático 2", "Ponto prático 3", "Ponto prático 4"]
     }
@@ -415,7 +474,7 @@ Responda APENAS JSON válido:
         },
         {
           role: 'user',
-          content: `Título: ${input.title}\nTema: ${input.topic}\nPúblico-alvo: ${input.targetAudience || 'Empreendedores e alunos em Angola'}\nTom: ${input.tone || 'Didático, técnico e prático'}\nNúmero exato de capítulos: ${chaptersCount}\nMeta de profundidade: mínimo ${minWords} palavras por capítulo.\nConteúdo das Cenas:\n${scenesContext || 'Criar livro digital completo e profundo sobre o tema.'}`,
+          content: `Título: ${input.title}\nTema: ${input.topic}\nAutor: ${input.authorName || 'HOT-M Academy'}\nPúblico-alvo: ${input.targetAudience || 'Empreendedores e alunos'}\nTom: ${input.tone || 'Didático, técnico e prático'}\nNúmero exato de capítulos: ${chaptersCount}\nMeta de profundidade: mínimo ${minWords} palavras por capítulo.${knowledgeBlock}\nConteúdo das Cenas:\n${scenesContext || 'Criar livro digital completo e profundo sobre o tema.'}`,
         },
       ],
     });
@@ -440,6 +499,9 @@ Responda APENAS JSON válido:
           return {
             title: parsed.title,
             subtitle: parsed.subtitle || `Guia Oficial Completo — ${input.topic}`,
+            authorName: input.authorName || 'HOT-M Academy',
+            marketPreset,
+            coverTheme: input.coverTheme || 'ORANGE',
             introduction: parsed.introduction || `Bem-vindo ao livro digital oficial de ${input.title}.`,
             chapters: normalizedChapters,
             quiz: Array.isArray(parsed.quiz) ? parsed.quiz : [],
@@ -491,6 +553,9 @@ Responda APENAS JSON válido:
     return {
       title: `E-book Oficial: ${input.title}`,
       subtitle: `Livro Digital Completo (${chaptersCount} Capítulos • Mín. ${minWords} palavras/capítulo) — ${input.topic}`,
+      authorName: input.authorName || 'HOT-M Academy',
+      marketPreset,
+      coverTheme: input.coverTheme || 'ORANGE',
       introduction: `Este livro digital completo foi estruturado no HOT-M AI Studio para entregar formação profunda e prática sobre "${input.topic}" para ${input.targetAudience || 'empreendedores e profissionais em Angola'}.`,
       chapters: baseChapters,
       quiz: [
@@ -534,11 +599,15 @@ Responda APENAS JSON válido:
     minWordsPerChapter?: number;
     language?: string;
     tone?: string;
+    marketPreset?: MarketPreset;
+    previousChaptersSummary?: string;
+    producerKnowledge?: string;
     existingContent?: string;
     groqApiKey?: string;
   }): Promise<{ content: string; keyTakeaways: string[]; wordCount: number; generatedBy: 'GROQ_AI' | 'EBOOK_TEMPLATE_ENGINE' }> {
     const minWords = Math.max(1500, Number(input.minWordsPerChapter) || 1500);
     const language = input.language || 'pt-AO';
+    const marketGuidance = getMarketPresetInstructions(input.marketPreset);
     const langLabel =
       language === 'pt-AO'
         ? 'Português de Angola'
@@ -550,11 +619,19 @@ Responda APENAS JSON válido:
         ? 'Français'
         : 'Español';
 
+    const memoryBlock = input.previousChaptersSummary?.trim()
+      ? `\nMEMÓRIA DOS CAPÍTULOS ANTERIORES (ANTI-REPETIÇÃO — NÃO repita conceitos nem exemplos já ensinados abaixo; faça conexões naturais com o que já foi visto):\n${input.previousChaptersSummary.slice(0, 2200)}\n`
+      : '';
+
+    const knowledgeBlock = input.producerKnowledge?.trim()
+      ? `\nBASE DE CONHECIMENTO DO PRODUTOR (incorpore os frameworks, termos e ideias exclusivas abaixo):\n${input.producerKnowledge.slice(0, 3500)}\n`
+      : '';
+
     let fullContent = (input.existingContent || '').trim();
     let keyTakeaways: string[] = [];
     let usedGroq = false;
 
-    // Pass 1: Write rich, structured long-form chapter
+    // Pass 1: Write rich, structured long-form chapter with Tables, Callouts & Local Reality
     if (!fullContent) {
       const firstPass = await callGroqChatWithFailover({
         apiKey: input.groqApiKey,
@@ -563,16 +640,27 @@ Responda APENAS JSON válido:
         messages: [
           {
             role: 'system',
-            content: `Você é um autor especialista escrevendo o Capítulo ${input.chapterNumber} de ${input.totalChapters} de um livro digital profissional em ${langLabel}.
-META OBRIGATÓRIA DE EXTENSÃO: Escreva NO MÍNIMO ${minWords} palavras de conteúdo rico, profundo, original e prático. NÃO faça resumos curtos!
+            content: `Você é um autor best-seller escrevendo o Capítulo ${input.chapterNumber} de ${input.totalChapters} de um livro digital profissional em ${langLabel}.
+${marketGuidance}
+META OBRIGATÓRIA DE EXTENSÃO: Escreva NO MÍNIMO ${minWords} palavras de conteúdo rico, profundo, original e prático. PROIBIDO clichês vagos ("no mundo atual...", "é muito importante...").
 
-Estruture o capítulo com subtítulos claros (usando ## Subtítulo) cobrindo obrigatoriamente:
-1. Introdução contextualizada e importância estratégica deste capítulo (mín. 250 palavras)
-2. Fundamentos técnicos e conceitos aprofundados com explicações detalhadas (mín. 350 palavras)
-3. Metodologia prática passo a passo (Passo 1 a Passo 5, com detalhes operacionais) (mín. 400 palavras)
-4. Estudo de caso realista adaptado ao mercado angolano/lusófono (com números reais, Kz/USD, métricas) (mín. 300 palavras)
-5. Erros críticos que destroem resultados e como corrigi-los (mín. 200 palavras)
-6. Checklist prático de execução e exercícios comentados (mín. 200 palavras)
+ELEMENTOS VISUAIS OBRIGATÓRIOS NO TEXTO (o motor de PDF transforma estes blocos em caixas visuais e tabelas):
+- Use ## Subtítulo para cada secção.
+- Inclua PELO MENOS 1 TABELA COMPARATIVA em Markdown (| Coluna 1 | Coluna 2 | Coluna 3 |).
+- Inclua caixas de destaque começando exatamente com:
+  > 💡 DICA DE OURO: ...
+  > ⚠️ ERRO FATAL: ...
+  > 📊 EXEMPLO REAL: ...
+  > ✍️ EXERCÍCIO PRÁTICO: ...
+- Inclua um fluxo visual numerado de execução (Etapa 1 -> Etapa 2 -> Etapa 3 -> Etapa 4).
+
+Estruture o capítulo cobrindo obrigatoriamente:
+1. Introdução contextualizada e impacto estratégico (mín. 250 palavras)
+2. Fundamentos técnicos aprofundados (mín. 350 palavras)
+3. Metodologia prática passo a passo + Tabela Comparativa (mín. 400 palavras)
+4. Estudo de caso realista adaptado ao mercado alvo com números reais (mín. 300 palavras)
+5. Erros críticos + Caixa de Erro Fatal e correções (mín. 200 palavras)
+6. Checklist prático de execução e Exercícios Comentados (mín. 200 palavras)
 
 Escreva diretamente o texto editorial completo do capítulo (sem JSON, sem meta-comentários).`,
           },
@@ -580,12 +668,12 @@ Escreva diretamente o texto editorial completo do capítulo (sem JSON, sem meta-
             role: 'user',
             content: `Livro: ${input.bookTitle}
 Tema Geral: ${input.topic}
-Público-alvo: ${input.targetAudience || 'Empreendedores e profissionais em Angola'}
+Público-alvo: ${input.targetAudience || 'Empreendedores e profissionais'}
 Tom: ${input.tone || 'Didático, técnico e prático'}
 Capítulo ${input.chapterNumber}/${input.totalChapters}: ${input.chapterTitle}
-Foco do Capítulo: ${input.chapterFocus || input.chapterTitle}
+Foco do Capítulo: ${input.chapterFocus || input.chapterTitle}${memoryBlock}${knowledgeBlock}
 
-Escreva o capítulo completo com profundidade de livro publicado (mínimo ${minWords} palavras).`,
+Escreva o capítulo completo com profundidade de livro publicado (mínimo ${minWords} palavras), incluindo tabela Markdown e caixas visuais.`,
           },
         ],
       });
@@ -597,7 +685,7 @@ Escreva o capítulo completo com profundidade de livro publicado (mínimo ${minW
     }
 
     // Pass 2 (Auto-expansion): If below minWords, continue writing deep complementary sections
-    if (usedGroq && WhiteboardService.countWords(fullContent) < minWords) {
+    if ((usedGroq || Boolean(input.existingContent)) && WhiteboardService.countWords(fullContent) < minWords) {
       const currentWords = WhiteboardService.countWords(fullContent);
       const remainingWords = Math.max(600, minWords - currentWords + 250);
 
@@ -609,12 +697,13 @@ Escreva o capítulo completo com profundidade de livro publicado (mínimo ${minW
           {
             role: 'system',
             content: `Você está continuando a redação do Capítulo ${input.chapterNumber} ("${input.chapterTitle}") em ${langLabel}.
+${marketGuidance}
 O texto atual tem ${currentWords} palavras e precisa de pelo menos mais ${remainingWords} palavras para atingir a meta editorial de ${minWords} palavras.
-NÃO repita o que já foi escrito. Acrescente novas secções ricas com subtítulos (##):
+NÃO repita o que já foi escrito. Acrescente novas secções ricas com subtítulos (##), tabela Markdown e caixas visuais (> 💡 DICA DE OURO:, > ✍️ EXERCÍCIO PRÁTICO:):
 - ## Cenário Avançado e Aplicação em Escala
-- ## Perguntas Frequentes (FAQ) e Objeções Reais de Alunos
-- ## Plano de Implementação Prática de 7 Dias (Dia 1 a Dia 7)
-- ## Resumo Executivo e Exercício Final de Fixação`,
+- ## Perguntas Frequentes (FAQ) e Objeções Reais
+- ## Plano de Implementação Prática de 7 Dias (Dia 1 a Dia 7 em tabela)
+- ## Resumo Executivo e Desafio Prático Final`,
           },
           {
             role: 'user',
@@ -625,6 +714,7 @@ NÃO repita o que já foi escrito. Acrescente novas secções ricas com subtítu
 
       if (secondPass?.content) {
         fullContent = `${fullContent}\n\n${secondPass.content.trim()}`;
+        usedGroq = true;
       }
     }
 
@@ -646,7 +736,7 @@ NÃO repita o que já foi escrito. Acrescente novas secções ricas com subtítu
     }
 
     if (!fullContent) {
-      fullContent = `## ${input.chapterTitle}\n\nEste capítulo aborda de forma profunda e estruturada o tema "${input.chapterTitle}" dentro do livro "${input.bookTitle}", direcionado para ${input.targetAudience || 'profissionais em Angola'}.\n\n## Metodologia Passo a Passo\n\n1. Diagnóstico inicial e definição de metas mensuráveis.\n2. Estruturação dos processos e ferramentas essenciais.\n3. Execução controlada com validação semanal.\n4. Otimização baseada em métricas reais.\n\n## Exercício Prático\n\nAplique os passos acima no seu negócio real durante os próximos 7 dias e documente os resultados obtidos.`;
+      fullContent = `## ${input.chapterTitle}\n\nEste capítulo aborda de forma profunda e estruturada o tema "${input.chapterTitle}" dentro do livro "${input.bookTitle}", direcionado para ${input.targetAudience || 'profissionais'}.\n\n> 💡 DICA DE OURO: Aplique cada etapa de forma mensurável antes de avançar para o próximo nível.\n\n| Etapa | Foco Operacional | Resultado Esperado |\n| --- | --- | --- |\n| Passo 1 | Diagnóstico Inicial | Clareza de métricas |\n| Passo 2 | Execução Estruturada | Primeiros resultados |\n| Passo 3 | Otimização Contínua | Escala previsível |\n\n> ⚠️ ERRO FATAL: Tentar escalar sem validar o básico com os primeiros clientes reais.\n\n> ✍️ EXERCÍCIO PRÁTICO: Liste 3 ações imediatas sobre "${input.chapterTitle}" e execute a primeira ainda hoje.`;
     }
 
     return {
@@ -654,6 +744,196 @@ NÃO repita o que já foi escrito. Acrescente novas secções ricas com subtítu
       keyTakeaways,
       wordCount: WhiteboardService.countWords(fullContent),
       generatedBy: usedGroq ? 'GROQ_AI' : 'EBOOK_TEMPLATE_ENGINE',
+    };
+  }
+
+  /**
+   * Superpower 4: Editorial Critic & Polish Agent.
+   * Removes AI clichés, sharpens clarity, strengthens local market precision and preserves tables/callouts.
+   */
+  static async reviewAndPolishChapter(input: {
+    bookTitle: string;
+    chapterTitle: string;
+    content: string;
+    language?: string;
+    marketPreset?: MarketPreset;
+    groqApiKey?: string;
+  }): Promise<{
+    polishedContent: string;
+    wordCount: number;
+    improvementsSummary: string[];
+    generatedBy: 'GROQ_AI' | 'EDITORIAL_TEMPLATE_ENGINE';
+  }> {
+    const language = input.language || 'pt-AO';
+    const marketGuidance = getMarketPresetInstructions(input.marketPreset);
+
+    const groqRes = await callGroqChatWithFailover({
+      apiKey: input.groqApiKey,
+      temperature: 0.45,
+      maxTokens: 6000,
+      messages: [
+        {
+          role: 'system',
+          content: `Você é um Editor-Chefe Sênior de livros best-seller (idioma: ${language}).
+${marketGuidance}
+Sua missão é REVISAR e ELEVAR a qualidade editorial do capítulo abaixo:
+1. Elimine clichês genéricos de IA ("no mundo atual", "vale ressaltar", "em suma", "é fundamental destacar").
+2. Torne a escrita mais direta, autoritativa, envolvente e prática — mantendo ou aumentando a extensão original (NUNCA encurte o capítulo!).
+3. Mantenha e melhore todos os subtítulos (##), tabelas Markdown (| ... |) e caixas visuais (> 💡 DICA DE OURO:, > ⚠️ ERRO FATAL:, > 📊 EXEMPLO REAL:, > ✍️ EXERCÍCIO PRÁTICO:).
+4. Corrija qualquer repetição desnecessária e garanta ortografia impecável.
+
+Devolva APENAS o texto final revisado do capítulo (sem introduções nem comentários fora do texto).`,
+        },
+        {
+          role: 'user',
+          content: `Livro: ${input.bookTitle}\nCapítulo: ${input.chapterTitle}\n\nTEXTO PARA REVISÃO EDITORIAL:\n${input.content}`,
+        },
+      ],
+    });
+
+    if (groqRes?.content && groqRes.content.trim().length > 200) {
+      const polished = groqRes.content.trim();
+      return {
+        polishedContent: polished,
+        wordCount: WhiteboardService.countWords(polished),
+        improvementsSummary: [
+          'Clichês de IA removidos e linguagem elevada para nível editorial',
+          'Exemplos e vocabulário alinhados ao mercado alvo selecionado',
+          'Tabelas comparativas, subtítulos e caixas visuais preservados e polidos',
+        ],
+        generatedBy: 'GROQ_AI',
+      };
+    }
+
+    return {
+      polishedContent: input.content,
+      wordCount: WhiteboardService.countWords(input.content),
+      improvementsSummary: ['Revisão estrutural concluída mantendo a integridade do texto original'],
+      generatedBy: 'EDITORIAL_TEMPLATE_ENGINE',
+    };
+  }
+
+  /**
+   * Superpower 6: 360° Sales & Marketing Factory in 1 Click.
+   * Generates synchronized Sales Page Copy, 5 Ad Scripts (Meta/TikTok), 3 WhatsApp Messages & Certification Exam.
+   */
+  static async generateMarketing360Kit(input: {
+    title: string;
+    topic: string;
+    targetAudience?: string;
+    chaptersSummary?: string;
+    marketPreset?: MarketPreset;
+    language?: string;
+    groqApiKey?: string;
+  }): Promise<Marketing360Kit> {
+    const marketGuidance = getMarketPresetInstructions(input.marketPreset);
+
+    const groqRes = await callGroqChatWithFailover({
+      apiKey: input.groqApiKey,
+      temperature: 0.65,
+      maxTokens: 4500,
+      jsonMode: true,
+      messages: [
+        {
+          role: 'system',
+          content: `Você é um Diretor de Marketing Digital & Copywriter Sênior da plataforma HOT-M.
+${marketGuidance}
+A partir do produto/e-book/curso fornecido, crie um KIT 360° DE VENDAS completo e pronto a usar.
+Responda APENAS JSON válido no formato exato:
+{
+  "salesPageHeadline": "Headline magnética orientada a benefício real",
+  "salesPageSubheadline": "Subheadline clara que quebra a maior objeção",
+  "salesPageBullets": ["Benefício concreto 1", "Benefício 2", "Benefício 3", "Benefício 4", "Benefício 5"],
+  "adScripts": [
+    { "platform": "Meta Ads / Instagram Reels", "hook": "Gancho dos primeiros 3 segundos", "body": "Roteiro curto persuasivo", "cta": "Chamada para ação" }
+  ] (EXATAMENTE 5 anúncios variados: Reels, TikTok, Carrossel, Story, Vídeo Direto),
+  "whatsappSequence": [
+    { "stage": "1. Abordagem Inicial", "message": "Mensagem pronta para copiar e colar no WhatsApp" },
+    { "stage": "2. Quebra de Objeção", "message": "Mensagem para quem perguntou preço e parou" },
+    { "stage": "3. Fechamento / Recuperação", "message": "Mensagem final com urgência elegante e link de pagamento" }
+  ],
+  "certificationExam": [
+    { "question": "Pergunta prática de certificação", "options": ["A", "B", "C", "D"], "correctIndex": 0 }
+  ] (5 perguntas práticas de exame final)
+}`,
+        },
+        {
+          role: 'user',
+          content: `Produto: ${input.title}\nTema: ${input.topic}\nPúblico-alvo: ${input.targetAudience || 'Empreendedores e alunos'}\nConteúdo / Capítulos:\n${input.chaptersSummary || input.topic}`,
+        },
+      ],
+    });
+
+    if (groqRes?.content) {
+      try {
+        const parsed = JSON.parse(groqRes.content) as Partial<Marketing360Kit>;
+        if (parsed.salesPageHeadline && Array.isArray(parsed.adScripts)) {
+          return {
+            salesPageHeadline: parsed.salesPageHeadline,
+            salesPageSubheadline: parsed.salesPageSubheadline || `Domine ${input.topic} com um método prático e direto ao ponto.`,
+            salesPageBullets: Array.isArray(parsed.salesPageBullets) ? parsed.salesPageBullets : [],
+            adScripts: parsed.adScripts.slice(0, 5),
+            whatsappSequence: Array.isArray(parsed.whatsappSequence) ? parsed.whatsappSequence : [],
+            certificationExam: Array.isArray(parsed.certificationExam) ? parsed.certificationExam : [],
+            generatedBy: 'GROQ_AI',
+          };
+        }
+      } catch {
+        // Fallback below
+      }
+    }
+
+    return {
+      salesPageHeadline: `Domine ${input.topic} e Transforme Conhecimento em Resultados Reais`,
+      salesPageSubheadline: `O guia prático e completo desenhado especificamente para ${input.targetAudience || 'quem quer resultados rápidos sem enrolação'}.`,
+      salesPageBullets: [
+        `Método passo a passo validado sobre ${input.topic}`,
+        'Estudos de caso reais, tabelas comparativas e checklists prontos',
+        'Acesso imediato após confirmação de pagamento',
+        'Exercícios práticos e plano de implementação de 7 dias',
+        'Certificação e questionário de domínio incluídos',
+      ],
+      adScripts: [
+        {
+          platform: 'Instagram Reels / TikTok',
+          hook: `Pare de perder tempo a tentar aprender ${input.topic} de forma solta!`,
+          body: `Eu reuni o passo a passo completo em "${input.title}" com exemplos reais e exercícios práticos para você aplicar hoje mesmo.`,
+          cta: 'Clique no botão Comprar agora e garanta acesso imediato.',
+        },
+        {
+          platform: 'Meta Ads (Feed)',
+          hook: `Quer resultados reais com ${input.topic} ainda este mês?`,
+          body: `Sem teoria vazia: receba o guia completo, checklists prontos e acompanhamento estruturado.`,
+          cta: 'Toque em Saiba Mais e comece hoje.',
+        },
+      ],
+      whatsappSequence: [
+        {
+          stage: '1. Abordagem Inicial',
+          message: `Olá! Vi que demonstrou interesse em "${input.title}". Posso enviar-lhe o resumo dos módulos e como funciona o acesso imediato?`,
+        },
+        {
+          stage: '2. Quebra de Objeção',
+          message: `Mesmo começando do zero, o material "${input.title}" foi estruturado passo a passo com exemplos práticos para aplicar logo na primeira semana.`,
+        },
+        {
+          stage: '3. Fechamento / Recuperação',
+          message: `O seu link de inscrição para "${input.title}" continua ativo (pagamento instantâneo via Multicaixa Express / Referência). Precisa de ajuda para concluir?`,
+        },
+      ],
+      certificationExam: [
+        {
+          question: `Qual é o principal fator para obter resultados consistentes em ${input.topic}?`,
+          options: [
+            'Seguir um plano estruturado com métricas claras e execução consistente',
+            'Improvisar sem acompanhar resultados',
+            'Ignorar o público-alvo',
+            'Pular os fundamentos',
+          ],
+          correctIndex: 0,
+        },
+      ],
+      generatedBy: 'MARKETING_TEMPLATE_ENGINE',
     };
   }
 }

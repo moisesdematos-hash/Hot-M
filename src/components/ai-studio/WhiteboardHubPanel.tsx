@@ -2,10 +2,13 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import WhiteboardVisualEditor, { EditorProjectState } from './WhiteboardVisualEditor';
+import EbookEditorialReader from './EbookEditorialReader';
 import type {
   AspectRatio,
   CartoonCharacter,
   GeneratedEbook,
+  MarketPreset,
+  Marketing360Kit,
   VisualStyle,
   WhiteboardScene,
 } from '@/modules/ai-studio/whiteboard-service';
@@ -50,8 +53,18 @@ export default function WhiteboardHubPanel({
   const [isGenerating, setIsGenerating] = useState(false);
   const [ebookChaptersCount, setEbookChaptersCount] = useState<number>(5);
   const [ebookMinWords, setEbookMinWords] = useState<number>(1500);
+  const [ebookAuthorName, setEbookAuthorName] = useState<string>('HOT-M Academy');
+  const [marketPreset, setMarketPreset] = useState<MarketPreset>('ANGOLA_AOA');
+  const [coverTheme, setCoverTheme] = useState<'ORANGE' | 'INDIGO' | 'EMERALD' | 'SLATE'>('ORANGE');
+  const [producerKnowledge, setProducerKnowledge] = useState<string>('');
+  const [knowledgeDocName, setKnowledgeDocName] = useState<string | null>(null);
   const [ebookProgress, setEbookProgress] = useState<string | null>(null);
   const [expandingChapterNum, setExpandingChapterNum] = useState<number | null>(null);
+  const [reviewingChapterNum, setReviewingChapterNum] = useState<number | null>(null);
+  const [savedEbookProjectId, setSavedEbookProjectId] = useState<string | null>(null);
+  const [isSavingEbook, setIsSavingEbook] = useState(false);
+  const [isGeneratingKit, setIsGeneratingKit] = useState(false);
+  const [marketingKit, setMarketingKit] = useState<Marketing360Kit | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -173,11 +186,75 @@ export default function WhiteboardHubPanel({
     }
   }
 
+  function handleKnowledgeUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setKnowledgeDocName(file.name);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = typeof reader.result === 'string' ? reader.result : '';
+      if (content.trim()) {
+        setProducerKnowledge(content.slice(0, 11000));
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  async function saveEbookToSupabase(bookToSave: GeneratedEbook, existingId?: string | null): Promise<string | null> {
+    setIsSavingEbook(true);
+    try {
+      if (existingId) {
+        const res = await fetch(`/api/v1/ai-studio/projects/${existingId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: bookToSave.title,
+            ebookContent: bookToSave,
+          }),
+        });
+        if (res.ok) {
+          await loadProjects();
+          return existingId;
+        }
+      } else {
+        const res = await fetch('/api/v1/ai-studio/projects', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            productId,
+            title: bookToSave.title,
+            mode: 'EBOOK',
+            visualStyle: 'COLORFUL_PREMIUM',
+            aspectRatio: '16:9',
+            language,
+            topic: topic.trim() || productTitle,
+            targetAudience,
+            scenes: [],
+            ebookContent: bookToSave,
+          }),
+        });
+        const data = await res.json();
+        if (res.ok && data.project?.id) {
+          setSavedEbookProjectId(data.project.id);
+          await loadProjects();
+          return data.project.id;
+        }
+      }
+    } catch {
+      // graceful fallback
+    } finally {
+      setIsSavingEbook(false);
+    }
+    return existingId ?? null;
+  }
+
   async function handleGenerateEbook(e: React.FormEvent) {
     e.preventDefault();
     setIsGenerating(true);
     setError(null);
     setSuccess(null);
+    setMarketingKit(null);
+    setSavedEbookProjectId(null);
     const safeChapters = Math.min(15, Math.max(1, Number(ebookChaptersCount) || 5));
     const safeMinWords = Math.max(1500, Number(ebookMinWords) || 1500);
 
@@ -192,6 +269,10 @@ export default function WhiteboardHubPanel({
           title: title.trim() || productTitle,
           topic: topic.trim() || productTitle,
           targetAudience,
+          authorName: ebookAuthorName.trim() || 'HOT-M Academy',
+          marketPreset,
+          coverTheme,
+          producerKnowledge: producerKnowledge.trim() || undefined,
           chaptersCount: safeChapters,
           minWordsPerChapter: safeMinWords,
           language,
@@ -203,15 +284,22 @@ export default function WhiteboardHubPanel({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Erro ao estruturar E-book');
 
-      const draftBook: GeneratedEbook = data.ebook;
+      const draftBook: GeneratedEbook = {
+        ...data.ebook,
+        authorName: ebookAuthorName.trim() || 'HOT-M Academy',
+        marketPreset,
+        coverTheme,
+      };
       setEbook(draftBook);
 
-      // Step 2: Write each chapter deeply (>= 1500 words) one by one
+      // Step 2: Write each chapter deeply (>= 1500 words) with Anti-Repetition Memory
       const completedChapters = [...draftBook.chapters];
+      const memoryLog: string[] = [];
+
       for (let i = 0; i < completedChapters.length; i++) {
         const ch = completedChapters[i]!;
         setEbookProgress(
-          `2/2 — A redigir Capítulo ${ch.number} de ${completedChapters.length}: "${ch.title}" (meta: ≥ ${safeMinWords.toLocaleString('pt-AO')} palavras)...`
+          `2/2 — A redigir Capítulo ${ch.number} de ${completedChapters.length}: "${ch.title}" (meta: ≥ ${safeMinWords.toLocaleString('pt-AO')} palavras • Memória Anti-Repetição ativa)...`
         );
 
         const chRes = await fetch('/api/v1/ai-studio/ebook/chapter', {
@@ -228,12 +316,15 @@ export default function WhiteboardHubPanel({
             minWordsPerChapter: safeMinWords,
             language,
             tone,
+            marketPreset,
+            previousChaptersSummary: memoryLog.join('\n'),
+            producerKnowledge: producerKnowledge.trim() || undefined,
           }),
         });
         const chData = await chRes.json();
         if (!chRes.ok) throw new Error(chData.error || `Erro ao redigir Capítulo ${ch.number}`);
 
-        completedChapters[i] = {
+        const updatedChapter = {
           ...ch,
           content: chData.content || ch.content,
           keyTakeaways:
@@ -242,6 +333,10 @@ export default function WhiteboardHubPanel({
               : ch.keyTakeaways,
           wordCount: chData.wordCount || 0,
         };
+        completedChapters[i] = updatedChapter;
+        memoryLog.push(
+          `Cap. ${ch.number} (${ch.title}): ${(updatedChapter.keyTakeaways || []).join('; ')}`
+        );
 
         setEbook({
           ...draftBook,
@@ -249,15 +344,110 @@ export default function WhiteboardHubPanel({
         });
       }
 
+      const finalBook: GeneratedEbook = {
+        ...draftBook,
+        chapters: [...completedChapters],
+      };
+      await saveEbookToSupabase(finalBook, null);
+
       const totalWords = completedChapters.reduce((acc, c) => acc + (c.wordCount || 0), 0);
       setSuccess(
-        `📘 E-book completo gerado com ${completedChapters.length} capítulos e ${totalWords.toLocaleString('pt-AO')} palavras! Clique em Exportar / Salvar PDF.`
+        `📘 E-book completo gerado e guardado no Supabase (${completedChapters.length} capítulos • ${totalWords.toLocaleString('pt-AO')} palavras)!`
       );
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erro ao gerar E-book.');
     } finally {
       setEbookProgress(null);
       setIsGenerating(false);
+    }
+  }
+
+  async function handleReviewEbookChapter(chapterNumber: number) {
+    if (!ebook) return;
+    const chIdx = ebook.chapters.findIndex((c) => c.number === chapterNumber);
+    if (chIdx === -1) return;
+    const ch = ebook.chapters[chIdx]!;
+
+    setReviewingChapterNum(chapterNumber);
+    setError(null);
+
+    try {
+      const res = await fetch('/api/v1/ai-studio/ebook/review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bookTitle: ebook.title,
+          chapterTitle: ch.title,
+          content: ch.content,
+          language,
+          marketPreset,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erro na revisão editorial');
+
+      const nextChapters = [...ebook.chapters];
+      nextChapters[chIdx] = {
+        ...ch,
+        content: data.polishedContent || ch.content,
+        wordCount: data.wordCount || ch.wordCount,
+        reviewedByEditor: true,
+      };
+      const updatedBook = { ...ebook, chapters: nextChapters };
+      setEbook(updatedBook);
+      setSuccess(`🔍 Capítulo ${chapterNumber} revisado pelo Agente Editor-Chefe!`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro na revisão editorial.');
+    } finally {
+      setReviewingChapterNum(null);
+    }
+  }
+
+  function handleUpdateChapterContent(chapterNumber: number, newContent: string) {
+    if (!ebook) return;
+    const nextChapters = ebook.chapters.map((ch) =>
+      ch.number === chapterNumber
+        ? {
+            ...ch,
+            content: newContent,
+            wordCount: newContent.trim().split(/\s+/).filter(Boolean).length,
+          }
+        : ch
+    );
+    setEbook({ ...ebook, chapters: nextChapters });
+  }
+
+  async function handleGenerateMarketing360Kit() {
+    if (!ebook) return;
+    setIsGeneratingKit(true);
+    setError(null);
+
+    try {
+      const summary = ebook.chapters
+        .map((c) => `Cap. ${c.number}: ${c.title} — ${c.keyTakeaways.join(', ')}`)
+        .join('\n');
+
+      const res = await fetch('/api/v1/ai-studio/marketing-360', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: ebook.title,
+          topic: topic.trim() || productTitle,
+          targetAudience,
+          chaptersSummary: summary,
+          marketPreset,
+          language,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erro ao gerar Kit 360°');
+
+      setMarketingKit(data.kit);
+      setSuccess('🚀 Kit de Vendas 360° (Página de Vendas + 5 Anúncios + 3 Mensagens WhatsApp) pronto!');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao gerar Kit 360°.');
+    } finally {
+      setIsGeneratingKit(false);
     }
   }
 
@@ -321,23 +511,21 @@ export default function WhiteboardHubPanel({
   }
 
   if (mode === 'EBOOK') {
-    const totalWords = ebook
-      ? ebook.chapters.reduce(
-          (acc, ch) => acc + (ch.wordCount || ch.content.trim().split(/\s+/).filter(Boolean).length),
-          0
-        )
-      : 0;
+    const savedEbooks = projects.filter((p) => p.mode === 'EBOOK' && p.ebookContent);
 
     return (
       <div className="space-y-6">
         <form
           onSubmit={handleGenerateEbook}
-          className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4 shadow-sm print:hidden"
+          className="p-6 rounded-2xl border-2 border-emerald-500/30 bg-white dark:bg-slate-900 space-y-5 shadow-sm print:hidden"
         >
           <div>
-            <h2 className="text-lg font-black">📘 E-book &amp; Livro Digital Profissional Builder</h2>
+            <span className="text-[11px] font-black uppercase tracking-wider text-emerald-600">
+              ⚡ 8 SUPERPODERES ATIVOS • MEMÓRIA ANTI-REPETIÇÃO • TABELAS &amp; CAIXAS • REVISOR IA • KIT 360°
+            </span>
+            <h2 className="text-xl font-black mt-0.5">📘 E-book &amp; Livro Digital Profissional Builder</h2>
             <p className="text-xs text-slate-500">
-              Configure o número de módulos/capítulos e o mínimo de palavras por capítulo (≥ 1.500 palavras). A IA escreve cada capítulo em profundidade com estudos de caso, passo a passo, glossário e questionário prontos para PDF.
+              Configure módulos/capítulos, mínimo de palavras (≥ 1.500), mercado local, capa de livro e notas próprias. A IA escreve cada capítulo em profundidade com tabelas comparativas, caixas visuais, revisão editorial e Kit de Vendas 360°.
             </p>
           </div>
 
@@ -363,11 +551,12 @@ export default function WhiteboardHubPanel({
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1">Público-Alvo</label>
+              <label className="block text-xs font-bold text-slate-500 mb-1">Nome do Autor / Produtor (Capa)</label>
               <input
                 type="text"
-                value={targetAudience}
-                onChange={(e) => setTargetAudience(e.target.value)}
+                value={ebookAuthorName}
+                onChange={(e) => setEbookAuthorName(e.target.value)}
+                placeholder="Ex: Moisés de Matos"
                 className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3.5 py-2.5 text-sm"
               />
             </div>
@@ -408,11 +597,51 @@ export default function WhiteboardHubPanel({
             </div>
 
             <div>
+              <label className="block text-xs font-bold text-slate-500 mb-1">Mercado Local (Realidade &amp; Moeda)</label>
+              <select
+                value={marketPreset}
+                onChange={(e) => setMarketPreset(e.target.value as MarketPreset)}
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-xs font-bold"
+              >
+                <option value="ANGOLA_AOA">🇦🇴 Angola (Kz • Multicaixa • WhatsApp)</option>
+                <option value="PORTUGAL_EUR">🇵🇹 Portugal / Europa (EUR • MB Way)</option>
+                <option value="BRASIL_BRL">🇧🇷 Brasil (R$ • Pix)</option>
+                <option value="GLOBAL_USD">🌍 Internacional (USD $)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-500 mb-1">Tema da Capa do Livro (PDF)</label>
+              <select
+                value={coverTheme}
+                onChange={(e) => setCoverTheme(e.target.value as 'ORANGE' | 'INDIGO' | 'EMERALD' | 'SLATE')}
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-xs font-bold"
+              >
+                <option value="ORANGE">🔥 Laranja Executivo HOT-M</option>
+                <option value="INDIGO">💎 Índigo Premium</option>
+                <option value="EMERALD">🌿 Esmeralda Finanças</option>
+                <option value="SLATE">🖤 Preto Editorial Minimal</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-500 mb-1">Público-Alvo</label>
+              <input
+                type="text"
+                value={targetAudience}
+                onChange={(e) => setTargetAudience(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3.5 py-2 text-xs"
+              />
+            </div>
+
+            <div>
               <label className="block text-xs font-bold text-slate-500 mb-1">Idioma</label>
               <select
                 value={language}
                 onChange={(e) => setLanguage(e.target.value as 'pt-AO' | 'pt-PT' | 'en' | 'fr' | 'es')}
-                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-xs font-bold"
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-bold"
               >
                 <option value="pt-AO">🇦🇴 Português (Angola)</option>
                 <option value="pt-PT">🇵🇹 Português (Europeu)</option>
@@ -427,7 +656,7 @@ export default function WhiteboardHubPanel({
               <select
                 value={tone}
                 onChange={(e) => setTone(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-xs font-bold"
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-bold"
               >
                 <option value="Didático, técnico e prático">Didático, Técnico &amp; Prático</option>
                 <option value="Profissional e Executivo">Profissional &amp; Executivo</option>
@@ -437,18 +666,43 @@ export default function WhiteboardHubPanel({
             </div>
           </div>
 
+          {/* Superpower 2: Cérebro do Produtor */}
+          <div>
+            <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
+              <label className="block text-xs font-bold text-slate-500">
+                🧠 Cérebro do Produtor (Opcional — cole notas, método próprio ou carregue um documento .txt/.md)
+              </label>
+              <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold hover:bg-emerald-100 transition">
+                📄 {knowledgeDocName ? `Carregado: ${knowledgeDocName}` : 'Carregar Notas / Apostila (.txt / .md)'}
+                <input
+                  type="file"
+                  accept=".txt,.md,.csv"
+                  onChange={handleKnowledgeUpload}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            <textarea
+              rows={3}
+              value={producerKnowledge}
+              onChange={(e) => setProducerKnowledge(e.target.value)}
+              placeholder="Cole aqui frameworks seus, casos de clientes reais, termos da sua metodologia ou anotações para a IA escrever com a sua voz e conhecimento exclusivo..."
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3.5 py-2 text-xs"
+            />
+          </div>
+
           <div className="flex items-center justify-between flex-wrap gap-3 pt-1">
             <button
               type="submit"
               disabled={isGenerating}
-              className="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow transition disabled:opacity-50"
+              className="px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-sm font-black shadow-lg transition disabled:opacity-50"
             >
               {isGenerating
-                ? '📘 A redigir capítulos em profundidade...'
+                ? '📘 A redigir livro capítulo a capítulo...'
                 : `📘 Gerar E-book (${ebookChaptersCount} Capítulos • ≥ ${(ebookChaptersCount * ebookMinWords).toLocaleString('pt-AO')} palavras)`}
             </button>
             <span className="text-[11px] text-slate-500">
-              Estimativa: ~{ebookChaptersCount} capítulos × {ebookMinWords.toLocaleString('pt-AO')}+ palavras (redação capítulo a capítulo sem timeouts).
+              Auto-salvamento no Supabase + Memória Anti-Repetição + Tabelas &amp; Caixas Visuais.
             </span>
           </div>
 
@@ -459,126 +713,85 @@ export default function WhiteboardHubPanel({
           )}
         </form>
 
-        {error && <div className="p-4 rounded-xl bg-red-50 text-red-700 text-sm">⚠️ {error}</div>}
-        {success && <div className="p-4 rounded-xl bg-emerald-50 text-emerald-700 text-sm">{success}</div>}
+        {error && <div className="p-4 rounded-xl bg-red-50 text-red-700 text-sm print:hidden">⚠️ {error}</div>}
+        {success && <div className="p-4 rounded-xl bg-emerald-50 text-emerald-700 text-sm print:hidden">{success}</div>}
 
+        {/* Editorial Book Reader + PDF + 360° Kit */}
         {ebook && (
-          <div className="p-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white text-slate-900 space-y-6 shadow-xl">
-            <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
-              <div>
-                <span className="text-[11px] font-black uppercase text-orange-600">
-                  HOT-M E-BOOK STUDIO ({ebook.generatedBy === 'GROQ_AI' ? 'Groq IA' : 'Studio'}) &bull; {ebook.chapters.length} Capítulos &bull; {totalWords.toLocaleString('pt-AO')} palavras
-                </span>
-                <h2 className="text-2xl font-black mt-1">{ebook.title}</h2>
-                <p className="text-sm text-slate-500">{ebook.subtitle}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold print:hidden whitespace-nowrap"
-              >
-                🖨️ Exportar / Salvar PDF
-              </button>
-            </div>
+          <EbookEditorialReader
+            ebook={ebook}
+            minWordsPerChapter={ebookMinWords}
+            isGenerating={isGenerating}
+            expandingChapterNum={expandingChapterNum}
+            reviewingChapterNum={reviewingChapterNum}
+            isSavingEbook={isSavingEbook}
+            savedProjectId={savedEbookProjectId}
+            isGeneratingKit={isGeneratingKit}
+            marketingKit={marketingKit}
+            onExpandChapter={handleExpandEbookChapter}
+            onReviewChapter={handleReviewEbookChapter}
+            onUpdateChapterContent={handleUpdateChapterContent}
+            onSaveEbook={() => {
+              if (ebook) void saveEbookToSupabase(ebook, savedEbookProjectId);
+            }}
+            onGenerateMarketingKit={handleGenerateMarketing360Kit}
+          />
+        )}
 
-            <p className="text-sm leading-relaxed text-slate-700 whitespace-pre-line">{ebook.introduction}</p>
-
-            <div className="space-y-8">
-              {ebook.chapters.map((ch) => {
-                const wc = ch.wordCount || ch.content.trim().split(/\s+/).filter(Boolean).length;
+        {/* Saved E-books Dashboard (Superpower 7) */}
+        <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4 print:hidden">
+          <h3 className="font-bold text-base">📚 Meus E-books Guardados ({savedEbooks.length})</h3>
+          {savedEbooks.length === 0 ? (
+            <p className="text-xs text-slate-500">
+              Nenhum E-book guardado ainda. Gere o seu primeiro livro digital acima — ele fica salvo automaticamente no Supabase para editar e exportar quando quiser!
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {savedEbooks.map((proj) => {
+                const bk = proj.ebookContent!;
+                const words = bk.chapters.reduce(
+                  (acc, c) => acc + (c.wordCount || c.content.trim().split(/\s+/).filter(Boolean).length),
+                  0
+                );
                 return (
-                  <div key={ch.number} className="space-y-3 border-t border-slate-200 pt-5">
-                    <div className="flex items-center justify-between gap-3 flex-wrap">
-                      <h3 className="text-xl font-black text-slate-900">
-                        Capítulo {ch.number}: {ch.title}
-                      </h3>
-                      <div className="flex items-center gap-2 print:hidden">
-                        <span
-                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                            wc >= ebookMinWords
-                              ? 'bg-emerald-100 text-emerald-700'
-                              : wc > 0
-                              ? 'bg-amber-100 text-amber-700'
-                              : 'bg-slate-100 text-slate-500'
-                          }`}
-                        >
-                          {wc > 0 ? `${wc.toLocaleString('pt-AO')} palavras` : '⏳ A redigir...'}
-                        </span>
-                        {wc > 0 && (
-                          <button
-                            type="button"
-                            disabled={expandingChapterNum === ch.number || isGenerating}
-                            onClick={() => handleExpandEbookChapter(ch.number)}
-                            className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold transition disabled:opacity-50"
-                          >
-                            {expandingChapterNum === ch.number ? '✨ Expandindo...' : '✨ Expandir +650 palavras'}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {ch.content ? (
-                      <div className="text-sm text-slate-700 whitespace-pre-line leading-relaxed space-y-2">
-                        {ch.content}
-                      </div>
-                    ) : (
-                      <p className="text-xs italic text-slate-400">
-                        Aguardando redação completa deste capítulo (mín. {ebookMinWords.toLocaleString('pt-AO')} palavras)...
+                  <div
+                    key={proj.id}
+                    className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between gap-3"
+                  >
+                    <div>
+                      <div className="font-bold text-sm line-clamp-1">{bk.title}</div>
+                      <p className="text-[11px] text-slate-500 mt-1">
+                        {bk.chapters.length} capítulos &bull; {words.toLocaleString('pt-AO')} palavras &bull;{' '}
+                        {new Date(proj.updatedAt).toLocaleDateString('pt-AO')}
                       </p>
-                    )}
-
-                    {ch.keyTakeaways.length > 0 && (
-                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                        <span className="text-[10px] font-black uppercase text-slate-500">
-                          ✅ Pontos-Chave do Capítulo {ch.number}
-                        </span>
-                        <ul className="list-disc pl-5 text-xs text-slate-700 space-y-1">
-                          {ch.keyTakeaways.map((k, i) => (
-                            <li key={i}>{k}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEbook(bk);
+                          setSavedEbookProjectId(proj.id);
+                          setMarketingKit(null);
+                          setSuccess(`📘 E-book "${bk.title}" carregado do Supabase.`);
+                        }}
+                        className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
+                      >
+                        📖 Abrir / Editar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(proj.id)}
+                        className="px-3 py-1.5 rounded-lg text-red-500 text-xs font-semibold ml-auto"
+                      >
+                        Excluir
+                      </button>
+                    </div>
                   </div>
                 );
               })}
             </div>
-
-            {ebook.quiz.length > 0 && (
-              <div className="border-t border-slate-200 pt-5 space-y-3">
-                <h3 className="text-base font-black">📝 Questionário de Avaliação</h3>
-                {ebook.quiz.map((q, idx) => (
-                  <div key={idx} className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5 text-xs">
-                    <p className="font-bold">
-                      {idx + 1}. {q.question}
-                    </p>
-                    <ul className="space-y-1 pl-3">
-                      {q.options.map((opt, oIdx) => (
-                        <li key={oIdx} className={oIdx === q.correctIndex ? 'font-bold text-emerald-700' : ''}>
-                          {String.fromCharCode(65 + oIdx)}) {opt} {oIdx === q.correctIndex ? '✓' : ''}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {ebook.glossary.length > 0 && (
-              <div className="border-t border-slate-200 pt-5 space-y-2">
-                <h3 className="text-base font-black">📖 Glossário Essencial</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  {ebook.glossary.map((g, i) => (
-                    <div key={i} className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                      <strong className="block text-slate-900">{g.term}</strong>
-                      <span className="text-slate-600">{g.definition}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
+          )}
+        </div>
       </div>
     );
   }

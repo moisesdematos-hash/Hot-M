@@ -2,7 +2,10 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
 import { AuthService } from '@/modules/auth/auth-service';
-import { WhiteboardService } from '@/modules/ai-studio/whiteboard-service';
+import {
+  MarketPresetEnum,
+  WhiteboardService,
+} from '@/modules/ai-studio/whiteboard-service';
 
 const chapterRequestSchema = z.object({
   bookTitle: z.string().min(2).max(200),
@@ -15,7 +18,10 @@ const chapterRequestSchema = z.object({
   minWordsPerChapter: z.number().int().min(1500).max(5000).optional().default(1500),
   language: z.enum(['pt-AO', 'pt-PT', 'en', 'fr', 'es']).optional().default('pt-AO'),
   tone: z.string().max(120).optional(),
-  existingContent: z.string().max(40000).optional(),
+  marketPreset: MarketPresetEnum.optional().default('ANGOLA_AOA'),
+  previousChaptersSummary: z.string().max(4000).optional(),
+  producerKnowledge: z.string().max(12000).optional(),
+  existingContent: z.string().max(45000).optional(),
 });
 
 export async function POST(request: Request) {
