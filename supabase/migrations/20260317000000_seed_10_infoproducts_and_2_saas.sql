@@ -201,8 +201,8 @@ BEGIN
         INSERT INTO public.offers (product_id, name, is_default, is_active) VALUES ('c0000001-0000-0000-0000-000000000001', 'Licença SaaS Mensal (Pro)', TRUE, TRUE) RETURNING id INTO v_offer_id;
         INSERT INTO public.prices (offer_id, currency, amount_minor, is_active) VALUES (v_offer_id, 'AOA', 1950000, TRUE), (v_offer_id, 'USD', 2400, TRUE);
     END IF;
-    INSERT INTO public.subscription_plans (product_id, name, description, interval, price_minor, currency, is_active)
-    SELECT 'c0000001-0000-0000-0000-000000000001', 'Plano Mensal Pro', 'Acesso ilimitado ao KwanzaFlow SaaS + suporte prioritário', 'MONTHLY', 1950000, 'AOA', TRUE
+    INSERT INTO public.subscription_plans (product_id, creator_id, name, billing_interval, price_minor, currency, trial_days, is_active)
+    SELECT 'c0000001-0000-0000-0000-000000000001', v_creator_id, 'Plano Mensal Pro', 'MONTHLY', 1950000, 'AOA', 7, TRUE
     WHERE NOT EXISTS (SELECT 1 FROM public.subscription_plans WHERE product_id = 'c0000001-0000-0000-0000-000000000001');
 
     -- ==========================================================================
@@ -222,8 +222,8 @@ BEGIN
         INSERT INTO public.offers (product_id, name, is_default, is_active) VALUES ('c0000001-0000-0000-0000-000000000002', 'Licença SaaS Mensal (Growth)', TRUE, TRUE) RETURNING id INTO v_offer_id;
         INSERT INTO public.prices (offer_id, currency, amount_minor, is_active) VALUES (v_offer_id, 'AOA', 2490000, TRUE), (v_offer_id, 'USD', 2900, TRUE);
     END IF;
-    INSERT INTO public.subscription_plans (product_id, name, description, interval, price_minor, currency, is_active)
-    SELECT 'c0000001-0000-0000-0000-000000000002', 'Plano Growth Mensal', 'CRM WhatsApp + IA 24h + Recuperação de Vendas Multicaixa', 'MONTHLY', 2490000, 'AOA', TRUE
+    INSERT INTO public.subscription_plans (product_id, creator_id, name, billing_interval, price_minor, currency, trial_days, is_active)
+    SELECT 'c0000001-0000-0000-0000-000000000002', v_creator_id, 'Plano Growth Mensal', 'MONTHLY', 2490000, 'AOA', 7, TRUE
     WHERE NOT EXISTS (SELECT 1 FROM public.subscription_plans WHERE product_id = 'c0000001-0000-0000-0000-000000000002');
 
     -- Garante estrutura inicial de curso para os novos cursos criados

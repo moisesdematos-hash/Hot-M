@@ -11,9 +11,9 @@ export async function GET() {
     if (!session) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
 
     const { data, error } = await supabase
-      .from('user_subscriptions')
-      .select('id, status, current_period_start, current_period_end, canceled_at, subscription_plans(id, name, interval, price_minor, currency, products(id, title, slug))')
-      .eq('user_id', session.id)
+      .from('subscriptions')
+      .select('id, status, current_period_start, current_period_end, cancelled_at, subscription_plans(id, name, billing_interval, price_minor, currency, products(id, title, slug))')
+      .eq('subscriber_id', session.id)
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -42,13 +42,13 @@ export async function DELETE(request: Request) {
     }
 
     const { error } = await supabase
-      .from('user_subscriptions')
+      .from('subscriptions')
       .update({
-        status: 'CANCELED',
-        canceled_at: new Date().toISOString(),
+        status: 'CANCELLED',
+        cancelled_at: new Date().toISOString(),
       })
       .eq('id', subscriptionId)
-      .eq('user_id', session.id);
+      .eq('subscriber_id', session.id);
 
     if (error) {
       return NextResponse.json({ error: `Falha ao cancelar assinatura: ${error.message}` }, { status: 400 });

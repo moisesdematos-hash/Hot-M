@@ -43,6 +43,7 @@ export default function HotplaceMarketplacePage() {
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [selectedType, setSelectedType] = useState('ALL');
   const [sortBy, setSortBy] = useState('trending');
+  const [viewMode, setViewMode] = useState<'MOSAIC' | 'DETAILS'>('MOSAIC');
   const [selectedProduct, setSelectedProduct] = useState<MarketplaceProduct | null>(null);
   const [isProcessingCheckout, setIsProcessingCheckout] = useState<string | null>(null);
 
@@ -331,6 +332,32 @@ export default function HotplaceMarketplacePage() {
                 <option value="price_desc">Maior Preço</option>
               </select>
             </div>
+
+            {/* Toggle Mosaico / Detalhes */}
+            <div className="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode('MOSAIC')}
+                className={`px-2.5 py-1 rounded-md text-xs font-bold transition ${
+                  viewMode === 'MOSAIC'
+                    ? 'bg-orange-600 text-white'
+                    : 'text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                ⊞ Mosaico
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('DETAILS')}
+                className={`px-2.5 py-1 rounded-md text-xs font-bold transition ${
+                  viewMode === 'DETAILS'
+                    ? 'bg-orange-600 text-white'
+                    : 'text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                ☰ Detalhes
+              </button>
+            </div>
           </div>
         </div>
 
@@ -357,6 +384,73 @@ export default function HotplaceMarketplacePage() {
             >
               Resetar Filtros
             </button>
+          </div>
+        ) : viewMode === 'DETAILS' ? (
+          <div className="space-y-4">
+            {products.map((item) => (
+              <div
+                key={item.id}
+                className={`rounded-2xl border ${item.isSponsored ? 'border-amber-400 ring-1 ring-amber-400/40' : 'border-slate-200 dark:border-slate-800'} bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm hover:shadow-md transition flex flex-col md:flex-row gap-5 items-start md:items-center`}
+              >
+                <div className="relative w-full md:w-56 h-36 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={item.coverImageUrl}
+                    alt={item.title}
+                    loading="lazy"
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute top-2 left-2 flex items-center gap-1">
+                    {item.rank && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950">
+                        #{item.rank}
+                      </span>
+                    )}
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-black/75 text-orange-400">
+                      🔥 {item.temperature}°
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex-1 space-y-2">
+                  <div className="flex items-center gap-2 flex-wrap text-[11px] font-bold">
+                    <span className="px-2 py-0.5 rounded-full bg-orange-100 dark:bg-orange-950 text-orange-700 dark:text-orange-300">
+                      {item.isSaas ? '🚀 SaaS' : item.productType === 'COURSE' ? '🎓 Curso' : '📘 E-book / Digital'}
+                    </span>
+                    <span className="text-slate-500">Por {item.creatorName}</span>
+                    <span className="text-amber-500">⭐ {item.rating}</span>
+                    <span className="text-slate-400">&bull; {item.salesCount ?? 0} vendas</span>
+                    <span className="text-slate-400">&bull; Blueprint {item.blueprintScore ?? 90}%</span>
+                  </div>
+                  <h3 className="text-lg font-black text-slate-900 dark:text-white">{item.title}</h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">{item.description}</p>
+                </div>
+
+                <div className="w-full md:w-48 flex flex-row md:flex-col items-center md:items-end justify-between gap-2 shrink-0 border-t md:border-t-0 md:border-l border-slate-100 dark:border-slate-800 pt-3 md:pt-0 md:pl-4">
+                  <div className="text-left md:text-right">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Investimento</span>
+                    <span className="text-xl font-black text-orange-600">{item.priceFormatted}</span>
+                  </div>
+                  <div className="flex gap-2 w-auto md:w-full">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedProduct(item)}
+                      className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      Detalhes
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isProcessingCheckout === item.id}
+                      onClick={() => handleBuyProduct(item)}
+                      className="flex-1 px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-black transition disabled:opacity-50"
+                    >
+                      {isProcessingCheckout === item.id ? '...' : 'Comprar'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

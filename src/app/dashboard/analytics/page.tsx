@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
+import ProductSalesChartModal from '@/components/analytics/ProductSalesChartModal';
 
 interface ProductPerformanceItem {
   productId: string;
@@ -33,6 +34,7 @@ export default function CreatorAnalyticsPage() {
   const [currency, setCurrency] = useState<'AOA' | 'USD' | 'EUR'>('AOA');
   const [days, setDays] = useState<number>(30);
   const [data, setData] = useState<CreatorAnalytics | null>(null);
+  const [chartProduct, setChartProduct] = useState<{ id: string; title: string } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -278,6 +280,13 @@ export default function CreatorAnalyticsPage() {
                       <span className="font-black text-emerald-600 dark:text-emerald-400">
                         {revMajor.toLocaleString('pt-AO', { minimumFractionDigits: 2 })} {currency}
                       </span>
+                      <button
+                        type="button"
+                        onClick={() => setChartProduct({ id: item.productId, title: item.title })}
+                        className="px-2.5 py-1 rounded-lg bg-slate-900 dark:bg-cyan-600 text-white font-bold text-[11px] hover:opacity-90"
+                      >
+                        📈 Gráfico
+                      </button>
                       <Link
                         href={`/dashboard/products/${item.productId}/edit`}
                         className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold text-[11px] hover:border-orange-500"
@@ -298,6 +307,14 @@ export default function CreatorAnalyticsPage() {
           </div>
         )}
       </div>
+
+      {chartProduct && (
+        <ProductSalesChartModal
+          productId={chartProduct.id}
+          productTitle={chartProduct.title}
+          onClose={() => setChartProduct(null)}
+        />
+      )}
     </div>
   );
 }
