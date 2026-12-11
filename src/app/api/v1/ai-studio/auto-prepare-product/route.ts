@@ -5,17 +5,11 @@ import { createAdminSupabaseClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import { SalesPageService } from '@/modules/sales-pages/sales-page-service';
 import { WhiteboardService } from '@/modules/ai-studio/whiteboard-service';
+import { renderPublishedEbookHtml } from '@/modules/ai-studio/ebook-visuals';
 
 const autoPrepareSchema = z.object({
   productId: z.string().uuid('ID do produto inválido'),
 });
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
 
 export async function POST(request: Request) {
   try {
@@ -35,7 +29,7 @@ export async function POST(request: Request) {
 
     const { data: product } = await supabase
       .from('products')
-      .select('id, title, slug, description, creator_id, product_type')
+      .select('id, title, slug, description, creator_id, product_type, cover_image_url')
       .eq('id', productId)
       .maybeSingle();
 
@@ -74,15 +68,10 @@ export async function POST(request: Request) {
       outlineOnly: false,
     });
 
-    const htmlBook = `<!DOCTYPE html><html lang="pt"><head><meta charset="utf-8"/><title>${escapeHtml(ebook.title)}</title>
-<style>body{font-family:system-ui,sans-serif;max-width:800px;margin:0 auto;padding:32px;line-height:1.7;color:#0f172a}
-.cover{background:linear-gradient(135deg,#ea580c,#0f172a);color:#fff;padding:48px;border-radius:16px;margin-bottom:32px}
-.btn{background:#ea580c;color:#fff;border:none;padding:10px 18px;border-radius:8px;font-weight:700;cursor:pointer}
-@media print{.btn{display:none}}</style></head><body>
-<div class="cover"><p><strong>HOT-M OFFICIAL EDITION</strong></p><h1>${escapeHtml(ebook.title)}</h1><p>${escapeHtml(ebook.subtitle)}</p><button class="btn" onclick="window.print()">🖨️ Salvar em PDF</button></div>
-<p>${escapeHtml(ebook.introduction)}</p>
-${ebook.chapters.map((c) => `<h2>Capítulo ${c.number}: ${escapeHtml(c.title)}</h2><p>${escapeHtml(c.content).replace(/\n/g, '<br/>')}</p>`).join('')}
-</body></html>`;
+    const htmlBook = renderPublishedEbookHtml({
+      ...ebook,
+      coverImageUrl: product.cover_image_url || ebook.coverImageUrl,
+    });
 
     const admin = createAdminSupabaseClient();
     await admin.storage.createBucket('digital_assets', { public: false }).catch(() => {});

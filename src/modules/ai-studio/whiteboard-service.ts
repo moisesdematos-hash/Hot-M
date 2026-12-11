@@ -1,5 +1,11 @@
 import { z } from 'zod';
 import { callGroqChatWithFailover } from '@/core/ai/groq-client';
+import {
+  buildFallbackChapterChart,
+  normalizeChart,
+  resolveRealisticEbookImage,
+  type EbookChapterChart,
+} from '@/modules/ai-studio/ebook-visuals';
 
 export const WhiteboardIllustrationEnum = z.enum([
   'rocket',
@@ -113,6 +119,10 @@ export interface GeneratedEbookChapter {
   keyTakeaways: string[];
   wordCount?: number;
   reviewedByEditor?: boolean;
+  imageUrl?: string;
+  imageCaption?: string;
+  imageKeywords?: string;
+  chart?: EbookChapterChart | null;
 }
 
 export interface GeneratedEbook {
@@ -121,6 +131,7 @@ export interface GeneratedEbook {
   authorName?: string;
   marketPreset?: MarketPreset;
   coverTheme?: 'ORANGE' | 'INDIGO' | 'EMERALD' | 'SLATE';
+  coverImageUrl?: string;
   introduction: string;
   chapters: GeneratedEbookChapter[];
   quiz: Array<{
@@ -464,6 +475,15 @@ Responda APENAS JSON válido:
       "number": 1,
       "title": "Título específico e atraente do capítulo",
       "focus": "Resumo detalhado dos subtópicos únicos, frameworks e exemplos que este capítulo vai ensinar",
+      "imageCaption": "Legenda editorial realista para a fotografia deste capítulo (ex: Preparação tradicional em cozinha moderna)",
+      "imageKeywords": "3 palavras-chave em português sobre o tema visual do capítulo",
+      "chart": {
+        "title": "Título de um gráfico analítico relevante para este capítulo (ou null se o capítulo não precisar de gráfico)",
+        "subtitle": "Subtítulo explicativo do gráfico",
+        "type": "bar" | "line" | "donut",
+        "unit": "%" | " Kz" | " min" | " pts",
+        "data": [{ "label": "Item 1", "value": 40 }, { "label": "Item 2", "value": 60 }]
+      },
       "content": "${input.outlineOnly ? '' : 'Texto completo do capítulo'}",
       "keyTakeaways": ["Ponto prático 1", "Ponto prático 2", "Ponto prático 3", "Ponto prático 4"]
     }
@@ -486,13 +506,22 @@ Responda APENAS JSON válido:
           const normalizedChapters: GeneratedEbookChapter[] = Array.from({ length: chaptersCount }, (_, idx) => {
             const raw = parsed.chapters?.[idx];
             const content = raw?.content || '';
+            const chTitle = raw?.title || `Capítulo ${idx + 1}: Aprofundamento em ${input.topic}`;
+            const chKeywords = typeof raw?.imageKeywords === 'string' ? raw.imageKeywords : '';
+            const parsedChart = normalizeChart(raw?.chart);
             return {
               number: idx + 1,
-              title: raw?.title || `Capítulo ${idx + 1}: Aprofundamento em ${input.topic}`,
+              title: chTitle,
               focus: raw?.focus || `Desenvolvimento prático e estratégico da etapa ${idx + 1} em ${input.topic}.`,
               content,
               keyTakeaways: Array.isArray(raw?.keyTakeaways) ? raw.keyTakeaways : [],
               wordCount: WhiteboardService.countWords(content),
+              imageUrl: resolveRealisticEbookImage(`${input.topic} ${chTitle}`, idx + 1, chKeywords),
+              imageCaption:
+                (typeof raw?.imageCaption === 'string' && raw.imageCaption.trim()) ||
+                `Figura ${idx + 1}.1 — ${chTitle}`,
+              imageKeywords: chKeywords,
+              chart: parsedChart ?? buildFallbackChapterChart(input.topic, chTitle, idx + 1),
             };
           });
 
@@ -502,6 +531,7 @@ Responda APENAS JSON válido:
             authorName: input.authorName || 'HOT-M Academy',
             marketPreset,
             coverTheme: input.coverTheme || 'ORANGE',
+            coverImageUrl: resolveRealisticEbookImage(`${input.title} ${input.topic}`, 0),
             introduction: parsed.introduction || `Bem-vindo ao livro digital oficial de ${input.title}.`,
             chapters: normalizedChapters,
             quiz: Array.isArray(parsed.quiz) ? parsed.quiz : [],
@@ -547,6 +577,9 @@ Responda APENAS JSON válido:
                 'Evitar os erros mais comuns no mercado angolano',
               ],
         wordCount: WhiteboardService.countWords(content),
+        imageUrl: resolveRealisticEbookImage(`${input.topic} ${title}`, idx + 1),
+        imageCaption: `Figura ${idx + 1}.1 — ${title}`,
+        chart: buildFallbackChapterChart(input.topic, title, idx + 1),
       };
     });
 
@@ -556,6 +589,7 @@ Responda APENAS JSON válido:
       authorName: input.authorName || 'HOT-M Academy',
       marketPreset,
       coverTheme: input.coverTheme || 'ORANGE',
+      coverImageUrl: resolveRealisticEbookImage(`${input.title} ${input.topic}`, 0),
       introduction: `Este livro digital completo foi estruturado no HOT-M AI Studio para entregar formação profunda e prática sobre "${input.topic}" para ${input.targetAudience || 'empreendedores e profissionais em Angola'}.`,
       chapters: baseChapters,
       quiz: [

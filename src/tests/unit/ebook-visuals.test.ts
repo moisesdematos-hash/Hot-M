@@ -1,0 +1,78 @@
+import { describe, it, expect } from 'vitest';
+import {
+  buildFallbackChapterChart,
+  renderChartSvgString,
+  renderPublishedEbookHtml,
+  resolveRealisticEbookImage,
+} from '@/modules/ai-studio/ebook-visuals';
+
+describe('E-book Visuals Engine (Realistic Photos & SVG Charts)', () => {
+  it('resolves distinct realistic HTTPS photos matched to domain topics', () => {
+    const food1 = resolveRealisticEbookImage('Receitas Tradicionais de Angola', 1);
+    const food2 = resolveRealisticEbookImage('Receitas Tradicionais de Angola', 2);
+    const finance1 = resolveRealisticEbookImage('Finanças e Investimentos no Multicaixa', 1);
+
+    expect(food1).toMatch(/^https:\/\/images\.unsplash\.com\//);
+    expect(food2).toMatch(/^https:\/\/images\.unsplash\.com\//);
+    expect(food1).not.toBe(food2);
+    expect(food1).not.toBe(finance1);
+  });
+
+  it('attaches analytical charts selectively across chapters', () => {
+    const ch1 = buildFallbackChapterChart('Tráfego Pago & Vendas', 'Funil de Vendas', 1);
+    const ch2 = buildFallbackChapterChart('Tráfego Pago & Vendas', 'Escala de Anúncios', 2);
+    const ch3 = buildFallbackChapterChart('Tráfego Pago & Vendas', 'Copywriting', 3);
+
+    expect(ch1).not.toBeNull();
+    expect(ch1?.data.length).toBeGreaterThanOrEqual(3);
+    expect(ch2).not.toBeNull();
+    // Odd chapters > 2 intentionally omit fallback chart so charts appear selectively ("por vezes gráficos")
+    expect(ch3).toBeNull();
+  });
+
+  it('renders valid SVG markup for bar, line, and donut charts', () => {
+    const baseData = [
+      { label: 'Canal A', value: 45 },
+      { label: 'Canal B', value: 35 },
+      { label: 'Canal C', value: 20 },
+    ];
+
+    for (const type of ['bar', 'line', 'donut'] as const) {
+      const svg = renderChartSvgString({
+        title: `Gráfico ${type}`,
+        type,
+        unit: '%',
+        data: baseData,
+      });
+      expect(svg).toContain('<svg');
+      expect(svg).toContain('</svg>');
+      expect(svg).toContain('Canal A');
+    }
+  });
+
+  it('embeds cover photo, chapter photos, captions, and SVG charts in exported HTML/PDF', () => {
+    const html = renderPublishedEbookHtml({
+      title: 'Gastronomia de Angola',
+      subtitle: 'Receitas Autênticas',
+      authorName: 'Chef Moisés',
+      coverTheme: 'ORANGE',
+      introduction: 'Introdução ao livro.',
+      chapters: [
+        {
+          number: 1,
+          title: 'Muamba de Galinha',
+          content: '## Ingredientes\n\nTexto da receita.\n\n> 💡 DICA DE OURO: Use óleo de palma fresco.',
+          keyTakeaways: ['Temperar bem a galinha'],
+        },
+      ],
+      quiz: [],
+      glossary: [],
+    });
+
+    expect(html).toContain('background-image:');
+    expect(html).toContain('<figure class="chapter-photo">');
+    expect(html).toContain('<img src="https://images.unsplash.com/');
+    expect(html).toContain('<figure class="chart-box">');
+    expect(html).toContain('<svg');
+  });
+});

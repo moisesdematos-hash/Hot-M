@@ -5,6 +5,13 @@ import type {
   GeneratedEbook,
   Marketing360Kit,
 } from '@/modules/ai-studio/whiteboard-service';
+import {
+  buildFallbackChapterChart,
+  getTopicPhotoAlternatives,
+  renderChartSvgString,
+  resolveRealisticEbookImage,
+  type EbookChapterChart,
+} from '@/modules/ai-studio/ebook-visuals';
 
 interface EbookEditorialReaderProps {
   productId: string;
@@ -187,6 +194,10 @@ export default function EbookEditorialReader({
 }: EbookEditorialReaderProps) {
   const [editingChapterNum, setEditingChapterNum] = useState<number | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [customImages, setCustomImages] = useState<Record<number, string>>({});
+  const [chartTypeOverrides, setChartTypeOverrides] = useState<Record<number, 'bar' | 'line' | 'donut'>>({});
+  const [hiddenCharts, setHiddenCharts] = useState<Record<number, boolean>>({});
+  const [editingImageNum, setEditingImageNum] = useState<number | null>(null);
 
   const totalWords = ebook.chapters.reduce(
     (acc, ch) => acc + (ch.wordCount || ch.content.trim().split(/\s+/).filter(Boolean).length),
@@ -194,6 +205,8 @@ export default function EbookEditorialReader({
   );
 
   const coverGradient = COVER_GRADIENTS[ebook.coverTheme || 'ORANGE'] || COVER_GRADIENTS.ORANGE;
+  const coverPhotoUrl = ebook.coverImageUrl || resolveRealisticEbookImage(ebook.title, 0);
+  const topicPhotoAlts = getTopicPhotoAlternatives(ebook.title);
 
   function copyText(id: string, text: string) {
     void navigator.clipboard.writeText(text);
@@ -375,33 +388,43 @@ export default function EbookEditorialReader({
       <div className="rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-xl overflow-hidden">
         {/* Book Cover Page */}
         <div
-          className={`bg-gradient-to-br ${coverGradient} text-white p-10 sm:p-16 min-h-[420px] flex flex-col justify-between print:min-h-[92vh] print:break-after-page`}
+          className={`relative overflow-hidden bg-gradient-to-br ${coverGradient} text-white p-10 sm:p-16 min-h-[440px] flex flex-col justify-between print:min-h-[92vh] print:break-after-page`}
         >
-          <div className="flex items-center justify-between">
+          {/* Realistic Editorial Cover Photography Backdrop */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={coverPhotoUrl}
+            alt=""
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+            }}
+            className="absolute inset-0 w-full h-full object-cover opacity-30 mix-blend-luminosity pointer-events-none"
+          />
+          <div className="relative z-10 flex items-center justify-between">
             <span className="px-3 py-1 rounded-full bg-white/15 border border-white/25 text-[11px] font-black uppercase tracking-widest">
               HOT-M EDITORIAL EDITION
             </span>
-            <span className="text-xs font-bold opacity-80">
+            <span className="text-xs font-bold opacity-90">
               {ebook.chapters.length} Capítulos &bull; {totalWords.toLocaleString('pt-AO')} Palavras
             </span>
           </div>
 
-          <div className="space-y-4 my-10">
-            <h1 className="text-3xl sm:text-5xl font-black leading-tight tracking-tight">
+          <div className="relative z-10 space-y-4 my-10">
+            <h1 className="text-3xl sm:text-5xl font-black leading-tight tracking-tight drop-shadow">
               {ebook.title}
             </h1>
-            <p className="text-base sm:text-lg text-white/85 max-w-2xl leading-relaxed">
+            <p className="text-base sm:text-lg text-white/90 max-w-2xl leading-relaxed">
               {ebook.subtitle}
             </p>
           </div>
 
-          <div className="flex items-center justify-between border-t border-white/20 pt-5 text-xs">
+          <div className="relative z-10 flex items-center justify-between border-t border-white/25 pt-5 text-xs">
             <div>
-              <span className="block opacity-70 uppercase text-[10px] font-bold">Autor / Produtor</span>
+              <span className="block opacity-75 uppercase text-[10px] font-bold">Autor / Produtor</span>
               <span className="font-black text-sm">{ebook.authorName || 'HOT-M Academy'}</span>
             </div>
             <div className="text-right">
-              <span className="block opacity-70 uppercase text-[10px] font-bold">Publicado via</span>
+              <span className="block opacity-75 uppercase text-[10px] font-bold">Publicado via</span>
               <span className="font-black text-sm">HOT-M AI Studio</span>
             </div>
           </div>
@@ -434,6 +457,20 @@ export default function EbookEditorialReader({
           {ebook.chapters.map((ch) => {
             const wc = ch.wordCount || ch.content.trim().split(/\s+/).filter(Boolean).length;
             const isEditing = editingChapterNum === ch.number;
+            const chapterPhoto =
+              customImages[ch.number] ||
+              ch.imageUrl ||
+              resolveRealisticEbookImage(`${ebook.title} ${ch.title}`, ch.number, ch.imageKeywords);
+            const chapterCaption = ch.imageCaption || `Figura ${ch.number}.1 — ${ch.title}`;
+            const rawChart: EbookChapterChart | null =
+              ch.chart !== undefined ? ch.chart : buildFallbackChapterChart(ebook.title, ch.title, ch.number);
+            const activeChart: EbookChapterChart | null =
+              rawChart && !hiddenCharts[ch.number]
+                ? {
+                    ...rawChart,
+                    type: chartTypeOverrides[ch.number] || rawChart.type,
+                  }
+                : null;
 
             return (
               <section
@@ -461,6 +498,26 @@ export default function EbookEditorialReader({
                     >
                       {wc > 0 ? `${wc.toLocaleString('pt-AO')} palavras` : '⏳ A redigir...'}
                     </span>
+
+                    <button
+                      type="button"
+                      onClick={() => setEditingImageNum(editingImageNum === ch.number ? null : ch.number)}
+                      className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold"
+                    >
+                      🖼️ Trocar Foto
+                    </button>
+
+                    {rawChart && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setHiddenCharts((prev) => ({ ...prev, [ch.number]: !prev[ch.number] }))
+                        }
+                        className="px-2.5 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 text-[11px] font-bold"
+                      >
+                        {hiddenCharts[ch.number] ? '📊 Mostrar Gráfico' : '📊 Ocultar Gráfico'}
+                      </button>
+                    )}
 
                     {wc > 0 && (
                       <>
@@ -491,6 +548,106 @@ export default function EbookEditorialReader({
                     )}
                   </div>
                 </div>
+
+                {/* Inline Realistic Image Selector (Hidden in Print) */}
+                {editingImageNum === ch.number && (
+                  <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2.5 print:hidden">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-black text-amber-900">
+                        🖼️ Escolher outra fotografia realista ou colar URL própria
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setEditingImageNum(null)}
+                        className="text-xs font-bold text-slate-500 hover:text-slate-900"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                    <div className="flex gap-2 overflow-x-auto pb-1">
+                      {topicPhotoAlts.map((url, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setCustomImages((prev) => ({ ...prev, [ch.number]: url }))}
+                          className={`shrink-0 w-24 h-16 rounded-lg overflow-hidden border-2 transition ${
+                            chapterPhoto === url ? 'border-orange-600 ring-2 ring-orange-400/40' : 'border-slate-200'
+                          }`}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={url} alt="" className="w-full h-full object-cover" />
+                        </button>
+                      ))}
+                    </div>
+                    <input
+                      type="url"
+                      placeholder="Ou cole o link de uma foto própria (https://...)"
+                      value={customImages[ch.number] || ''}
+                      onChange={(e) =>
+                        setCustomImages((prev) => ({ ...prev, [ch.number]: e.target.value }))
+                      }
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                    />
+                  </div>
+                )}
+
+                {/* Realistic Editorial Chapter Photograph */}
+                <figure className="rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 shadow-sm print:break-inside-avoid">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={chapterPhoto}
+                    alt={ch.title}
+                    loading="lazy"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                    className="w-full h-56 sm:h-72 object-cover"
+                  />
+                  <figcaption className="px-4 py-2.5 text-xs italic text-slate-600 bg-slate-50 border-t border-slate-200">
+                    {chapterCaption}
+                  </figcaption>
+                </figure>
+
+                {/* Analytical Vector SVG Chart (Included on key chapters) */}
+                {activeChart && (
+                  <figure className="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-white shadow-sm space-y-3 print:break-inside-avoid">
+                    <div className="flex items-start justify-between gap-2 flex-wrap">
+                      <div>
+                        <span className="text-[10px] font-black uppercase tracking-wider text-indigo-600 block">
+                          📊 Gráfico Analítico &bull; Capítulo {ch.number}
+                        </span>
+                        <h4 className="text-sm sm:text-base font-black text-slate-900">
+                          {activeChart.title}
+                        </h4>
+                        {activeChart.subtitle && (
+                          <p className="text-xs text-slate-500">{activeChart.subtitle}</p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1 print:hidden">
+                        {(['bar', 'line', 'donut'] as const).map((t) => (
+                          <button
+                            key={t}
+                            type="button"
+                            onClick={() =>
+                              setChartTypeOverrides((prev) => ({ ...prev, [ch.number]: t }))
+                            }
+                            className={`px-2 py-1 rounded-lg text-[10px] font-bold transition ${
+                              activeChart.type === t
+                                ? 'bg-indigo-600 text-white'
+                                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                            }`}
+                          >
+                            {t === 'bar' ? 'Barras' : t === 'line' ? 'Linha' : 'Pizza'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div
+                      className="w-full overflow-hidden rounded-xl"
+                      dangerouslySetInnerHTML={{ __html: renderChartSvgString(activeChart) }}
+                    />
+                  </figure>
+                )}
 
                 {isEditing ? (
                   <textarea
