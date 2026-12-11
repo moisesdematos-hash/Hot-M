@@ -392,14 +392,22 @@ export default function HotplaceMarketplacePage() {
                 key={item.id}
                 className={`rounded-2xl border ${item.isSponsored ? 'border-amber-400 ring-1 ring-amber-400/40' : 'border-slate-200 dark:border-slate-800'} bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm hover:shadow-md transition flex flex-col md:flex-row gap-5 items-start md:items-center`}
               >
-                <div className="relative w-full md:w-56 h-36 rounded-xl overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={item.coverImageUrl}
-                    alt={item.title}
-                    loading="lazy"
-                    className="w-full h-full object-cover"
-                  />
+                <div className="relative w-full md:w-56 h-36 rounded-xl overflow-hidden bg-gradient-to-br from-slate-800 via-slate-900 to-indigo-950 shrink-0 flex items-center justify-center">
+                  <span className="text-4xl opacity-80 select-none">
+                    {item.isSaas ? '🚀' : item.productType === 'COURSE' ? '🎓' : '📘'}
+                  </span>
+                  {item.coverImageUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={item.coverImageUrl}
+                      alt=""
+                      loading="lazy"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                      }}
+                      className="absolute inset-0 w-full h-full object-cover"
+                    />
+                  )}
                   <div className="absolute top-2 left-2 flex items-center gap-1">
                     {item.rank && (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950">
@@ -461,18 +469,26 @@ export default function HotplaceMarketplacePage() {
               >
                 <div>
                   {/* Capa com Badge e Temperatura */}
-                  <div className="relative h-48 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={item.coverImageUrl}
-                      alt={item.title}
-                      loading="lazy"
-                      decoding="async"
-                      className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                    />
+                  <div className="relative h-48 w-full overflow-hidden bg-gradient-to-br from-slate-800 via-slate-900 to-indigo-950 flex items-center justify-center">
+                    <span className="text-5xl opacity-80 select-none">
+                      {item.isSaas ? '🚀' : item.productType === 'COURSE' ? '🎓' : '📘'}
+                    </span>
+                    {item.coverImageUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={item.coverImageUrl}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                        className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                      />
+                    )}
 
                     {/* Posição no Ranking + Temperatura Hotmart */}
-                    <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                    <div className="absolute top-3 left-3 flex items-center gap-1.5 z-10">
                       {item.rank && (
                         <span
                           className={`px-2 py-1 rounded-full text-[11px] font-black shadow-sm ${
@@ -494,28 +510,27 @@ export default function HotplaceMarketplacePage() {
                       </div>
                     </div>
 
-                    {/* Métricas Hotmart (Blueprint + Vendas + Comissão) na base da capa */}
-                    <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between gap-1.5 text-[10px] font-bold">
-                      <span className="px-2 py-0.5 rounded-md bg-black/70 text-white backdrop-blur-sm">
-                        {item.salesCount ?? 0} vendas &bull; Blueprint {item.blueprintScore ?? 90}%
-                      </span>
-                      {item.affiliateCommissionPercent ? (
-                        <span className="px-2 py-0.5 rounded-md bg-emerald-600/90 text-white">
-                          🤝 {item.affiliateCommissionPercent}% Afiliado
-                        </span>
-                      ) : null}
-                    </div>
-
                     {/* Badge do Produto */}
                     {item.badge && (
-                      <div className={`absolute top-3 right-3 px-2.5 py-1 rounded-full text-[10px] font-black shadow-sm ${item.isSponsored ? 'bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 font-black ring-1 ring-white/50' : 'bg-orange-600 text-white'}`}>
+                      <div className={`absolute top-3 right-3 z-10 px-2.5 py-1 rounded-full text-[10px] font-black shadow-sm ${item.isSponsored ? 'bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 font-black ring-1 ring-white/50' : 'bg-orange-600 text-white'}`}>
                         {item.badge}
                       </div>
                     )}
 
-                    {/* Formato */}
-                    <div className="absolute bottom-3 left-3 px-2 py-0.5 rounded text-[10px] font-bold bg-white/90 dark:bg-slate-900/90 text-slate-900 dark:text-white backdrop-blur-sm">
-                      {item.productType === 'COURSE' ? '🎓 Curso em Vídeo' : '📖 Livro / Material Digital'}
+                    {/* Barra Inferior Limpa (Sem Sobreposição): Formato à esquerda + Vendas/Blueprint à direita */}
+                    <div className="absolute bottom-2.5 left-3 right-3 z-10 flex items-center justify-between gap-2 text-[10px] font-bold">
+                      <span className="px-2 py-0.5 rounded-md bg-white/95 dark:bg-slate-900/95 text-slate-900 dark:text-white backdrop-blur-sm shadow-sm truncate">
+                        {item.isSaas
+                          ? '🚀 SaaS Assinatura'
+                          : item.productType === 'COURSE'
+                          ? '🎓 Curso em Vídeo'
+                          : '📖 E-book / Digital'}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-black/75 text-white backdrop-blur-sm whitespace-nowrap">
+                        {item.affiliateCommissionPercent
+                          ? `🤝 ${item.affiliateCommissionPercent}% Afiliado`
+                          : `${item.salesCount ?? 0} vendas • ${item.blueprintScore ?? 90}%`}
+                      </span>
                     </div>
                   </div>
 

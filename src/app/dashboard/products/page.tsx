@@ -119,20 +119,22 @@ export default function CreatorProductsPage() {
                 className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-sm hover:shadow-lg transition flex flex-col justify-between"
               >
                 <div>
-                  <div className="relative h-36 bg-slate-900 overflow-hidden">
-                    {p.cover_image_url ? (
+                  <div className="relative h-36 bg-gradient-to-br from-slate-800 via-slate-900 to-indigo-950 overflow-hidden flex items-center justify-center">
+                    <span className="text-4xl opacity-80 select-none">
+                      {isSaas ? '🚀' : p.product_type === 'COURSE' ? '🎓' : '📘'}
+                    </span>
+                    {p.cover_image_url && (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={p.cover_image_url}
-                        alt={p.title}
-                        className="w-full h-full object-cover opacity-90"
+                        alt=""
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                        className="absolute inset-0 w-full h-full object-cover opacity-90"
                       />
-                    ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-slate-800 to-indigo-950 flex items-center justify-center text-3xl">
-                        {isSaas ? '🚀' : p.product_type === 'COURSE' ? '🎓' : '📘'}
-                      </div>
                     )}
-                    <div className="absolute top-2.5 left-2.5 flex gap-1.5">
+                    <div className="absolute top-2.5 left-2.5 z-10 flex gap-1.5">
                       <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-black/75 text-white backdrop-blur-sm">
                         {isSaas ? '🚀 SaaS' : p.product_type === 'DIGITAL_DOWNLOAD' ? '📘 Download' : '🎓 Curso'}
                       </span>
