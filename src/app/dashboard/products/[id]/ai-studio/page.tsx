@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback, use } from 'react';
 import Link from 'next/link';
 import WhiteboardStudioModal from '@/components/ai-studio/WhiteboardStudioModal';
+import WhiteboardHubPanel from '@/components/ai-studio/WhiteboardHubPanel';
 import type { WhiteboardStoryboard } from '@/modules/ai-studio/whiteboard-service';
 
 interface AvatarPreset {
@@ -52,6 +53,7 @@ export default function ProductAiStudioPage({
   const { id: productId } = use(params);
 
   const [productTitle, setProductTitle] = useState('');
+  const [activeStudioTab, setActiveStudioTab] = useState<'WHITEBOARD' | 'AVATAR' | 'HYBRID' | 'EBOOK'>('WHITEBOARD');
   const [providers, setProviders] = useState<ProviderStatus | null>(null);
   const [avatars, setAvatars] = useState<AvatarPreset[]>([]);
 
@@ -411,6 +413,79 @@ export default function ProductAiStudioPage({
         </div>
       )}
 
+      {/* Navegação das 4 Modalidades do HOT-M AI Studio */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        {[
+          {
+            id: 'WHITEBOARD' as const,
+            emoji: '✏️',
+            name: 'Whiteboard Studio',
+            desc: 'Editor Visual • 4 Estilos • Cartoon',
+            featured: true,
+          },
+          {
+            id: 'HYBRID' as const,
+            emoji: '✨',
+            name: 'Hybrid Studio',
+            desc: 'Curso Completo + Avatar + Whiteboard',
+            featured: false,
+          },
+          {
+            id: 'AVATAR' as const,
+            emoji: '🎙️',
+            name: 'Avatar Studio',
+            desc: 'HeyGen • D-ID • Vídeos Externos',
+            featured: false,
+          },
+          {
+            id: 'EBOOK' as const,
+            emoji: '📘',
+            name: 'E-book & Builder',
+            desc: 'Apostila PDF • Glossário • Quiz',
+            featured: false,
+          },
+        ].map((tab) => {
+          const active = activeStudioTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveStudioTab(tab.id)}
+              className={`p-3.5 rounded-2xl border-2 text-left transition ${
+                active
+                  ? 'border-orange-500 bg-orange-50/60 dark:bg-orange-950/30 ring-2 ring-orange-500/20 shadow-sm'
+                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
+              }`}
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xl">{tab.emoji}</span>
+                {tab.featured && (
+                  <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-orange-600 text-white">
+                    DESTAQUE
+                  </span>
+                )}
+              </div>
+              <span className="font-black text-sm block mt-1 text-slate-900 dark:text-white">
+                {tab.name}
+              </span>
+              <span className="text-[11px] text-slate-500 block">{tab.desc}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Modalidade Whiteboard Studio ou E-book Builder */}
+      {(activeStudioTab === 'WHITEBOARD' || activeStudioTab === 'EBOOK') && (
+        <WhiteboardHubPanel
+          productId={productId}
+          productTitle={productTitle}
+          mode={activeStudioTab}
+        />
+      )}
+
+      {/* Modalidade Avatar Studio & Hybrid Studio (Curso Completo + LMS) */}
+      {(activeStudioTab === 'AVATAR' || activeStudioTab === 'HYBRID') && (
+        <>
       {/* Alertas */}
       {error && (
         <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-sm">
@@ -707,6 +782,8 @@ export default function ProductAiStudioPage({
             setActiveWhiteboard(null);
           }}
         />
+      )}
+        </>
       )}
     </div>
   );

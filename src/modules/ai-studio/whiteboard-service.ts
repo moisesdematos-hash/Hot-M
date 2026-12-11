@@ -11,30 +11,88 @@ export const WhiteboardIllustrationEnum = z.enum([
   'check',
   'globe',
 ]);
-
 export type WhiteboardIllustration = z.infer<typeof WhiteboardIllustrationEnum>;
+
+export const VisualStyleEnum = z.enum([
+  'CLASSIC_WHITEBOARD',
+  'COLORFUL_PREMIUM',
+  'CARTOON_ANIMATION',
+  'HYBRID_WHITEBOARD',
+]);
+export type VisualStyle = z.infer<typeof VisualStyleEnum>;
+
+export const AspectRatioEnum = z.enum(['16:9', '9:16', '1:1']);
+export type AspectRatio = z.infer<typeof AspectRatioEnum>;
+
+export const CartoonCharacterEnum = z.enum([
+  'professor',
+  'empresaria',
+  'estudante',
+  'tecnico',
+  'medica',
+  'none',
+]);
+export type CartoonCharacter = z.infer<typeof CartoonCharacterEnum>;
+
+export const CharacterExpressionEnum = z.enum(['happy', 'explaining', 'excited', 'thinking']);
+export type CharacterExpression = z.infer<typeof CharacterExpressionEnum>;
+
+export const SceneTransitionEnum = z.enum(['fade', 'slide', 'zoom']);
+export type SceneTransition = z.infer<typeof SceneTransitionEnum>;
 
 export const generateWhiteboardSchema = z.object({
   lessonTitle: z.string().min(2, 'Título da aula obrigatório').max(200),
   script: z.string().min(10, 'Roteiro muito curto').max(6000),
   avatarName: z.string().max(100).optional(),
+  visualStyle: VisualStyleEnum.optional().default('COLORFUL_PREMIUM'),
+  language: z.enum(['pt-AO', 'pt-PT', 'en', 'fr', 'es']).optional().default('pt-AO'),
+  character: CartoonCharacterEnum.optional().default('professor'),
 });
 
 export interface WhiteboardScene {
+  id: string;
   sceneNumber: number;
   title: string;
   narration: string;
+  subtitleText: string;
   bullets: string[];
   illustration: WhiteboardIllustration;
+  character: CartoonCharacter;
+  expression: CharacterExpression;
+  visualStyle?: VisualStyle;
+  accentColor: string;
+  transition: SceneTransition;
   durationSeconds: number;
+  audioDataUrl?: string;
 }
 
 export interface WhiteboardStoryboard {
   lessonTitle: string;
   presenterName: string;
+  visualStyle: VisualStyle;
+  language: string;
   generatedBy: 'GROQ_AI' | 'WHITEBOARD_TEMPLATE_ENGINE';
   totalDurationSeconds: number;
   scenes: WhiteboardScene[];
+}
+
+export interface GeneratedEbook {
+  title: string;
+  subtitle: string;
+  introduction: string;
+  chapters: Array<{
+    number: number;
+    title: string;
+    content: string;
+    keyTakeaways: string[];
+  }>;
+  quiz: Array<{
+    question: string;
+    options: string[];
+    correctIndex: number;
+  }>;
+  glossary: Array<{ term: string; definition: string }>;
+  generatedBy: 'GROQ_AI' | 'EBOOK_TEMPLATE_ENGINE';
 }
 
 const VALID_ILLUSTRATIONS: WhiteboardIllustration[] = [
@@ -48,6 +106,8 @@ const VALID_ILLUSTRATIONS: WhiteboardIllustration[] = [
   'globe',
 ];
 
+const VALID_EXPRESSIONS: CharacterExpression[] = ['happy', 'explaining', 'excited', 'thinking'];
+
 function normalizeIllustration(raw: string | undefined, idx: number): WhiteboardIllustration {
   if (raw && VALID_ILLUSTRATIONS.includes(raw as WhiteboardIllustration)) {
     return raw as WhiteboardIllustration;
@@ -55,25 +115,78 @@ function normalizeIllustration(raw: string | undefined, idx: number): Whiteboard
   return VALID_ILLUSTRATIONS[idx % VALID_ILLUSTRATIONS.length]!;
 }
 
+function normalizeExpression(raw: string | undefined, idx: number): CharacterExpression {
+  if (raw && VALID_EXPRESSIONS.includes(raw as CharacterExpression)) {
+    return raw as CharacterExpression;
+  }
+  return VALID_EXPRESSIONS[idx % VALID_EXPRESSIONS.length]!;
+}
+
+function formatSrtTime(totalSeconds: number): string {
+  const hrs = Math.floor(totalSeconds / 3600);
+  const mins = Math.floor((totalSeconds % 3600) / 60);
+  const secs = Math.floor(totalSeconds % 60);
+  const ms = Math.round((totalSeconds - Math.floor(totalSeconds)) * 1000);
+  return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')},${String(ms).padStart(3, '0')}`;
+}
+
 export class WhiteboardService {
+  /**
+   * Generates a valid .SRT subtitle file synchronized with all scenes.
+   */
+  static generateSrtSubtitles(scenes: WhiteboardScene[]): string {
+    let cursor = 0;
+    const blocks: string[] = [];
+
+    scenes.forEach((scene, idx) => {
+      const start = formatSrtTime(cursor);
+      const end = formatSrtTime(cursor + Math.max(2, scene.durationSeconds));
+      cursor += Math.max(2, scene.durationSeconds);
+
+      const text = (scene.subtitleText || scene.narration || scene.title).trim();
+      blocks.push(`${idx + 1}\n${start} --> ${end}\n${text}\n`);
+    });
+
+    return blocks.join('\n');
+  }
+
   static async generateStoryboard(input: {
     lessonTitle: string;
     script: string;
     avatarName?: string;
+    visualStyle?: VisualStyle;
+    language?: string;
+    character?: CartoonCharacter;
     groqApiKey?: string;
   }): Promise<WhiteboardStoryboard> {
     const presenterName = input.avatarName || 'HOT-M Academy';
+    const visualStyle: VisualStyle = input.visualStyle || 'COLORFUL_PREMIUM';
+    const language = input.language || 'pt-AO';
+    const defaultChar: CartoonCharacter = input.character || 'professor';
 
-    const systemPrompt = `Você é um diretor de Whiteboard Animation (vídeo explicativo em quadro branco) da plataforma HOT-M (Angola).
-Transforme o roteiro da aula em EXATAMENTE 4 a 5 cenas visuais claras para serem desenhadas num quadro branco HD.
+    const langLabel =
+      language === 'pt-AO'
+        ? 'Português de Angola'
+        : language === 'pt-PT'
+        ? 'Português Europeu'
+        : language === 'en'
+        ? 'English'
+        : language === 'fr'
+        ? 'Français'
+        : 'Español';
+
+    const systemPrompt = `Você é um diretor criativo do HOT-M Whiteboard Studio.
+Transforme o roteiro em EXATAMENTE 4 a 5 cenas visuais ricas para animação em quadro branco / cartoon em ${langLabel}.
 Responda APENAS com JSON válido no formato:
 {
   "scenes": [
     {
-      "title": "Título curto da cena (máx 45 caracteres)",
-      "narration": "Texto falado pelo narrador nesta cena (20 a 45 palavras, em português claro)",
-      "bullets": ["Ponto curto 1 (máx 50 chars)", "Ponto curto 2", "Ponto curto 3"],
+      "title": "Título curto da cena (máx 45 chars)",
+      "narration": "Texto falado pelo narrador (20 a 45 palavras, natural e didático)",
+      "subtitleText": "Legenda concisa para exibição no ecrã",
+      "bullets": ["Ponto 1 (máx 52 chars)", "Ponto 2", "Ponto 3"],
       "illustration": "rocket" | "money" | "chart" | "brain" | "target" | "shield" | "check" | "globe",
+      "expression": "happy" | "explaining" | "excited" | "thinking",
       "durationSeconds": 7
     }
   ]
@@ -81,13 +194,13 @@ Responda APENAS com JSON válido no formato:
 
     const groqRes = await callGroqChatWithFailover({
       apiKey: input.groqApiKey,
-      temperature: 0.5,
+      temperature: 0.55,
       jsonMode: true,
       messages: [
         { role: 'system', content: systemPrompt },
         {
           role: 'user',
-          content: `Título da Aula: ${input.lessonTitle}\nApresentador: ${presenterName}\nRoteiro:\n${input.script}`,
+          content: `Título: ${input.lessonTitle}\nEstilo: ${visualStyle}\nApresentador: ${presenterName}\nRoteiro:\n${input.script}`,
         },
       ],
     });
@@ -98,27 +211,37 @@ Responda APENAS com JSON válido no formato:
           scenes?: Array<{
             title?: string;
             narration?: string;
+            subtitleText?: string;
             bullets?: string[];
             illustration?: string;
+            expression?: string;
             durationSeconds?: number;
           }>;
         };
 
         if (Array.isArray(parsed.scenes) && parsed.scenes.length > 0) {
           const scenes: WhiteboardScene[] = parsed.scenes.slice(0, 6).map((s, idx) => ({
+            id: `scene_${Date.now()}_${idx}`,
             sceneNumber: idx + 1,
             title: (s.title || `Cena ${idx + 1}`).slice(0, 60),
             narration: s.narration || input.script.slice(0, 140),
+            subtitleText: s.subtitleText || s.narration || s.title || '',
             bullets: Array.isArray(s.bullets)
               ? s.bullets.slice(0, 4).map((b) => String(b).slice(0, 70))
               : [],
             illustration: normalizeIllustration(s.illustration, idx),
+            character: defaultChar,
+            expression: normalizeExpression(s.expression, idx),
+            accentColor: visualStyle === 'CLASSIC_WHITEBOARD' ? '#0f172a' : '#ea580c',
+            transition: idx % 2 === 0 ? 'fade' : 'slide',
             durationSeconds: Math.min(14, Math.max(5, Number(s.durationSeconds) || 7)),
           }));
 
           return {
             lessonTitle: input.lessonTitle,
             presenterName,
+            visualStyle,
+            language,
             generatedBy: 'GROQ_AI',
             totalDurationSeconds: scenes.reduce((acc, s) => acc + s.durationSeconds, 0),
             scenes,
@@ -129,7 +252,6 @@ Responda APENAS com JSON válido no formato:
       }
     }
 
-    // Deterministic smart fallback splitting the script into 4 whiteboard scenes
     const sentences = input.script
       .split(/(?<=[.!?])\s+/)
       .map((s) => s.trim())
@@ -137,10 +259,10 @@ Responda APENAS com JSON válido no formato:
 
     const chunkSize = Math.max(1, Math.ceil(sentences.length / 4));
     const defaultTitles = [
-      'Abertura e Objetivo da Aula',
+      'Abertura e Visão Geral',
       'Conceito-Chave em Ação',
       'Passo a Passo Prático',
-      'Resumo e Próximo Passo',
+      'Resumo e Plano de Ação',
     ];
     const defaultIcons: WhiteboardIllustration[] = ['rocket', 'brain', 'chart', 'check'];
 
@@ -151,15 +273,21 @@ Responda APENAS com JSON válido no formato:
         `Nesta etapa de ${input.lessonTitle}, consolidamos os pontos essenciais para aplicação imediata.`;
 
       return {
+        id: `scene_tpl_${idx + 1}`,
         sceneNumber: idx + 1,
         title: idx === 0 ? input.lessonTitle.slice(0, 50) : defaultTitles[idx]!,
         narration,
+        subtitleText: narration,
         bullets: [
           slice[0] ? slice[0].slice(0, 62) : `Foco principal da etapa ${idx + 1}`,
           slice[1] ? slice[1].slice(0, 62) : 'Aplicação prática orientada a resultados',
-          `Ação recomendada por ${presenterName}`,
+          `Recomendação prática de ${presenterName}`,
         ],
         illustration: defaultIcons[idx]!,
+        character: defaultChar,
+        expression: normalizeExpression(undefined, idx),
+        accentColor: visualStyle === 'CLASSIC_WHITEBOARD' ? '#0f172a' : '#ea580c',
+        transition: idx % 2 === 0 ? 'fade' : 'slide',
         durationSeconds: 7,
       };
     });
@@ -167,9 +295,123 @@ Responda APENAS com JSON válido no formato:
     return {
       lessonTitle: input.lessonTitle,
       presenterName,
+      visualStyle,
+      language,
       generatedBy: 'WHITEBOARD_TEMPLATE_ENGINE',
       totalDurationSeconds: scenes.reduce((acc, s) => acc + s.durationSeconds, 0),
       scenes,
+    };
+  }
+
+  /**
+   * Generates a coherent E-book, Study Guide, Quiz and Glossary from the project topic or scenes.
+   */
+  static async generateEbookFromContent(input: {
+    title: string;
+    topic: string;
+    targetAudience?: string;
+    scenes?: WhiteboardScene[];
+    groqApiKey?: string;
+  }): Promise<GeneratedEbook> {
+    const scenesContext = (input.scenes || [])
+      .map((s) => `Cena ${s.sceneNumber}: ${s.title}\nNarração: ${s.narration}\nTópicos: ${s.bullets.join('; ')}`)
+      .join('\n\n');
+
+    const groqRes = await callGroqChatWithFailover({
+      apiKey: input.groqApiKey,
+      temperature: 0.55,
+      jsonMode: true,
+      messages: [
+        {
+          role: 'system',
+          content: `Você é um autor didático da plataforma HOT-M. Crie um E-book/Apostila coerente com o conteúdo do curso.
+Responda APENAS JSON válido:
+{
+  "title": string,
+  "subtitle": string,
+  "introduction": string,
+  "chapters": [{ "number": 1, "title": string, "content": string (2 parágrafos ricos), "keyTakeaways": string[3] }] (3 a 4 capítulos),
+  "quiz": [{ "question": string, "options": string[4], "correctIndex": 0 }] (3 perguntas),
+  "glossary": [{ "term": string, "definition": string }] (4 termos)
+}`,
+        },
+        {
+          role: 'user',
+          content: `Título: ${input.title}\nTema: ${input.topic}\nPúblico-alvo: ${input.targetAudience || 'Alunos em Angola'}\nConteúdo das Cenas:\n${scenesContext || 'Gerar apostila prática completa sobre o tema.'}`,
+        },
+      ],
+    });
+
+    if (groqRes?.content) {
+      try {
+        const parsed = JSON.parse(groqRes.content) as Partial<GeneratedEbook>;
+        if (parsed.title && Array.isArray(parsed.chapters) && parsed.chapters.length > 0) {
+          return {
+            title: parsed.title,
+            subtitle: parsed.subtitle || `Guia Oficial de Estudo — ${input.topic}`,
+            introduction: parsed.introduction || `Bem-vindo ao material oficial de ${input.title}.`,
+            chapters: parsed.chapters,
+            quiz: Array.isArray(parsed.quiz) ? parsed.quiz : [],
+            glossary: Array.isArray(parsed.glossary) ? parsed.glossary : [],
+            generatedBy: 'GROQ_AI',
+          };
+        }
+      } catch {
+        // Fallback below
+      }
+    }
+
+    const baseChapters =
+      input.scenes && input.scenes.length > 0
+        ? input.scenes.map((s, idx) => ({
+            number: idx + 1,
+            title: s.title,
+            content: `${s.narration}\n\nPara fixar este capítulo na prática, aplique cada um dos pontos-chave listados abaixo no seu projeto real e registre os seus avanços antes de seguir para o próximo capítulo.`,
+            keyTakeaways: s.bullets.length > 0 ? s.bullets : ['Aplicar o conceito principal', 'Revisar os exemplos práticos'],
+          }))
+        : [
+            {
+              number: 1,
+              title: `Fundamentos de ${input.topic}`,
+              content: `Este capítulo apresenta a base estratégica de ${input.topic}, preparando você para aplicar o método com segurança e previsibilidade.`,
+              keyTakeaways: ['Compreender a base teórica', 'Evitar erros comuns de iniciantes'],
+            },
+            {
+              number: 2,
+              title: `Execução Prática em ${input.topic}`,
+              content: `Agora passamos da teoria à prática, estruturando um plano claro passo a passo adaptado à realidade de ${input.targetAudience || 'Angola'}.`,
+              keyTakeaways: ['Executar o checklist operacional', 'Medir resultados semanalmente'],
+            },
+          ];
+
+    return {
+      title: `E-book Oficial: ${input.title}`,
+      subtitle: `Apostila, Guia de Estudo e Exercícios — ${input.topic}`,
+      introduction: `Este material complementar foi produzido no HOT-M AI Studio para acompanhar o curso "${input.title}", mantendo 100% de coerência com as aulas em vídeo.`,
+      chapters: baseChapters,
+      quiz: [
+        {
+          question: `Qual é o primeiro passo recomendado ao iniciar em ${input.topic}?`,
+          options: [
+            'Definir objetivo claro e completar o diagnóstico inicial',
+            'Ignorar o planeamento e agir sem métricas',
+            'Pular diretamente para ferramentas pagas avançadas',
+            'Nenhuma das anteriores',
+          ],
+          correctIndex: 0,
+        },
+      ],
+      glossary: [
+        {
+          term: 'Plano de Ação',
+          definition: 'Sequência organizada de tarefas práticas com prazos e indicadores claros.',
+        },
+        {
+          term: 'KPI (Indicador-Chave)',
+          definition: 'Métrica objetiva usada para avaliar se a estratégia está gerando retorno.',
+        },
+      ],
+      generatedBy: 'EBOOK_TEMPLATE_ENGINE',
     };
   }
 }
