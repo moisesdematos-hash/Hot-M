@@ -21,21 +21,43 @@ interface EntitlementItem {
   };
 }
 
+interface StudentSubscription {
+  id: string;
+  status: string;
+  current_period_end?: string | null;
+  subscription_plans?: {
+    name?: string;
+    interval?: string;
+    price_minor?: number;
+    currency?: string;
+    products?: { title?: string } | null;
+  } | null;
+}
+
 export default function BuyerLibraryPage() {
   const [entitlements, setEntitlements] = useState<EntitlementItem[]>([]);
+  const [subscriptions, setSubscriptions] = useState<StudentSubscription[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [cancelingSubId, setCancelingSubId] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadLibrary() {
       try {
-        const res = await fetch('/api/v1/entitlements');
-        const data = await res.json();
-        if (res.ok) {
+        const [entRes, subRes] = await Promise.all([
+          fetch('/api/v1/entitlements'),
+          fetch('/api/v1/subscriptions/me'),
+        ]);
+        const data = await entRes.json();
+        const subData = await subRes.json().catch(() => ({}));
+        if (entRes.ok) {
           setEntitlements(data.entitlements || []);
         } else {
           setError(data.error || 'Erro ao carregar sua biblioteca');
+        }
+        if (subRes.ok) {
+          setSubscriptions(subData.subscriptions || []);
         }
       } catch {
         setError('Falha de conexão com o servidor');
@@ -45,6 +67,23 @@ export default function BuyerLibraryPage() {
     }
     loadLibrary();
   }, []);
+
+  async function handleCancelSubscription(subId: string) {
+    if (!confirm('Deseja realmente cancelar a renovação desta assinatura?')) return;
+    setCancelingSubId(subId);
+    try {
+      const res = await fetch(`/api/v1/subscriptions/me?id=${encodeURIComponent(subId)}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        setSubscriptions((prev) =>
+          prev.map((s) => (s.id === subId ? { ...s, status: 'CANCELED' } : s))
+        );
+      }
+    } finally {
+      setCancelingSubId(null);
+    }
+  }
 
   async function handleDownload(entitlementId: string) {
     setDownloadingId(entitlementId);
@@ -171,6 +210,62 @@ export default function BuyerLibraryPage() {
           ))}
         </div>
       )}
+
+      {/* Minhas Assinaturas & SaaS */}
+      <div className="pt-6 border-t border-slate-200 dark:border-slate-800 space-y-4">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white">🔄 Minhas Assinaturas &amp; Planos SaaS</h2>
+          <p className="text-xs text-slate-500">
+            Gerencie suas assinaturas mensais/anuais de cursos, comunidades e softwares SaaS.
+          </p>
+        </div>
+
+        {subscriptions.length === 0 ? (
+          <div className="p-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 text-xs text-slate-500">
+            Você não possui assinaturas recorrentes ativas no momento.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {subscriptions.map((sub) => (
+              <div
+                key={sub.id}
+                className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-3"
+              >
+                <div>
+                  <span
+                    className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-black mb-1 ${
+                      sub.status === 'ACTIVE'
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : 'bg-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {sub.status}
+                  </span>
+                  <div className="font-bold text-sm">
+                    {sub.subscription_plans?.products?.title || sub.subscription_plans?.name || 'Assinatura HOT-M'}
+                  </div>
+                  <div className="text-xs text-slate-500">
+                    {sub.subscription_plans?.price_minor
+                      ? `${(sub.subscription_plans.price_minor / 100).toLocaleString('pt-AO')} ${sub.subscription_plans.currency || 'AOA'}`
+                      : ''}{' '}
+                    &bull; {sub.subscription_plans?.interval || 'MONTHLY'}
+                  </div>
+                </div>
+                {sub.status === 'ACTIVE' && (
+                  <button
+                    type="button"
+                    disabled={cancelingSubId === sub.id}
+                    onClick={() => handleCancelSubscription(sub.id)}
+                    className="px-3 py-1.5 rounded-lg border border-red-300 text-red-600 hover:bg-red-50 text-xs font-bold transition disabled:opacity-50"
+                  >
+                    {cancelingSubId === sub.id ? 'Cancelando...' : 'Cancelar'}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

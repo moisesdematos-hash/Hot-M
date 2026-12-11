@@ -90,7 +90,7 @@ export class AnalyticsService {
 
     const { data: orderItems, error: itemsErr } = await this.client
       .from('order_items')
-      .select('product_id, price_minor, orders!inner(id, status, currency, created_at)')
+      .select('product_id, unit_amount_minor, quantity, orders!inner(id, status, currency, created_at)')
       .in('product_id', productIds)
       .eq('orders.currency', currency)
       .gte('orders.created_at', sinceDate.toISOString());
@@ -119,7 +119,10 @@ export class AnalyticsService {
       orderSet.add(order.id);
       const isPaid = order.status === 'PAID';
       const isRefunded = order.status === 'REFUNDED';
-      const itemPrice = BigInt(item.price_minor || 0);
+      const rawItem = item as Record<string, unknown>;
+      const qty = BigInt(Number(rawItem.quantity || 1));
+      const unitMinor = BigInt(Number(rawItem.unit_amount_minor ?? rawItem.price_minor ?? 0));
+      const itemPrice = unitMinor * qty;
 
       if (isPaid || isRefunded) {
         if (isPaid) {

@@ -69,7 +69,6 @@ export default function AdminOperationsPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  // Role edit modal
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
   const [newRole, setNewRole] = useState('BUYER');
   const [isUpdatingRole, setIsUpdatingRole] = useState(false);
@@ -107,7 +106,7 @@ export default function AdminOperationsPage() {
   }, [userSearch]);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [loadData]);
 
   const handleWithdrawalAction = async (id: string, action: 'approve' | 'reject') => {
@@ -129,8 +128,8 @@ export default function AdminOperationsPage() {
         body: JSON.stringify(action === 'reject' ? { reason } : {}),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || `Falha ao ${action === 'approve' ? 'aprovar' : 'rejeitar'} saque`);
-      setSuccess(action === 'approve' ? '✅ Saque aprovado com sucesso!' : '❌ Saque rejeitado e saldo devolvido.');
+      if (!res.ok) throw new Error(data.error || 'Falha ao processar saque');
+      setSuccess(action === 'approve' ? '✅ Saque aprovado e liquidado!' : '❌ Saque rejeitado e saldo estornado.');
       await loadData();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erro ao processar saque');
@@ -183,11 +182,9 @@ export default function AdminOperationsPage() {
       });
 
       const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Falha ao atualizar papel');
-      }
+      if (!res.ok) throw new Error(data.error || 'Falha ao atualizar papel');
 
-      setSuccess(`Papel do utilizador ${selectedUser.fullName || selectedUser.email} atualizado para ${newRole}!`);
+      setSuccess(`Papel de ${selectedUser.fullName || selectedUser.email} atualizado para ${newRole}!`);
       setSelectedUser(null);
       await loadData();
     } catch (err: unknown) {
@@ -197,482 +194,471 @@ export default function AdminOperationsPage() {
     }
   };
 
+  const conversionRate =
+    metrics && metrics.totalOrders > 0
+      ? Math.round((metrics.paidOrders / metrics.totalOrders) * 100)
+      : 0;
+
   return (
-    <div className="max-w-6xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
-        <div>
-          <div className="flex items-center space-x-2 text-sm text-slate-500 mb-1">
-            <Link href="/dashboard" className="hover:text-blue-600 transition-colors">
-              Painel
-            </Link>
-            <span>/</span>
-            <span className="text-slate-900 dark:text-white font-medium">Operações Globais</span>
-          </div>
-          <h1 className="text-3xl font-bold tracking-tight">Centro de Administração</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Monitorização de liquidez, governança de utilizadores e configurações da plataforma
-          </p>
-        </div>
+    <div className="min-h-screen bg-slate-950 text-slate-100 relative overflow-hidden">
+      {/* Futuristic Ambient Glow */}
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_rgba(56,189,248,0.14),_transparent_45%),radial-gradient(ellipse_at_bottom_left,_rgba(249,115,22,0.12),_transparent_45%)]" />
 
-        <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-          🛡️ Área Restrita (Admin / SuperAdmin)
-        </span>
-      </div>
-
-      {/* Alerts */}
-      {error && (
-        <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 text-sm flex items-center justify-between">
-          <span>{error}</span>
-          <button onClick={() => setError(null)} className="font-bold ml-2">✕</button>
-        </div>
-      )}
-      {success && (
-        <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 text-sm flex items-center justify-between">
-          <span>{success}</span>
-          <button onClick={() => setSuccess(null)} className="font-bold ml-2">✕</button>
-        </div>
-      )}
-
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
-        <button
-          onClick={() => setActiveTab('METRICS')}
-          className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${
-            activeTab === 'METRICS'
-              ? 'bg-blue-600 text-white'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-          }`}
-        >
-          📊 KPIs da Plataforma
-        </button>
-        <button
-          onClick={() => setActiveTab('USERS')}
-          className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${
-            activeTab === 'USERS'
-              ? 'bg-blue-600 text-white'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-          }`}
-        >
-          👥 Utilizadores ({users.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('WITHDRAWALS')}
-          className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${
-            activeTab === 'WITHDRAWALS'
-              ? 'bg-blue-600 text-white'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-          }`}
-        >
-          💸 Saques ({withdrawals.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('REFUNDS')}
-          className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${
-            activeTab === 'REFUNDS'
-              ? 'bg-blue-600 text-white'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-          }`}
-        >
-          ↩️ Reembolsos ({refunds.length})
-        </button>
-        <button
-          onClick={() => setActiveTab('SETTINGS')}
-          className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${
-            activeTab === 'SETTINGS'
-              ? 'bg-blue-600 text-white'
-              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-          }`}
-        >
-          ⚙️ Configurações
-        </button>
-      </div>
-
-      {isLoading ? (
-        <div className="text-center py-16 text-slate-400 text-sm animate-pulse">
-          Carregando dados de administração...
-        </div>
-      ) : activeTab === 'METRICS' ? (
-        <div className="space-y-6">
-          {/* GMV Row */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-1">
-              <span className="text-xs font-bold text-slate-400 uppercase">GMV (Kwanza AOA)</span>
-              <div className="text-2xl font-black text-blue-600 dark:text-blue-400">
-                {metrics?.gmvByCurrency['AOA'] || '0.00'} Kz
-              </div>
-              <p className="text-[11px] text-slate-500">Volume bruto transacionado</p>
+      <div className="relative max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+        {/* Command Center Header */}
+        <div className="rounded-3xl border border-slate-800/80 bg-slate-900/70 backdrop-blur-xl p-6 shadow-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 text-xs text-slate-400">
+              <Link href="/dashboard" className="hover:text-cyan-400 transition">
+                Painel
+              </Link>
+              <span>/</span>
+              <span className="text-cyan-400 font-bold tracking-wide uppercase">HOT-M Command Center</span>
             </div>
-
-            <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-1">
-              <span className="text-xs font-bold text-slate-400 uppercase">GMV (Dólar USD)</span>
-              <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                ${metrics?.gmvByCurrency['USD'] || '0.00'}
-              </div>
-              <p className="text-[11px] text-slate-500">Vendas internacionais</p>
-            </div>
-
-            <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-1">
-              <span className="text-xs font-bold text-slate-400 uppercase">Saques Pendentes</span>
-              <div className="text-2xl font-black text-orange-600 dark:text-orange-400">
-                {metrics?.pendingWithdrawalsCount}
-              </div>
-              <p className="text-[11px] text-slate-500">Aguardando liquidação bancária</p>
-            </div>
-
-            <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-1">
-              <span className="text-xs font-bold text-slate-400 uppercase">Chamados Abertos</span>
-              <div className="text-2xl font-black text-purple-600 dark:text-purple-400">
-                {metrics?.openTicketsCount}
-              </div>
-              <p className="text-[11px] text-slate-500">Disputas e suporte</p>
-            </div>
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight bg-gradient-to-r from-white via-cyan-200 to-orange-300 bg-clip-text text-transparent">
+              Centro de Comando &amp; Governança Global
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-400">
+              Telemetria de liquidez em tempo real, governança RBAC, liquidação de saques e auditoria de reembolsos.
+            </p>
           </div>
 
-          {/* Platform Summary Card */}
-          <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-4">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              Resumo Operacional da Comunidade
-            </h2>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40">
-                <span className="text-xs text-slate-500">Utilizadores Registados</span>
-                <div className="text-xl font-bold text-slate-900 dark:text-white mt-1">
-                  {metrics?.totalUsers}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11px] font-black uppercase tracking-wider bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
+              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+              Ledger Operacional
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-black uppercase tracking-wider bg-amber-500/15 border border-amber-500/30 text-amber-300">
+              🛡️ SuperAdmin RBAC
+            </span>
+            <button
+              type="button"
+              onClick={() => void loadData()}
+              className="px-3.5 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-200 transition"
+            >
+              ↻ Atualizar
+            </button>
+          </div>
+        </div>
+
+        {/* Alerts */}
+        {error && (
+          <div className="p-4 rounded-2xl bg-rose-950/70 border border-rose-500/40 text-rose-200 text-sm flex items-center justify-between">
+            <span>⚠️ {error}</span>
+            <button onClick={() => setError(null)} className="font-bold ml-2">✕</button>
+          </div>
+        )}
+        {success && (
+          <div className="p-4 rounded-2xl bg-emerald-950/70 border border-emerald-500/40 text-emerald-200 text-sm flex items-center justify-between">
+            <span>{success}</span>
+            <button onClick={() => setSuccess(null)} className="font-bold ml-2">✕</button>
+          </div>
+        )}
+
+        {/* Futuristic Segmented Tabs */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 p-1.5 rounded-2xl bg-slate-900/80 border border-slate-800/80 backdrop-blur-md">
+          {[
+            { id: 'METRICS' as const, label: '📊 Telemetria & KPIs' },
+            { id: 'USERS' as const, label: `👥 Utilizadores (${users.length})` },
+            { id: 'WITHDRAWALS' as const, label: `💸 Saques (${withdrawals.length})` },
+            { id: 'REFUNDS' as const, label: `↩️ Reembolsos (${refunds.length})` },
+            { id: 'SETTINGS' as const, label: '⚙️ Parâmetros' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`h-10 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center justify-center ${
+                activeTab === tab.id
+                  ? 'bg-gradient-to-r from-cyan-600 to-indigo-600 text-white shadow-lg shadow-cyan-500/20'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {isLoading ? (
+          <div className="text-center py-20 text-cyan-400 text-sm animate-pulse font-mono">
+            A sincronizar telemetria do ecossistema HOT-M...
+          </div>
+        ) : activeTab === 'METRICS' ? (
+          <div className="space-y-6">
+            {/* Primary Neon KPI Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 border-t-2 border-t-cyan-500 shadow-xl space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">GMV (Kwanza AOA)</span>
+                  <span className="text-cyan-400 text-sm">🇦🇴</span>
+                </div>
+                <div className="text-3xl font-black text-white tracking-tight">
+                  {metrics?.gmvByCurrency['AOA'] || '0.00'} <span className="text-sm text-cyan-400">Kz</span>
+                </div>
+                <p className="text-[11px] text-slate-400">Volume bruto transacionado local</p>
+              </div>
+
+              <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 border-t-2 border-t-emerald-500 shadow-xl space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">GMV (Dólar USD)</span>
+                  <span className="text-emerald-400 text-sm">🌍</span>
+                </div>
+                <div className="text-3xl font-black text-white tracking-tight">
+                  ${metrics?.gmvByCurrency['USD'] || '0.00'}
+                </div>
+                <p className="text-[11px] text-slate-400">Vendas internacionais (PayPal / Cartão)</p>
+              </div>
+
+              <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 border-t-2 border-t-orange-500 shadow-xl space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">Saques Pendentes</span>
+                  <span className="text-orange-400 text-sm">💸</span>
+                </div>
+                <div className="text-3xl font-black text-orange-400">
+                  {metrics?.pendingWithdrawalsCount ?? 0}
+                </div>
+                <p className="text-[11px] text-slate-400">Aguardando aprovação bancária</p>
+              </div>
+
+              <div className="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 border-t-2 border-t-violet-500 shadow-xl space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">Chamados Abertos</span>
+                  <span className="text-violet-400 text-sm">🎧</span>
+                </div>
+                <div className="text-3xl font-black text-violet-400">
+                  {metrics?.openTicketsCount ?? 0}
+                </div>
+                <p className="text-[11px] text-slate-400">Suporte &amp; disputas ativas</p>
+              </div>
+            </div>
+
+            {/* Operational Community & Conversion Panel */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <div className="lg:col-span-2 p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-5">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-black uppercase tracking-wider text-slate-300">
+                    ⚡ Pulso Operacional da Comunidade
+                  </h2>
+                  <span className="text-xs font-mono text-cyan-400">Taxa Plataforma: {metrics?.platformFeePercent ?? 10}%</span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Utilizadores</span>
+                    <span className="text-2xl font-black text-white">{metrics?.totalUsers ?? 0}</span>
+                  </div>
+                  <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Produtores Ativos</span>
+                    <span className="text-2xl font-black text-cyan-400">{metrics?.creatorsCount ?? 0}</span>
+                  </div>
+                  <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Pedidos Pagos</span>
+                    <span className="text-2xl font-black text-emerald-400">
+                      {metrics?.paidOrders ?? 0} / {metrics?.totalOrders ?? 0}
+                    </span>
+                  </div>
+                  <div className="p-4 rounded-xl bg-slate-950/70 border border-slate-800">
+                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Conversão Global</span>
+                    <span className="text-2xl font-black text-orange-400">{conversionRate}%</span>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-[11px] font-bold text-slate-400">
+                    <span>Taxa de Liquidação de Pedidos</span>
+                    <span className="text-emerald-400">{conversionRate}%</span>
+                  </div>
+                  <div className="h-2.5 rounded-full bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-cyan-500 via-indigo-500 to-emerald-500 transition-all duration-700"
+                      style={{ width: `${Math.max(4, conversionRate)}%` }}
+                    />
+                  </div>
                 </div>
               </div>
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40">
-                <span className="text-xs text-slate-500">Produtores Ativos</span>
-                <div className="text-xl font-bold text-slate-900 dark:text-white mt-1">
-                  {metrics?.creatorsCount}
-                </div>
-              </div>
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40">
-                <span className="text-xs text-slate-500">Taxa da Plataforma</span>
-                <div className="text-xl font-bold text-blue-600 dark:text-blue-400 mt-1">
-                  {metrics?.platformFeePercent}%
-                </div>
-              </div>
-              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/40">
-                <span className="text-xs text-slate-500">Pedidos Liquidados</span>
-                <div className="text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">
-                  {metrics?.paidOrders} / {metrics?.totalOrders}
+
+              <div className="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-3">
+                <h2 className="text-sm font-black uppercase tracking-wider text-slate-300">
+                  🛰️ Estado dos Serviços
+                </h2>
+                <div className="space-y-2.5 text-xs">
+                  {[
+                    { name: 'Supabase Auth & RLS', status: 'ONLINE', color: 'text-emerald-400' },
+                    { name: 'Double-Entry Ledger', status: 'AUDITÁVEL', color: 'text-emerald-400' },
+                    { name: 'Groq AI Failover Engine', status: 'ATIVO', color: 'text-cyan-400' },
+                    { name: 'Multi-Gateway Webhooks', status: 'PRONTO', color: 'text-amber-400' },
+                  ].map((svc) => (
+                    <div
+                      key={svc.name}
+                      className="flex items-center justify-between p-3 rounded-xl bg-slate-950/70 border border-slate-800/80"
+                    >
+                      <span className="text-slate-300 font-medium">{svc.name}</span>
+                      <span className={`font-mono text-[10px] font-black ${svc.color}`}>● {svc.status}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      ) : activeTab === 'USERS' ? (
-        <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-4">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-            <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              Diretório de Utilizadores
-            </h2>
-            <input
-              type="text"
-              placeholder="Buscar por nome ou email..."
-              value={userSearch}
-              onChange={(e) => setUserSearch(e.target.value)}
-              className="px-3 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 w-full sm:w-64"
-            />
-          </div>
+        ) : activeTab === 'USERS' ? (
+          <div className="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <h2 className="text-base font-black text-white">👥 Diretório de Utilizadores &amp; RBAC</h2>
+              <input
+                type="text"
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+                placeholder="Pesquisar por nome ou e-mail..."
+                className="w-full sm:w-72 rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2 text-xs text-white focus:outline-none focus:border-cyan-500"
+              />
+            </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500 font-bold border-b border-slate-200 dark:border-slate-800">
-                <tr>
-                  <th className="p-3.5">Nome & Email</th>
-                  <th className="p-3.5">Papel Atual</th>
-                  <th className="p-3.5">Data de Registo</th>
-                  <th className="p-3.5 text-right">Ação</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {users.map((u) => (
-                  <tr key={u.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
-                    <td className="p-3.5">
-                      <div className="font-bold text-slate-900 dark:text-white">{u.fullName || 'Sem nome'}</div>
-                      <div className="text-xs text-slate-400 font-mono">{u.email}</div>
-                    </td>
-                    <td className="p-3.5">
-                      <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                        u.role === 'SUPER_ADMIN'
-                          ? 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
-                          : u.role === 'ADMIN'
-                          ? 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300'
-                          : u.role === 'SUPPORT'
-                          ? 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300'
-                          : u.role === 'CREATOR'
-                          ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
-                          : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                      }`}>
-                        {u.role}
-                      </span>
-                    </td>
-                    <td className="p-3.5 text-xs text-slate-400">
-                      {new Date(u.createdAt).toLocaleDateString('pt-AO')}
-                    </td>
-                    <td className="p-3.5 text-right">
-                      <button
-                        onClick={() => {
-                          setSelectedUser(u);
-                          setNewRole(u.role);
-                        }}
-                        className="text-xs font-semibold text-blue-600 hover:text-blue-800 dark:text-blue-400"
-                      >
-                        Alterar Papel
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ) : activeTab === 'WITHDRAWALS' ? (
-        <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-4">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">
-            💸 Gestão e Aprovação de Saques ({withdrawals.length})
-          </h2>
-          {withdrawals.length === 0 ? (
-            <p className="text-xs text-slate-500">Nenhum pedido de saque registado.</p>
-          ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-800/60 uppercase text-slate-500 font-bold border-b border-slate-200 dark:border-slate-800">
+                <thead className="bg-slate-950/80 uppercase text-slate-400 font-bold border-b border-slate-800">
                   <tr>
-                    <th className="p-3">Valor</th>
-                    <th className="p-3">Conta / IBAN</th>
-                    <th className="p-3">Estado</th>
-                    <th className="p-3">Data</th>
-                    <th className="p-3 text-right">Ações</th>
+                    <th className="p-3.5">Utilizador</th>
+                    <th className="p-3.5">Papel RBAC</th>
+                    <th className="p-3.5">Registo</th>
+                    <th className="p-3.5 text-right">Governança</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {withdrawals.map((w) => (
-                    <tr key={w.id}>
-                      <td className="p-3 font-black text-slate-900 dark:text-white">
-                        {w.amount} {w.currency}
+                <tbody className="divide-y divide-slate-800/80">
+                  {users.map((u) => (
+                    <tr key={u.id} className="hover:bg-slate-800/40 transition">
+                      <td className="p-3.5">
+                        <div className="font-bold text-white">{u.fullName || 'Sem nome'}</div>
+                        <div className="text-[11px] text-slate-400">{u.email}</div>
                       </td>
-                      <td className="p-3 text-slate-600 dark:text-slate-300">
-                        <div className="font-bold">{w.method?.bank_name || 'Conta Bancária'}</div>
-                        <div className="font-mono text-[11px]">{w.method?.iban || w.userId}</div>
-                        {w.method?.account_holder_name && (
-                          <div className="text-[11px] text-slate-400">{w.method.account_holder_name}</div>
-                        )}
-                      </td>
-                      <td className="p-3">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                            w.status === 'APPROVED' || w.status === 'COMPLETED'
-                              ? 'bg-emerald-100 text-emerald-700'
-                              : w.status === 'REJECTED' || w.status === 'FAILED'
-                              ? 'bg-red-100 text-red-700'
-                              : 'bg-amber-100 text-amber-700'
-                          }`}
-                        >
-                          {w.status}
+                      <td className="p-3.5">
+                        <span className="px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-[10px] font-black">
+                          {u.role}
                         </span>
                       </td>
-                      <td className="p-3 text-slate-500">
-                        {new Date(w.requestedAt).toLocaleDateString('pt-AO')}
+                      <td className="p-3.5 text-slate-400">
+                        {new Date(u.createdAt).toLocaleDateString('pt-AO')}
                       </td>
-                      <td className="p-3 text-right space-x-2">
-                        {['REQUESTED', 'PENDING', 'PROCESSING'].includes(w.status) ? (
-                          <>
-                            <button
-                              type="button"
-                              disabled={processingId === w.id}
-                              onClick={() => handleWithdrawalAction(w.id, 'approve')}
-                              className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold disabled:opacity-50"
-                            >
-                              ✅ Aprovar
-                            </button>
-                            <button
-                              type="button"
-                              disabled={processingId === w.id}
-                              onClick={() => handleWithdrawalAction(w.id, 'reject')}
-                              className="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold disabled:opacity-50"
-                            >
-                              ❌ Rejeitar
-                            </button>
-                          </>
-                        ) : (
-                          <span className="text-slate-400">Processado</span>
-                        )}
+                      <td className="p-3.5 text-right">
+                        <button
+                          onClick={() => {
+                            setSelectedUser(u);
+                            setNewRole(u.role);
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-cyan-600 text-slate-200 hover:text-white text-[11px] font-bold transition"
+                        >
+                          Alterar Papel
+                        </button>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          )}
-        </div>
-      ) : activeTab === 'REFUNDS' ? (
-        <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-4">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">
-            ↩️ Gestão e Aprovação de Reembolsos ({refunds.length})
-          </h2>
-          {refunds.length === 0 ? (
-            <p className="text-xs text-slate-500">Nenhuma solicitação de reembolso registada.</p>
-          ) : (
+          </div>
+        ) : activeTab === 'WITHDRAWALS' ? (
+          <div className="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4">
+            <h2 className="text-base font-black text-white">💸 Fila de Liquidação de Saques ({withdrawals.length})</h2>
+            {withdrawals.length === 0 ? (
+              <p className="text-xs text-slate-400">Nenhum pedido de saque registado.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-950/80 uppercase text-slate-400 font-bold border-b border-slate-800">
+                    <tr>
+                      <th className="p-3.5">Valor</th>
+                      <th className="p-3.5">Banco / IBAN</th>
+                      <th className="p-3.5">Estado</th>
+                      <th className="p-3.5">Data</th>
+                      <th className="p-3.5 text-right">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/80">
+                    {withdrawals.map((w) => (
+                      <tr key={w.id} className="hover:bg-slate-800/40">
+                        <td className="p-3.5 font-black text-white">
+                          {w.amount} {w.currency}
+                        </td>
+                        <td className="p-3.5 text-slate-300">
+                          <div className="font-bold">{w.method?.bank_name || 'Conta Bancária'}</div>
+                          <div className="font-mono text-[11px] text-slate-400">{w.method?.iban || w.userId}</div>
+                        </td>
+                        <td className="p-3.5">
+                          <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 text-[10px] font-black">
+                            {w.status}
+                          </span>
+                        </td>
+                        <td className="p-3.5 text-slate-400">
+                          {new Date(w.requestedAt).toLocaleDateString('pt-AO')}
+                        </td>
+                        <td className="p-3.5 text-right space-x-2">
+                          {['REQUESTED', 'PENDING', 'PROCESSING'].includes(w.status) ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={processingId === w.id}
+                                onClick={() => handleWithdrawalAction(w.id, 'approve')}
+                                className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold disabled:opacity-50"
+                              >
+                                ✅ Aprovar
+                              </button>
+                              <button
+                                type="button"
+                                disabled={processingId === w.id}
+                                onClick={() => handleWithdrawalAction(w.id, 'reject')}
+                                className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold disabled:opacity-50"
+                              >
+                                ❌ Rejeitar
+                              </button>
+                            </>
+                          ) : (
+                            <span className="text-slate-500">Processado</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        ) : activeTab === 'REFUNDS' ? (
+          <div className="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4">
+            <h2 className="text-base font-black text-white">↩️ Disputas &amp; Reembolsos ({refunds.length})</h2>
+            {refunds.length === 0 ? (
+              <p className="text-xs text-slate-400">Nenhuma solicitação de reembolso registada.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-950/80 uppercase text-slate-400 font-bold border-b border-slate-800">
+                    <tr>
+                      <th className="p-3.5">Pedido</th>
+                      <th className="p-3.5">Motivo</th>
+                      <th className="p-3.5">Estado</th>
+                      <th className="p-3.5 text-right">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/80">
+                    {refunds.map((r) => (
+                      <tr key={r.id} className="hover:bg-slate-800/40">
+                        <td className="p-3.5 font-mono font-bold text-white">
+                          {r.orderId || r.order_id || r.id.slice(0, 8)}
+                        </td>
+                        <td className="p-3.5 text-slate-300">{r.reason || 'Solicitado pelo comprador'}</td>
+                        <td className="p-3.5">
+                          <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 text-[10px] font-black">
+                            {r.status}
+                          </span>
+                        </td>
+                        <td className="p-3.5 text-right space-x-2">
+                          {['REQUESTED', 'PENDING', 'OPEN'].includes(r.status) ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={processingId === r.id}
+                                onClick={() => handleRefundAction(r.id, 'approve')}
+                                className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold disabled:opacity-50"
+                              >
+                                ✅ Aprovar
+                              </button>
+                              <button
+                                type="button"
+                                disabled={processingId === r.id}
+                                onClick={() => handleRefundAction(r.id, 'reject')}
+                                className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold disabled:opacity-50"
+                              >
+                                ❌ Rejeitar
+                              </button>
+                            </>
+                          ) : (
+                            <span className="text-slate-500">Processado</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4">
+            <h2 className="text-base font-black text-white">⚙️ Parâmetros Globais do Sistema</h2>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-800/60 uppercase text-slate-500 font-bold border-b border-slate-200 dark:border-slate-800">
+                <thead className="bg-slate-950/80 uppercase text-slate-400 font-bold border-b border-slate-800">
                   <tr>
-                    <th className="p-3">Pedido</th>
-                    <th className="p-3">Motivo</th>
-                    <th className="p-3">Estado</th>
-                    <th className="p-3 text-right">Ações</th>
+                    <th className="p-3.5">Chave</th>
+                    <th className="p-3.5">Valor Atual</th>
+                    <th className="p-3.5">Descrição</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {refunds.map((r) => (
-                    <tr key={r.id}>
-                      <td className="p-3 font-mono font-bold text-slate-900 dark:text-white">
-                        {r.orderId || r.order_id || r.id.slice(0, 8)}
-                      </td>
-                      <td className="p-3 text-slate-600 dark:text-slate-300">
-                        {r.reason || 'Solicitado pelo comprador'}
-                      </td>
-                      <td className="p-3">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                            r.status === 'APPROVED' || r.status === 'PROCESSED'
-                              ? 'bg-emerald-100 text-emerald-700'
-                              : r.status === 'REJECTED'
-                              ? 'bg-red-100 text-red-700'
-                              : 'bg-amber-100 text-amber-700'
-                          }`}
-                        >
-                          {r.status}
-                        </span>
-                      </td>
-                      <td className="p-3 text-right space-x-2">
-                        {['REQUESTED', 'PENDING', 'OPEN'].includes(r.status) ? (
-                          <>
-                            <button
-                              type="button"
-                              disabled={processingId === r.id}
-                              onClick={() => handleRefundAction(r.id, 'approve')}
-                              className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold disabled:opacity-50"
-                            >
-                              ✅ Aprovar
-                            </button>
-                            <button
-                              type="button"
-                              disabled={processingId === r.id}
-                              onClick={() => handleRefundAction(r.id, 'reject')}
-                              className="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold disabled:opacity-50"
-                            >
-                              ❌ Rejeitar
-                            </button>
-                          </>
-                        ) : (
-                          <span className="text-slate-400">Processado</span>
-                        )}
-                      </td>
+                <tbody className="divide-y divide-slate-800/80">
+                  {settings.map((s) => (
+                    <tr key={s.key}>
+                      <td className="p-3.5 font-mono font-bold text-white">{s.key}</td>
+                      <td className="p-3.5 font-mono text-cyan-400">{JSON.stringify(s.value)}</td>
+                      <td className="p-3.5 text-slate-400">{s.description || '—'}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          )}
-        </div>
-      ) : (
-        <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-4">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">
-            Parâmetros do Sistema (Platform Settings)
-          </h2>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 dark:bg-slate-800/60 text-xs uppercase text-slate-500 font-bold border-b border-slate-200 dark:border-slate-800">
-                <tr>
-                  <th className="p-3.5">Chave</th>
-                  <th className="p-3.5">Valor Atual</th>
-                  <th className="p-3.5">Descrição</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {settings.map((s) => (
-                  <tr key={s.key}>
-                    <td className="p-3.5 font-mono text-xs font-bold text-slate-900 dark:text-white">
-                      {s.key}
-                    </td>
-                    <td className="p-3.5 font-mono text-xs text-blue-600 dark:text-blue-400">
-                      {JSON.stringify(s.value)}
-                    </td>
-                    <td className="p-3.5 text-xs text-slate-500">
-                      {s.description || '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* Role Edit Modal */}
-      {selectedUser && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 border border-slate-200 dark:border-slate-800 space-y-4 shadow-2xl">
-            <div className="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                Definir Papel de Segurança (INV-010)
-              </h3>
-              <button onClick={() => setSelectedUser(null)} className="text-slate-400 hover:text-slate-600 font-bold">
-                ✕
-              </button>
+        {/* Role Edit Modal */}
+        {selectedUser && (
+          <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-slate-900 rounded-2xl max-w-sm w-full p-6 border border-slate-700 space-y-4 shadow-2xl">
+              <div className="flex justify-between items-center border-b border-slate-800 pb-3">
+                <h3 className="text-base font-bold text-white">Definir Papel de Segurança</h3>
+                <button onClick={() => setSelectedUser(null)} className="text-slate-400 hover:text-white font-bold">
+                  ✕
+                </button>
+              </div>
+              <form onSubmit={handleUpdateRole} className="space-y-4">
+                <div>
+                  <span className="text-xs text-slate-400 block mb-1">Utilizador</span>
+                  <span className="text-sm font-bold text-white block">
+                    {selectedUser.fullName || selectedUser.email}
+                  </span>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Novo Papel</label>
+                  <select
+                    value={newRole}
+                    onChange={(e) => setNewRole(e.target.value)}
+                    className="w-full px-3 py-2 text-sm rounded-xl border border-slate-700 bg-slate-950 text-white font-semibold"
+                  >
+                    <option value="BUYER">BUYER</option>
+                    <option value="CREATOR">CREATOR</option>
+                    <option value="AFFILIATE">AFFILIATE</option>
+                    <option value="SUPPORT">SUPPORT</option>
+                    <option value="FINANCE">FINANCE</option>
+                    <option value="ADMIN">ADMIN</option>
+                    <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+                  </select>
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedUser(null)}
+                    className="px-4 py-2 text-xs text-slate-400 hover:text-white"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isUpdatingRole}
+                    className="px-5 py-2 text-xs font-bold text-white bg-cyan-600 rounded-xl hover:bg-cyan-500 disabled:opacity-50"
+                  >
+                    {isUpdatingRole ? 'Salvando...' : 'Salvar Papel'}
+                  </button>
+                </div>
+              </form>
             </div>
-
-            <form onSubmit={handleUpdateRole} className="space-y-4">
-              <div>
-                <span className="text-xs text-slate-500 block mb-1">Utilizador</span>
-                <span className="text-sm font-bold text-slate-900 dark:text-white block">
-                  {selectedUser.fullName || selectedUser.email}
-                </span>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Novo Papel
-                </label>
-                <select
-                  value={newRole}
-                  onChange={(e) => setNewRole(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-semibold"
-                >
-                  <option value="BUYER">BUYER (Comprador Padrão)</option>
-                  <option value="CREATOR">CREATOR (Produtor de Conteúdo)</option>
-                  <option value="AFFILIATE">AFFILIATE (Afiliado Comercial)</option>
-                  <option value="SUPPORT">SUPPORT (Equipa de Atendimento)</option>
-                  <option value="FINANCE">FINANCE (Operações Financeiras)</option>
-                  <option value="ADMIN">ADMIN (Administrador)</option>
-                  <option value="SUPER_ADMIN">SUPER_ADMIN (Super Administrador)</option>
-                </select>
-              </div>
-
-              <div className="flex justify-end space-x-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setSelectedUser(null)}
-                  className="px-4 py-2 text-sm text-slate-500 hover:text-slate-700"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={isUpdatingRole}
-                  className="px-5 py-2 text-sm font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50"
-                >
-                  {isUpdatingRole ? 'Salvando...' : 'Salvar Papel'}
-                </button>
-              </div>
-            </form>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

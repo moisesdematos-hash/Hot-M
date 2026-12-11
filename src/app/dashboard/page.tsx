@@ -153,6 +153,9 @@ export default function DashboardMainHubPage() {
               <Link href="/dashboard/admin" className="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition">
                 Admin
               </Link>
+              <Link href="/dashboard/profile" className="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                Perfil
+              </Link>
             </nav>
           </div>
 
