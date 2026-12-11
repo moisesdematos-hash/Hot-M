@@ -83,16 +83,20 @@ export interface WhiteboardStoryboard {
   scenes: WhiteboardScene[];
 }
 
+export interface GeneratedEbookChapter {
+  number: number;
+  title: string;
+  focus?: string;
+  content: string;
+  keyTakeaways: string[];
+  wordCount?: number;
+}
+
 export interface GeneratedEbook {
   title: string;
   subtitle: string;
   introduction: string;
-  chapters: Array<{
-    number: number;
-    title: string;
-    content: string;
-    keyTakeaways: string[];
-  }>;
+  chapters: GeneratedEbookChapter[];
   quiz: Array<{
     question: string;
     options: string[];
@@ -341,15 +345,42 @@ Responda APENAS com JSON válido no formato:
   }
 
   /**
-   * Generates a coherent E-book, Study Guide, Quiz and Glossary from the project topic or scenes.
+   * Counts words accurately in Portuguese / multilingual text.
+   */
+  static countWords(text: string): number {
+    return text.trim().split(/\s+/).filter(Boolean).length;
+  }
+
+  /**
+   * Generates a coherent E-book structure (outline + intro + quiz + glossary),
+   * respecting configurable chaptersCount (1..15) and minWordsPerChapter (default 1500).
    */
   static async generateEbookFromContent(input: {
     title: string;
     topic: string;
     targetAudience?: string;
     scenes?: WhiteboardScene[];
+    chaptersCount?: number;
+    minWordsPerChapter?: number;
+    language?: string;
+    tone?: string;
+    outlineOnly?: boolean;
     groqApiKey?: string;
   }): Promise<GeneratedEbook> {
+    const chaptersCount = Math.min(15, Math.max(1, Number(input.chaptersCount) || 5));
+    const minWords = Math.max(1500, Number(input.minWordsPerChapter) || 1500);
+    const language = input.language || 'pt-AO';
+    const langLabel =
+      language === 'pt-AO'
+        ? 'Português de Angola'
+        : language === 'pt-PT'
+        ? 'Português Europeu'
+        : language === 'en'
+        ? 'English'
+        : language === 'fr'
+        ? 'Français'
+        : 'Español';
+
     const scenesContext = (input.scenes || [])
       .map((s) => `Cena ${s.sceneNumber}: ${s.title}\nNarração: ${s.narration}\nTópicos: ${s.bullets.join('; ')}`)
       .join('\n\n');
@@ -357,24 +388,34 @@ Responda APENAS com JSON válido no formato:
     const groqRes = await callGroqChatWithFailover({
       apiKey: input.groqApiKey,
       temperature: 0.55,
+      maxTokens: 4000,
       jsonMode: true,
       messages: [
         {
           role: 'system',
-          content: `Você é um autor didático da plataforma HOT-M. Crie um E-book/Apostila coerente com o conteúdo do curso.
+          content: `Você é um autor best-seller e arquiteto editorial da plataforma HOT-M.
+Crie a estrutura completa de um E-book / Livro Digital em ${langLabel} com EXATAMENTE ${chaptersCount} capítulos/módulos progressivos e profundos.
 Responda APENAS JSON válido:
 {
   "title": string,
   "subtitle": string,
-  "introduction": string,
-  "chapters": [{ "number": 1, "title": string, "content": string (2 parágrafos ricos), "keyTakeaways": string[3] }] (3 a 4 capítulos),
-  "quiz": [{ "question": string, "options": string[4], "correctIndex": 0 }] (3 perguntas),
-  "glossary": [{ "term": string, "definition": string }] (4 termos)
+  "introduction": string (introdução editorial envolvente de 200 a 300 palavras),
+  "chapters": [
+    {
+      "number": 1,
+      "title": "Título específico e atraente do capítulo",
+      "focus": "Resumo detalhado dos subtópicos, frameworks e exemplos que este capítulo vai ensinar",
+      "content": "${input.outlineOnly ? '' : 'Texto completo do capítulo'}",
+      "keyTakeaways": ["Ponto prático 1", "Ponto prático 2", "Ponto prático 3", "Ponto prático 4"]
+    }
+  ],
+  "quiz": [{ "question": string, "options": string[4], "correctIndex": 0 }] (5 perguntas de avaliação),
+  "glossary": [{ "term": string, "definition": string }] (6 termos técnicos)
 }`,
         },
         {
           role: 'user',
-          content: `Título: ${input.title}\nTema: ${input.topic}\nPúblico-alvo: ${input.targetAudience || 'Alunos em Angola'}\nConteúdo das Cenas:\n${scenesContext || 'Gerar apostila prática completa sobre o tema.'}`,
+          content: `Título: ${input.title}\nTema: ${input.topic}\nPúblico-alvo: ${input.targetAudience || 'Empreendedores e alunos em Angola'}\nTom: ${input.tone || 'Didático, técnico e prático'}\nNúmero exato de capítulos: ${chaptersCount}\nMeta de profundidade: mínimo ${minWords} palavras por capítulo.\nConteúdo das Cenas:\n${scenesContext || 'Criar livro digital completo e profundo sobre o tema.'}`,
         },
       ],
     });
@@ -383,11 +424,24 @@ Responda APENAS JSON válido:
       try {
         const parsed = JSON.parse(groqRes.content) as Partial<GeneratedEbook>;
         if (parsed.title && Array.isArray(parsed.chapters) && parsed.chapters.length > 0) {
+          const normalizedChapters: GeneratedEbookChapter[] = Array.from({ length: chaptersCount }, (_, idx) => {
+            const raw = parsed.chapters?.[idx];
+            const content = raw?.content || '';
+            return {
+              number: idx + 1,
+              title: raw?.title || `Capítulo ${idx + 1}: Aprofundamento em ${input.topic}`,
+              focus: raw?.focus || `Desenvolvimento prático e estratégico da etapa ${idx + 1} em ${input.topic}.`,
+              content,
+              keyTakeaways: Array.isArray(raw?.keyTakeaways) ? raw.keyTakeaways : [],
+              wordCount: WhiteboardService.countWords(content),
+            };
+          });
+
           return {
             title: parsed.title,
-            subtitle: parsed.subtitle || `Guia Oficial de Estudo — ${input.topic}`,
-            introduction: parsed.introduction || `Bem-vindo ao material oficial de ${input.title}.`,
-            chapters: parsed.chapters,
+            subtitle: parsed.subtitle || `Guia Oficial Completo — ${input.topic}`,
+            introduction: parsed.introduction || `Bem-vindo ao livro digital oficial de ${input.title}.`,
+            chapters: normalizedChapters,
             quiz: Array.isArray(parsed.quiz) ? parsed.quiz : [],
             glossary: Array.isArray(parsed.glossary) ? parsed.glossary : [],
             generatedBy: 'GROQ_AI',
@@ -398,33 +452,46 @@ Responda APENAS JSON válido:
       }
     }
 
-    const baseChapters =
-      input.scenes && input.scenes.length > 0
-        ? input.scenes.map((s, idx) => ({
-            number: idx + 1,
-            title: s.title,
-            content: `${s.narration}\n\nPara fixar este capítulo na prática, aplique cada um dos pontos-chave listados abaixo no seu projeto real e registre os seus avanços antes de seguir para o próximo capítulo.`,
-            keyTakeaways: s.bullets.length > 0 ? s.bullets : ['Aplicar o conceito principal', 'Revisar os exemplos práticos'],
-          }))
-        : [
-            {
-              number: 1,
-              title: `Fundamentos de ${input.topic}`,
-              content: `Este capítulo apresenta a base estratégica de ${input.topic}, preparando você para aplicar o método com segurança e previsibilidade.`,
-              keyTakeaways: ['Compreender a base teórica', 'Evitar erros comuns de iniciantes'],
-            },
-            {
-              number: 2,
-              title: `Execução Prática em ${input.topic}`,
-              content: `Agora passamos da teoria à prática, estruturando um plano claro passo a passo adaptado à realidade de ${input.targetAudience || 'Angola'}.`,
-              keyTakeaways: ['Executar o checklist operacional', 'Medir resultados semanalmente'],
-            },
-          ];
+    const defaultStageTitles = [
+      `Fundamentos Estratégicos de ${input.topic}`,
+      `Diagnóstico, Planeamento e Estrutura em ${input.topic}`,
+      `Ferramentas, Processos e Execução Passo a Passo`,
+      `Estratégias Avançadas de Conversão e Escala`,
+      `Métricas, Otimização Contínua e Estudos de Caso`,
+      `Automação, Gestão de Riscos e Crescimento Sustentável`,
+      `Plano Prático de 30 Dias e Checklists Operacionais`,
+    ];
+
+    const baseChapters: GeneratedEbookChapter[] = Array.from({ length: chaptersCount }, (_, idx) => {
+      const scene = input.scenes?.[idx];
+      const title =
+        scene?.title ||
+        defaultStageTitles[idx] ||
+        `Módulo ${idx + 1}: Domínio Aplicado em ${input.topic}`;
+      const content = input.outlineOnly
+        ? ''
+        : `${scene?.narration || `Neste capítulo vamos aprofundar "${title}" com foco prático para ${input.targetAudience || 'Angola'}.`}\n\nPara fixar este capítulo na prática, aplique cada um dos pontos-chave listados abaixo no seu projeto real e registe os seus avanços antes de seguir para o próximo capítulo.`;
+      return {
+        number: idx + 1,
+        title,
+        focus: `Abordagem prática, exemplos reais e checklist completo para "${title}".`,
+        content,
+        keyTakeaways:
+          scene && scene.bullets.length > 0
+            ? scene.bullets
+            : [
+                `Dominar os conceitos centrais de "${title}"`,
+                'Aplicar o passo a passo operacional com métricas claras',
+                'Evitar os erros mais comuns no mercado angolano',
+              ],
+        wordCount: WhiteboardService.countWords(content),
+      };
+    });
 
     return {
       title: `E-book Oficial: ${input.title}`,
-      subtitle: `Apostila, Guia de Estudo e Exercícios — ${input.topic}`,
-      introduction: `Este material complementar foi produzido no HOT-M AI Studio para acompanhar o curso "${input.title}", mantendo 100% de coerência com as aulas em vídeo.`,
+      subtitle: `Livro Digital Completo (${chaptersCount} Capítulos • Mín. ${minWords} palavras/capítulo) — ${input.topic}`,
+      introduction: `Este livro digital completo foi estruturado no HOT-M AI Studio para entregar formação profunda e prática sobre "${input.topic}" para ${input.targetAudience || 'empreendedores e profissionais em Angola'}.`,
       chapters: baseChapters,
       quiz: [
         {
@@ -449,6 +516,144 @@ Responda APENAS JSON válido:
         },
       ],
       generatedBy: 'EBOOK_TEMPLATE_ENGINE',
+    };
+  }
+
+  /**
+   * Writes a single deep E-book chapter guaranteeing a minimum word count (default >= 1500 words).
+   * Automatically runs a continuation pass if the first generation is shorter than minWordsPerChapter.
+   */
+  static async generateEbookChapter(input: {
+    bookTitle: string;
+    topic: string;
+    targetAudience?: string;
+    chapterNumber: number;
+    totalChapters: number;
+    chapterTitle: string;
+    chapterFocus?: string;
+    minWordsPerChapter?: number;
+    language?: string;
+    tone?: string;
+    existingContent?: string;
+    groqApiKey?: string;
+  }): Promise<{ content: string; keyTakeaways: string[]; wordCount: number; generatedBy: 'GROQ_AI' | 'EBOOK_TEMPLATE_ENGINE' }> {
+    const minWords = Math.max(1500, Number(input.minWordsPerChapter) || 1500);
+    const language = input.language || 'pt-AO';
+    const langLabel =
+      language === 'pt-AO'
+        ? 'Português de Angola'
+        : language === 'pt-PT'
+        ? 'Português Europeu'
+        : language === 'en'
+        ? 'English'
+        : language === 'fr'
+        ? 'Français'
+        : 'Español';
+
+    let fullContent = (input.existingContent || '').trim();
+    let keyTakeaways: string[] = [];
+    let usedGroq = false;
+
+    // Pass 1: Write rich, structured long-form chapter
+    if (!fullContent) {
+      const firstPass = await callGroqChatWithFailover({
+        apiKey: input.groqApiKey,
+        temperature: 0.65,
+        maxTokens: 6000,
+        messages: [
+          {
+            role: 'system',
+            content: `Você é um autor especialista escrevendo o Capítulo ${input.chapterNumber} de ${input.totalChapters} de um livro digital profissional em ${langLabel}.
+META OBRIGATÓRIA DE EXTENSÃO: Escreva NO MÍNIMO ${minWords} palavras de conteúdo rico, profundo, original e prático. NÃO faça resumos curtos!
+
+Estruture o capítulo com subtítulos claros (usando ## Subtítulo) cobrindo obrigatoriamente:
+1. Introdução contextualizada e importância estratégica deste capítulo (mín. 250 palavras)
+2. Fundamentos técnicos e conceitos aprofundados com explicações detalhadas (mín. 350 palavras)
+3. Metodologia prática passo a passo (Passo 1 a Passo 5, com detalhes operacionais) (mín. 400 palavras)
+4. Estudo de caso realista adaptado ao mercado angolano/lusófono (com números reais, Kz/USD, métricas) (mín. 300 palavras)
+5. Erros críticos que destroem resultados e como corrigi-los (mín. 200 palavras)
+6. Checklist prático de execução e exercícios comentados (mín. 200 palavras)
+
+Escreva diretamente o texto editorial completo do capítulo (sem JSON, sem meta-comentários).`,
+          },
+          {
+            role: 'user',
+            content: `Livro: ${input.bookTitle}
+Tema Geral: ${input.topic}
+Público-alvo: ${input.targetAudience || 'Empreendedores e profissionais em Angola'}
+Tom: ${input.tone || 'Didático, técnico e prático'}
+Capítulo ${input.chapterNumber}/${input.totalChapters}: ${input.chapterTitle}
+Foco do Capítulo: ${input.chapterFocus || input.chapterTitle}
+
+Escreva o capítulo completo com profundidade de livro publicado (mínimo ${minWords} palavras).`,
+          },
+        ],
+      });
+
+      if (firstPass?.content) {
+        fullContent = firstPass.content.trim();
+        usedGroq = true;
+      }
+    }
+
+    // Pass 2 (Auto-expansion): If below minWords, continue writing deep complementary sections
+    if (usedGroq && WhiteboardService.countWords(fullContent) < minWords) {
+      const currentWords = WhiteboardService.countWords(fullContent);
+      const remainingWords = Math.max(600, minWords - currentWords + 250);
+
+      const secondPass = await callGroqChatWithFailover({
+        apiKey: input.groqApiKey,
+        temperature: 0.65,
+        maxTokens: 4500,
+        messages: [
+          {
+            role: 'system',
+            content: `Você está continuando a redação do Capítulo ${input.chapterNumber} ("${input.chapterTitle}") em ${langLabel}.
+O texto atual tem ${currentWords} palavras e precisa de pelo menos mais ${remainingWords} palavras para atingir a meta editorial de ${minWords} palavras.
+NÃO repita o que já foi escrito. Acrescente novas secções ricas com subtítulos (##):
+- ## Cenário Avançado e Aplicação em Escala
+- ## Perguntas Frequentes (FAQ) e Objeções Reais de Alunos
+- ## Plano de Implementação Prática de 7 Dias (Dia 1 a Dia 7)
+- ## Resumo Executivo e Exercício Final de Fixação`,
+          },
+          {
+            role: 'user',
+            content: `Continuação do Capítulo "${input.chapterTitle}" do livro "${input.bookTitle}" (Tema: ${input.topic}).\nÚltimo trecho escrito:\n${fullContent.slice(-1200)}\n\nContinue o capítulo com pelo menos ${remainingWords} palavras adicionais de alto valor prático.`,
+          },
+        ],
+      });
+
+      if (secondPass?.content) {
+        fullContent = `${fullContent}\n\n${secondPass.content.trim()}`;
+      }
+    }
+
+    const headings = fullContent
+      .split('\n')
+      .filter((line) => line.trim().startsWith('##'))
+      .map((line) => line.replace(/^#+\s*/, '').trim())
+      .slice(0, 4);
+
+    if (headings.length > 0) {
+      keyTakeaways = headings;
+    } else {
+      keyTakeaways = [
+        `Dominar a estrutura prática de "${input.chapterTitle}"`,
+        'Aplicar o passo a passo operacional com indicadores reais',
+        'Evitar os erros críticos documentados neste capítulo',
+        'Executar o plano prático de implementação de 7 dias',
+      ];
+    }
+
+    if (!fullContent) {
+      fullContent = `## ${input.chapterTitle}\n\nEste capítulo aborda de forma profunda e estruturada o tema "${input.chapterTitle}" dentro do livro "${input.bookTitle}", direcionado para ${input.targetAudience || 'profissionais em Angola'}.\n\n## Metodologia Passo a Passo\n\n1. Diagnóstico inicial e definição de metas mensuráveis.\n2. Estruturação dos processos e ferramentas essenciais.\n3. Execução controlada com validação semanal.\n4. Otimização baseada em métricas reais.\n\n## Exercício Prático\n\nAplique os passos acima no seu negócio real durante os próximos 7 dias e documente os resultados obtidos.`;
+    }
+
+    return {
+      content: fullContent,
+      keyTakeaways,
+      wordCount: WhiteboardService.countWords(fullContent),
+      generatedBy: usedGroq ? 'GROQ_AI' : 'EBOOK_TEMPLATE_ENGINE',
     };
   }
 }

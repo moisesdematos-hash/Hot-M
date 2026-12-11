@@ -48,6 +48,10 @@ export default function WhiteboardHubPanel({
 
   const [isLoadingProjects, setIsLoadingProjects] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [ebookChaptersCount, setEbookChaptersCount] = useState<number>(5);
+  const [ebookMinWords, setEbookMinWords] = useState<number>(1500);
+  const [ebookProgress, setEbookProgress] = useState<string | null>(null);
+  const [expandingChapterNum, setExpandingChapterNum] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -174,8 +178,13 @@ export default function WhiteboardHubPanel({
     setIsGenerating(true);
     setError(null);
     setSuccess(null);
+    const safeChapters = Math.min(15, Math.max(1, Number(ebookChaptersCount) || 5));
+    const safeMinWords = Math.max(1500, Number(ebookMinWords) || 1500);
 
     try {
+      setEbookProgress(`1/2 — A estruturar sumário de ${safeChapters} capítulos, glossário e quiz...`);
+
+      // Step 1: Generate fast E-book outline (zero timeout)
       const res = await fetch('/api/v1/ai-studio/ebook', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -183,18 +192,120 @@ export default function WhiteboardHubPanel({
           title: title.trim() || productTitle,
           topic: topic.trim() || productTitle,
           targetAudience,
+          chaptersCount: safeChapters,
+          minWordsPerChapter: safeMinWords,
+          language,
+          tone,
+          outlineOnly: true,
           scenes: activeEditor?.scenes || [],
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Erro ao gerar E-book');
+      if (!res.ok) throw new Error(data.error || 'Erro ao estruturar E-book');
 
-      setEbook(data.ebook);
-      setSuccess('📘 E-book, Guia de Estudo, Glossário e Quiz gerados com sucesso! Clique em Imprimir/PDF para exportar.');
+      const draftBook: GeneratedEbook = data.ebook;
+      setEbook(draftBook);
+
+      // Step 2: Write each chapter deeply (>= 1500 words) one by one
+      const completedChapters = [...draftBook.chapters];
+      for (let i = 0; i < completedChapters.length; i++) {
+        const ch = completedChapters[i]!;
+        setEbookProgress(
+          `2/2 — A redigir Capítulo ${ch.number} de ${completedChapters.length}: "${ch.title}" (meta: ≥ ${safeMinWords.toLocaleString('pt-AO')} palavras)...`
+        );
+
+        const chRes = await fetch('/api/v1/ai-studio/ebook/chapter', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            bookTitle: draftBook.title,
+            topic: topic.trim() || productTitle,
+            targetAudience,
+            chapterNumber: ch.number,
+            totalChapters: completedChapters.length,
+            chapterTitle: ch.title,
+            chapterFocus: ch.focus || ch.title,
+            minWordsPerChapter: safeMinWords,
+            language,
+            tone,
+          }),
+        });
+        const chData = await chRes.json();
+        if (!chRes.ok) throw new Error(chData.error || `Erro ao redigir Capítulo ${ch.number}`);
+
+        completedChapters[i] = {
+          ...ch,
+          content: chData.content || ch.content,
+          keyTakeaways:
+            Array.isArray(chData.keyTakeaways) && chData.keyTakeaways.length > 0
+              ? chData.keyTakeaways
+              : ch.keyTakeaways,
+          wordCount: chData.wordCount || 0,
+        };
+
+        setEbook({
+          ...draftBook,
+          chapters: [...completedChapters],
+        });
+      }
+
+      const totalWords = completedChapters.reduce((acc, c) => acc + (c.wordCount || 0), 0);
+      setSuccess(
+        `📘 E-book completo gerado com ${completedChapters.length} capítulos e ${totalWords.toLocaleString('pt-AO')} palavras! Clique em Exportar / Salvar PDF.`
+      );
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erro ao gerar E-book.');
     } finally {
+      setEbookProgress(null);
       setIsGenerating(false);
+    }
+  }
+
+  async function handleExpandEbookChapter(chapterNumber: number) {
+    if (!ebook) return;
+    const chIdx = ebook.chapters.findIndex((c) => c.number === chapterNumber);
+    if (chIdx === -1) return;
+    const ch = ebook.chapters[chIdx]!;
+
+    setExpandingChapterNum(chapterNumber);
+    setError(null);
+
+    try {
+      const currentWords = ch.wordCount || ch.content.trim().split(/\s+/).filter(Boolean).length;
+      const targetWords = Math.max(ebookMinWords, currentWords + 650);
+
+      const res = await fetch('/api/v1/ai-studio/ebook/chapter', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bookTitle: ebook.title,
+          topic: topic.trim() || productTitle,
+          targetAudience,
+          chapterNumber: ch.number,
+          totalChapters: ebook.chapters.length,
+          chapterTitle: ch.title,
+          chapterFocus: ch.focus || ch.title,
+          minWordsPerChapter: targetWords,
+          language,
+          tone,
+          existingContent: ch.content,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erro ao expandir capítulo');
+
+      const nextChapters = [...ebook.chapters];
+      nextChapters[chIdx] = {
+        ...ch,
+        content: data.content || ch.content,
+        wordCount: data.wordCount || currentWords,
+      };
+      setEbook({ ...ebook, chapters: nextChapters });
+      setSuccess(`✨ Capítulo ${chapterNumber} expandido para ${(data.wordCount || currentWords).toLocaleString('pt-AO')} palavras!`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao expandir capítulo.');
+    } finally {
+      setExpandingChapterNum(null);
     }
   }
 
@@ -210,22 +321,29 @@ export default function WhiteboardHubPanel({
   }
 
   if (mode === 'EBOOK') {
+    const totalWords = ebook
+      ? ebook.chapters.reduce(
+          (acc, ch) => acc + (ch.wordCount || ch.content.trim().split(/\s+/).filter(Boolean).length),
+          0
+        )
+      : 0;
+
     return (
       <div className="space-y-6">
         <form
           onSubmit={handleGenerateEbook}
-          className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4 shadow-sm"
+          className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4 shadow-sm print:hidden"
         >
           <div>
-            <h2 className="text-lg font-black">📘 E-book &amp; Material Didático Builder</h2>
+            <h2 className="text-lg font-black">📘 E-book &amp; Livro Digital Profissional Builder</h2>
             <p className="text-xs text-slate-500">
-              Gere E-book completo, capítulos coerentes com o curso, glossário e questionário de avaliação prontos para exportar em PDF.
+              Configure o número de módulos/capítulos e o mínimo de palavras por capítulo (≥ 1.500 palavras). A IA escreve cada capítulo em profundidade com estudos de caso, passo a passo, glossário e questionário prontos para PDF.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-bold text-slate-500 mb-1">Título do E-book / Apostila *</label>
+              <label className="block text-xs font-bold text-slate-500 mb-1">Título do E-book / Livro *</label>
               <input
                 type="text"
                 required
@@ -244,15 +362,101 @@ export default function WhiteboardHubPanel({
                 className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3.5 py-2.5 text-sm"
               />
             </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-500 mb-1">Público-Alvo</label>
+              <input
+                type="text"
+                value={targetAudience}
+                onChange={(e) => setTargetAudience(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3.5 py-2.5 text-sm"
+              />
+            </div>
           </div>
 
-          <button
-            type="submit"
-            disabled={isGenerating}
-            className="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow transition disabled:opacity-50"
-          >
-            {isGenerating ? '📘 Escrevendo E-book + Quiz...' : '📘 Gerar E-book, Guia de Estudo & Quiz'}
-          </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-500 mb-1">
+                Nº de Módulos / Capítulos (1–15)
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={15}
+                value={ebookChaptersCount}
+                onChange={(e) =>
+                  setEbookChaptersCount(Math.min(15, Math.max(1, Number(e.target.value) || 5)))
+                }
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm font-bold"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-500 mb-1">
+                Mínimo de Palavras / Capítulo (≥ 1.500)
+              </label>
+              <input
+                type="number"
+                min={1500}
+                max={5000}
+                step={250}
+                value={ebookMinWords}
+                onChange={(e) =>
+                  setEbookMinWords(Math.min(5000, Math.max(1500, Number(e.target.value) || 1500)))
+                }
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm font-bold"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-500 mb-1">Idioma</label>
+              <select
+                value={language}
+                onChange={(e) => setLanguage(e.target.value as 'pt-AO' | 'pt-PT' | 'en' | 'fr' | 'es')}
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-xs font-bold"
+              >
+                <option value="pt-AO">🇦🇴 Português (Angola)</option>
+                <option value="pt-PT">🇵🇹 Português (Europeu)</option>
+                <option value="en">🇬🇧 English</option>
+                <option value="fr">🇫🇷 Français</option>
+                <option value="es">🇪🇸 Español</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-500 mb-1">Tom Editorial</label>
+              <select
+                value={tone}
+                onChange={(e) => setTone(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-xs font-bold"
+              >
+                <option value="Didático, técnico e prático">Didático, Técnico &amp; Prático</option>
+                <option value="Profissional e Executivo">Profissional &amp; Executivo</option>
+                <option value="Académico e Aprofundado">Académico &amp; Aprofundado</option>
+                <option value="Conversacional e Motivacional">Conversacional &amp; Motivacional</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between flex-wrap gap-3 pt-1">
+            <button
+              type="submit"
+              disabled={isGenerating}
+              className="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow transition disabled:opacity-50"
+            >
+              {isGenerating
+                ? '📘 A redigir capítulos em profundidade...'
+                : `📘 Gerar E-book (${ebookChaptersCount} Capítulos • ≥ ${(ebookChaptersCount * ebookMinWords).toLocaleString('pt-AO')} palavras)`}
+            </button>
+            <span className="text-[11px] text-slate-500">
+              Estimativa: ~{ebookChaptersCount} capítulos × {ebookMinWords.toLocaleString('pt-AO')}+ palavras (redação capítulo a capítulo sem timeouts).
+            </span>
+          </div>
+
+          {ebookProgress && (
+            <div className="p-3.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+              ⏳ {ebookProgress}
+            </div>
+          )}
         </form>
 
         {error && <div className="p-4 rounded-xl bg-red-50 text-red-700 text-sm">⚠️ {error}</div>}
@@ -263,7 +467,7 @@ export default function WhiteboardHubPanel({
             <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
               <div>
                 <span className="text-[11px] font-black uppercase text-orange-600">
-                  HOT-M E-BOOK STUDIO ({ebook.generatedBy === 'GROQ_AI' ? 'Groq IA' : 'Studio'})
+                  HOT-M E-BOOK STUDIO ({ebook.generatedBy === 'GROQ_AI' ? 'Groq IA' : 'Studio'}) &bull; {ebook.chapters.length} Capítulos &bull; {totalWords.toLocaleString('pt-AO')} palavras
                 </span>
                 <h2 className="text-2xl font-black mt-1">{ebook.title}</h2>
                 <p className="text-sm text-slate-500">{ebook.subtitle}</p>
@@ -271,30 +475,73 @@ export default function WhiteboardHubPanel({
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold print:hidden"
+                className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold print:hidden whitespace-nowrap"
               >
                 🖨️ Exportar / Salvar PDF
               </button>
             </div>
 
-            <p className="text-sm leading-relaxed text-slate-700">{ebook.introduction}</p>
+            <p className="text-sm leading-relaxed text-slate-700 whitespace-pre-line">{ebook.introduction}</p>
 
-            <div className="space-y-6">
-              {ebook.chapters.map((ch) => (
-                <div key={ch.number} className="space-y-2 border-t border-slate-100 pt-4">
-                  <h3 className="text-lg font-black text-slate-900">
-                    Capítulo {ch.number}: {ch.title}
-                  </h3>
-                  <p className="text-sm text-slate-700 whitespace-pre-line leading-relaxed">{ch.content}</p>
-                  {ch.keyTakeaways.length > 0 && (
-                    <ul className="list-disc pl-5 text-xs text-slate-600 space-y-1 pt-1">
-                      {ch.keyTakeaways.map((k, i) => (
-                        <li key={i}>{k}</li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              ))}
+            <div className="space-y-8">
+              {ebook.chapters.map((ch) => {
+                const wc = ch.wordCount || ch.content.trim().split(/\s+/).filter(Boolean).length;
+                return (
+                  <div key={ch.number} className="space-y-3 border-t border-slate-200 pt-5">
+                    <div className="flex items-center justify-between gap-3 flex-wrap">
+                      <h3 className="text-xl font-black text-slate-900">
+                        Capítulo {ch.number}: {ch.title}
+                      </h3>
+                      <div className="flex items-center gap-2 print:hidden">
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                            wc >= ebookMinWords
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : wc > 0
+                              ? 'bg-amber-100 text-amber-700'
+                              : 'bg-slate-100 text-slate-500'
+                          }`}
+                        >
+                          {wc > 0 ? `${wc.toLocaleString('pt-AO')} palavras` : '⏳ A redigir...'}
+                        </span>
+                        {wc > 0 && (
+                          <button
+                            type="button"
+                            disabled={expandingChapterNum === ch.number || isGenerating}
+                            onClick={() => handleExpandEbookChapter(ch.number)}
+                            className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold transition disabled:opacity-50"
+                          >
+                            {expandingChapterNum === ch.number ? '✨ Expandindo...' : '✨ Expandir +650 palavras'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {ch.content ? (
+                      <div className="text-sm text-slate-700 whitespace-pre-line leading-relaxed space-y-2">
+                        {ch.content}
+                      </div>
+                    ) : (
+                      <p className="text-xs italic text-slate-400">
+                        Aguardando redação completa deste capítulo (mín. {ebookMinWords.toLocaleString('pt-AO')} palavras)...
+                      </p>
+                    )}
+
+                    {ch.keyTakeaways.length > 0 && (
+                      <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                        <span className="text-[10px] font-black uppercase text-slate-500">
+                          ✅ Pontos-Chave do Capítulo {ch.number}
+                        </span>
+                        <ul className="list-disc pl-5 text-xs text-slate-700 space-y-1">
+                          {ch.keyTakeaways.map((k, i) => (
+                            <li key={i}>{k}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
 
             {ebook.quiz.length > 0 && (

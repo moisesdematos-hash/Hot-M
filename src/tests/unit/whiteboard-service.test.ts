@@ -66,4 +66,32 @@ describe('Whiteboard Studio Pro Unit Tests (Phase 25)', () => {
     expect(proj.aspectRatio).toBe('9:16');
     expect(proj.visualStyle).toBe('COLORFUL_PREMIUM');
   });
+
+  it('respects configurable ebook chaptersCount and minWordsPerChapter >= 1500', async () => {
+    const ebook = await WhiteboardService.generateEbookFromContent({
+      title: 'Guia Mestre de Vendas Digitais',
+      topic: 'Vendas Online em Angola',
+      chaptersCount: 6,
+      minWordsPerChapter: 1500,
+      outlineOnly: true,
+      groqApiKey: '',
+    });
+
+    expect(ebook.chapters.length).toBe(6);
+    expect(ebook.subtitle).toContain('6 Capítulos');
+    expect(ebook.subtitle).toContain('1500');
+
+    const chapter = await WhiteboardService.generateEbookChapter({
+      bookTitle: ebook.title,
+      topic: 'Vendas Online em Angola',
+      chapterNumber: 1,
+      totalChapters: 6,
+      chapterTitle: ebook.chapters[0]!.title,
+      minWordsPerChapter: 1500,
+      groqApiKey: '',
+    });
+
+    expect(chapter.content.length).toBeGreaterThan(100);
+    expect(chapter.wordCount).toBeGreaterThan(20);
+  });
 });

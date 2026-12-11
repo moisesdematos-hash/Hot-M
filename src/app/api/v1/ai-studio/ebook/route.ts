@@ -11,6 +11,11 @@ const ebookRequestSchema = z.object({
   title: z.string().min(2).max(200),
   topic: z.string().min(2).max(240),
   targetAudience: z.string().max(240).optional(),
+  chaptersCount: z.number().int().min(1).max(15).optional().default(5),
+  minWordsPerChapter: z.number().int().min(1500).max(5000).optional().default(1500),
+  language: z.enum(['pt-AO', 'pt-PT', 'en', 'fr', 'es']).optional().default('pt-AO'),
+  tone: z.string().max(120).optional(),
+  outlineOnly: z.boolean().optional().default(false),
   scenes: z.array(z.record(z.string(), z.unknown())).optional(),
 });
 
@@ -24,13 +29,21 @@ export async function POST(request: Request) {
     const body = await request.json();
     const parsed = ebookRequestSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Dados inválidos para gerar e-book' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Dados inválidos para gerar e-book', details: parsed.error.format() },
+        { status: 400 }
+      );
     }
 
     const ebook = await WhiteboardService.generateEbookFromContent({
       title: parsed.data.title,
       topic: parsed.data.topic,
       targetAudience: parsed.data.targetAudience,
+      chaptersCount: parsed.data.chaptersCount,
+      minWordsPerChapter: parsed.data.minWordsPerChapter,
+      language: parsed.data.language,
+      tone: parsed.data.tone,
+      outlineOnly: parsed.data.outlineOnly,
       scenes: (parsed.data.scenes as unknown as WhiteboardScene[]) || [],
     });
 
