@@ -4,7 +4,7 @@ import { createServerSupabaseClient } from '@/core/database/supabase-server';
 import { createAdminSupabaseClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 
-const ALLOWED_BUCKETS = ['product_covers', 'digital_assets'] as const;
+const ALLOWED_BUCKETS = ['product_covers', 'digital_assets', 'course_videos'] as const;
 type AllowedBucket = (typeof ALLOWED_BUCKETS)[number];
 
 const MAX_COVER_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -68,8 +68,9 @@ export async function POST(request: Request) {
     const adminClient = createAdminSupabaseClient();
 
     // Ensure bucket exists on first upload
+    const isPublicBucket = rawBucket === 'product_covers' || rawBucket === 'course_videos';
     await adminClient.storage
-      .createBucket(rawBucket, { public: rawBucket === 'product_covers' })
+      .createBucket(rawBucket, { public: isPublicBucket })
       .catch(() => {});
 
     const { error: uploadError } = await adminClient.storage
@@ -87,7 +88,7 @@ export async function POST(request: Request) {
     }
 
     let publicUrl: string | null = null;
-    if (rawBucket === 'product_covers') {
+    if (isPublicBucket) {
       const { data: urlData } = adminClient.storage.from(rawBucket).getPublicUrl(objectPath);
       publicUrl = urlData.publicUrl;
     }

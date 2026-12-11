@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState, useCallback, use } from 'react';
 import Link from 'next/link';
+import WhiteboardStudioModal from '@/components/ai-studio/WhiteboardStudioModal';
+import type { WhiteboardStoryboard } from '@/modules/ai-studio/whiteboard-service';
 
 interface AvatarPreset {
   id: string;
@@ -73,6 +75,14 @@ export default function ProductAiStudioPage({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [infoNotice, setInfoNotice] = useState<string | null>(null);
+
+  // Whiteboard Animation Studio modal state
+  const [activeWhiteboard, setActiveWhiteboard] = useState<{
+    modIdx: number;
+    lesIdx: number;
+    storyboard: WhiteboardStoryboard;
+  } | null>(null);
+  const [whiteboardLoadingKey, setWhiteboardLoadingKey] = useState<string | null>(null);
 
   const loadInitialData = useCallback(async () => {
     setIsLoading(true);
@@ -216,6 +226,43 @@ export default function ProductAiStudioPage({
       setError(err instanceof Error ? err.message : 'Erro ao conectar provedor de vídeo.');
     } finally {
       setRenderingKey(null);
+    }
+  }
+
+  async function handleGenerateWhiteboard(modIdx: number, lesIdx: number) {
+    if (!blueprint) return;
+    const lesson = blueprint.modules[modIdx]?.lessons[lesIdx];
+    if (!lesson) return;
+
+    const key = `${modIdx}-${lesIdx}`;
+    setWhiteboardLoadingKey(key);
+    setError(null);
+    setInfoNotice(null);
+
+    try {
+      const res = await fetch('/api/v1/ai-studio/whiteboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          lessonTitle: lesson.title,
+          script: lesson.avatarScript,
+          avatarName: blueprint.avatarName,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Falha ao gerar cenas de Whiteboard.');
+      }
+
+      setActiveWhiteboard({
+        modIdx,
+        lesIdx,
+        storyboard: data.storyboard,
+      });
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao abrir Estúdio Whiteboard.');
+    } finally {
+      setWhiteboardLoadingKey(null);
     }
   }
 
@@ -579,6 +626,16 @@ export default function ProductAiStudioPage({
                             </button>
                             <button
                               type="button"
+                              disabled={whiteboardLoadingKey === copyId}
+                              onClick={() => handleGenerateWhiteboard(mIdx, lIdx)}
+                              className="px-2.5 py-1 rounded-lg bg-orange-50 dark:bg-orange-950/60 hover:bg-orange-100 text-[11px] font-bold text-orange-700 dark:text-orange-300 transition"
+                            >
+                              {whiteboardLoadingKey === copyId
+                                ? 'Desenhando...'
+                                : '✏️ Whiteboard (Grátis)'}
+                            </button>
+                            <button
+                              type="button"
                               disabled={renderingKey === `${mIdx}-${lIdx}-HEYGEN`}
                               onClick={() => handleRenderWithProvider(mIdx, lIdx, 'HEYGEN')}
                               className="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 text-[11px] font-bold text-indigo-700 dark:text-indigo-300 transition"
@@ -638,6 +695,18 @@ export default function ProductAiStudioPage({
             </button>
           </div>
         </div>
+      )}
+      {/* Modal do Gerador Automático de Whiteboard Animation */}
+      {activeWhiteboard && (
+        <WhiteboardStudioModal
+          storyboard={activeWhiteboard.storyboard}
+          onClose={() => setActiveWhiteboard(null)}
+          onVideoLinked={(videoUrl) => {
+            updateLessonField(activeWhiteboard.modIdx, activeWhiteboard.lesIdx, 'videoUrl', videoUrl);
+            setSuccess('✏️ Vídeo Whiteboard HD vinculado à aula! Clique em "Publicar na Área de Membros" para salvar no curso.');
+            setActiveWhiteboard(null);
+          }}
+        />
       )}
     </div>
   );
