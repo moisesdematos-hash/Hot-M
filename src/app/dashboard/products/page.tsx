@@ -125,6 +125,12 @@ export default function CreatorProductsPage() {
                 >
                   🚀 Impulsionar
                 </Link>
+                <Link
+                  href={`/dashboard/products/${p.id}/ai-studio`}
+                  className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-500 transition font-semibold"
+                >
+                  🤖 Estúdio IA
+                </Link>
                 {p.product_type === 'COURSE' && (
                   <Link
                     href={`/dashboard/products/${p.id}/course`}

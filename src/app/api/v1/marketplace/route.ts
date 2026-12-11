@@ -305,10 +305,15 @@ export async function GET(request: Request) {
       allProducts = allProducts.filter((p) => p.productType === productType);
     }
 
-    // 4. Ordenação (Patrocinados no topo com máxima prioridade)
+    // 4. Ordenação (1º Patrocinados, 2º Produtos Reais do Banco, 3º Vitrine de Demonstração)
     allProducts.sort((a, b) => {
       if (a.isSponsored && !b.isSponsored) return -1;
       if (!a.isSponsored && b.isSponsored) return 1;
+
+      const aIsReal = !a.isCurated;
+      const bIsReal = !b.isCurated;
+      if (aIsReal && !bIsReal) return -1;
+      if (!aIsReal && bIsReal) return 1;
 
       if (sort === 'trending') {
         return b.temperature - a.temperature;
