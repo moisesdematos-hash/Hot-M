@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import ProductSalesChartModal from '@/components/analytics/ProductSalesChartModal';
 
@@ -10,6 +10,7 @@ interface ProductItem {
   slug: string;
   description?: string | null;
   cover_image_url?: string | null;
+  asset_file_url?: string | null;
   product_type: string;
   status: string;
   created_at: string;
@@ -21,13 +22,23 @@ export default function CreatorProductsPage() {
   const [chartProduct, setChartProduct] = useState<{ id: string; title: string } | null>(null);
   const [preparingId, setPreparingId] = useState<string | null>(null);
   const [prepareNotice, setPrepareNotice] = useState<string | null>(null);
+  const [batchProgress, setBatchProgress] = useState<{
+    running: boolean;
+    current: number;
+    total: number;
+    prepared: number;
+    skipped: number;
+    failed: number;
+    currentTitle: string;
+  } | null>(null);
+  const stopBatchRef = useRef(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   async function handleAutoPrepare(productId: string, productTitle: string) {
     if (
       !confirm(
-        `Preparar "${productTitle}" automaticamente em 1 clique?\n\nA IA vai:\n1. Criar e publicar a Página de Vendas (/p/[slug])\n2. Gerar o E-book/Guia Oficial e vincular à entrega privada pós-compra.`
+        `Preparar "${productTitle}" automaticamente em 1 clique?\n\nA IA vai:\n1. Criar e publicar a Página de Vendas (/p/[slug])\n2. Gerar a entrega oficial (Agente IA, Template ou E-book ilustrado) e vincular no bucket privado\n3. Ativar o Programa de Afiliados (30%).`
       )
     ) {
       return;
@@ -39,16 +50,111 @@ export default function CreatorProductsPage() {
       const res = await fetch('/api/v1/ai-studio/auto-prepare-product', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productId }),
+        body: JSON.stringify({ productId, force: true, enableAffiliate: true }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Erro ao preparar produto');
       setPrepareNotice(data.message || `⚡ "${productTitle}" preparado com sucesso!`);
+      if (data.assetPath) {
+        setProducts((prev) =>
+          prev.map((item) =>
+            item.id === productId
+              ? { ...item, asset_file_url: data.assetPath, status: 'PUBLISHED' }
+              : item
+          )
+        );
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erro ao preparar produto');
     } finally {
       setPreparingId(null);
     }
+  }
+
+  async function handleBatchPrepareAll() {
+    const pending = products.filter((p) => !p.asset_file_url);
+    const targets = pending.length > 0 ? pending : products;
+    if (targets.length === 0) return;
+
+    if (
+      !confirm(
+        `Iniciar Preparação Automática em Lote para ${targets.length} produto(s)?\n\nPara cada produto, a HOT-M vai:\n1. Publicar a Página de Vendas (/p/[slug])\n2. Gerar e anexar a entrega oficial (Agente IA, Template ou E-book ilustrado)\n3. Ativar Afiliados (30%)\n\nPode pausar a qualquer momento.`
+      )
+    ) {
+      return;
+    }
+
+    stopBatchRef.current = false;
+    setError(null);
+    setPrepareNotice(null);
+
+    let prepared = 0;
+    let skipped = 0;
+    let failed = 0;
+
+    setBatchProgress({
+      running: true,
+      current: 0,
+      total: targets.length,
+      prepared: 0,
+      skipped: 0,
+      failed: 0,
+      currentTitle: targets[0]?.title || '',
+    });
+
+    for (let i = 0; i < targets.length; i++) {
+      if (stopBatchRef.current) break;
+      const item = targets[i]!;
+      setBatchProgress({
+        running: true,
+        current: i + 1,
+        total: targets.length,
+        prepared,
+        skipped,
+        failed,
+        currentTitle: item.title,
+      });
+
+      try {
+        const res = await fetch('/api/v1/ai-studio/auto-prepare-product', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ productId: item.id, force: false, enableAffiliate: true }),
+        });
+        const data = await res.json();
+        if (res.ok) {
+          if (data.skipped) skipped += 1;
+          else prepared += 1;
+          if (data.assetPath) {
+            setProducts((prev) =>
+              prev.map((p) =>
+                p.id === item.id
+                  ? { ...p, asset_file_url: data.assetPath, status: 'PUBLISHED' }
+                  : p
+              )
+            );
+          }
+        } else {
+          failed += 1;
+        }
+      } catch {
+        failed += 1;
+      }
+    }
+
+    setBatchProgress({
+      running: false,
+      current: targets.length,
+      total: targets.length,
+      prepared,
+      skipped,
+      failed,
+      currentTitle: stopBatchRef.current ? 'Pausado pelo utilizador' : 'Concluído!',
+    });
+
+    setPrepareNotice(
+      `🚀 Lote finalizado: ${prepared} preparados agora, ${skipped} já estavam prontos${failed > 0 ? `, ${failed} com falha` : ''}!`
+    );
   }
 
   useEffect(() => {
@@ -107,6 +213,22 @@ export default function CreatorProductsPage() {
             </button>
           </div>
 
+          {products.length > 0 && (
+            <button
+              type="button"
+              disabled={Boolean(batchProgress?.running)}
+              onClick={() => void handleBatchPrepareAll()}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 disabled:opacity-50 px-4 py-2.5 text-sm font-black text-white transition shadow"
+            >
+              <span>⚡</span>
+              <span>
+                {batchProgress?.running
+                  ? `Preparando ${batchProgress.current}/${batchProgress.total}...`
+                  : `Preparar Todos (${products.filter((p) => !p.asset_file_url).length || products.length})`}
+              </span>
+            </button>
+          )}
+
           <Link
             href="/dashboard/products/new"
             className="inline-flex items-center justify-center rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-orange-700 transition shadow"
@@ -115,6 +237,38 @@ export default function CreatorProductsPage() {
           </Link>
         </div>
       </div>
+
+      {/* Barra de Progresso Real da Preparação em Lote */}
+      {batchProgress && (
+        <div className="p-4 rounded-2xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/70 dark:bg-indigo-950/30 space-y-2.5">
+          <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
+            <span className="font-black text-indigo-900 dark:text-indigo-200">
+              {batchProgress.running
+                ? `⚡ Preparando ${batchProgress.current} de ${batchProgress.total}: ${batchProgress.currentTitle}`
+                : `✅ Lote Concluído (${batchProgress.prepared} preparados • ${batchProgress.skipped} já prontos${batchProgress.failed > 0 ? ` • ${batchProgress.failed} falhas` : ''})`}
+            </span>
+            {batchProgress.running && (
+              <button
+                type="button"
+                onClick={() => {
+                  stopBatchRef.current = true;
+                }}
+                className="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px]"
+              >
+                ⏹️ Parar Lote
+              </button>
+            )}
+          </div>
+          <div className="w-full h-2.5 rounded-full bg-indigo-200/70 dark:bg-indigo-900 overflow-hidden">
+            <div
+              className="h-full bg-gradient-to-r from-indigo-600 to-orange-500 transition-all duration-300"
+              style={{
+                width: `${Math.round((batchProgress.current / Math.max(1, batchProgress.total)) * 100)}%`,
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       {error && (
         <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 text-sm">

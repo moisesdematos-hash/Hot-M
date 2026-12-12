@@ -6,11 +6,31 @@ import { AuthService } from '@/modules/auth/auth-service';
 import { SalesPageService } from '@/modules/sales-pages/sales-page-service';
 import { WhiteboardService } from '@/modules/ai-studio/whiteboard-service';
 import { renderPublishedEbookHtml } from '@/modules/ai-studio/ebook-visuals';
+import {
+  TemplateAgentBuilderService,
+  type SellableTemplateFormat,
+} from '@/modules/ai-studio/template-agent-builder';
 import { AiCreditsService } from '@/modules/ai-studio/ai-credits-service';
 
 const autoPrepareSchema = z.object({
   productId: z.string().uuid('ID do produto inválido'),
+  force: z.boolean().optional().default(false),
+  enableAffiliate: z.boolean().optional().default(true),
 });
+
+function inferTemplateFormat(title: string): SellableTemplateFormat {
+  const lower = title.toLowerCase();
+  if (lower.includes('planilha') || lower.includes('excel') || lower.includes('caixa')) {
+    return 'SPREADSHEET_CSV';
+  }
+  if (lower.includes('página') || lower.includes('pagina') || lower.includes('funil')) {
+    return 'LANDING_PAGE_HTML';
+  }
+  if (lower.includes('notion')) {
+    return 'NOTION_WORKSPACE';
+  }
+  return 'OPERATIONAL_KIT';
+}
 
 export async function POST(request: Request) {
   try {
@@ -26,11 +46,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'ID do produto inválido' }, { status: 400 });
     }
 
-    const { productId } = parsed.data;
+    const { productId, force, enableAffiliate } = parsed.data;
 
     const { data: product } = await supabase
       .from('products')
-      .select('id, title, slug, description, creator_id, product_type, cover_image_url')
+      .select('id, title, slug, description, creator_id, product_type, cover_image_url, asset_file_url')
       .eq('id', productId)
       .maybeSingle();
 
@@ -41,9 +61,29 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Acesso negado para este produto' }, { status: 403 });
     }
 
-    const adminClientForCredits = createAdminSupabaseClient();
+    const admin = createAdminSupabaseClient();
+
+    // Skip quickly in batch mode if already prepared with both asset & published sales page
+    if (!force && product.asset_file_url) {
+      const { data: existingPage } = await supabase
+        .from('sales_pages')
+        .select('id, is_published')
+        .eq('product_id', productId)
+        .maybeSingle();
+
+      if (existingPage?.is_published) {
+        return NextResponse.json({
+          success: true,
+          skipped: true,
+          salesPageUrl: `/p/${product.slug}`,
+          assetPath: product.asset_file_url,
+          message: `✅ "${product.title}" já estava preparado (página + entrega ativa).`,
+        });
+      }
+    }
+
     const creditCheck = await AiCreditsService.consumeCredits({
-      supabase: adminClientForCredits,
+      supabase: admin,
       userId: session.id,
       roles: session.roles,
       operation: 'AUTO_PREPARE',
@@ -73,30 +113,60 @@ export async function POST(request: Request) {
       isPublished: true,
     });
 
-    // 2. Generate Coherent E-book / Official Guide & Upload to Private Bucket
-    const ebook = await WhiteboardService.generateEbookFromContent({
-      title: product.title,
-      topic: product.title,
-      targetAudience: 'Clientes e alunos HOT-M em Angola e CPLP',
-      authorName: session.fullName || 'HOT-M Academy',
-      chaptersCount: 4,
-      minWordsPerChapter: 1500,
-      outlineOnly: false,
-    });
+    // 2. Generate Type-Aware Official Deliverable (AI Agent / Template / Illustrated E-book)
+    const lowerTitle = product.title.toLowerCase();
+    const lowerSlug = (product.slug || '').toLowerCase();
+    const isAiAgent =
+      lowerTitle.includes('[agente') || lowerSlug.startsWith('agente-') || lowerTitle.includes('agente ia');
+    const isTemplate =
+      !isAiAgent &&
+      (lowerTitle.includes('[template') ||
+        lowerSlug.startsWith('template-') ||
+        lowerTitle.includes('planilha') ||
+        lowerTitle.includes('notion'));
 
-    const htmlBook = renderPublishedEbookHtml({
-      ...ebook,
-      coverImageUrl: product.cover_image_url || ebook.coverImageUrl,
-    });
+    let htmlDoc = '';
+    let deliverableKind: 'AI_AGENT' | 'TEMPLATE' | 'EBOOK' = 'EBOOK';
 
-    const admin = createAdminSupabaseClient();
+    if (isAiAgent) {
+      deliverableKind = 'AI_AGENT';
+      const agentPkg = await TemplateAgentBuilderService.generateSellableAgentBlueprint({
+        agentName: product.title,
+        niche: product.description?.slice(0, 120) || product.title,
+        channel: 'WhatsApp Business + Web + HOT-M',
+      });
+      htmlDoc = TemplateAgentBuilderService.renderBuilderDeliverableHtml(agentPkg);
+    } else if (isTemplate) {
+      deliverableKind = 'TEMPLATE';
+      const tplPkg = await TemplateAgentBuilderService.generateSellableTemplate({
+        title: product.title,
+        niche: product.description?.slice(0, 120) || product.title,
+        format: inferTemplateFormat(product.title),
+      });
+      htmlDoc = TemplateAgentBuilderService.renderBuilderDeliverableHtml(tplPkg);
+    } else {
+      const ebook = await WhiteboardService.generateEbookFromContent({
+        title: product.title,
+        topic: product.title,
+        targetAudience: 'Clientes e alunos HOT-M em Angola e CPLP',
+        authorName: session.fullName || 'HOT-M Academy',
+        chaptersCount: 4,
+        minWordsPerChapter: 1500,
+        outlineOnly: false,
+      });
+      htmlDoc = renderPublishedEbookHtml({
+        ...ebook,
+        coverImageUrl: product.cover_image_url || ebook.coverImageUrl,
+      });
+    }
+
     await admin.storage.createBucket('digital_assets', { public: false }).catch(() => {});
     const safeSlug = (product.slug || 'produto').replace(/[^a-zA-Z0-9_-]/g, '_');
     const assetPath = `ebooks/${productId}/${safeSlug}_auto_${Date.now()}.html`;
 
     let { error: uploadErr } = await admin.storage
       .from('digital_assets')
-      .upload(assetPath, Buffer.from(htmlBook, 'utf-8'), {
+      .upload(assetPath, Buffer.from(htmlDoc, 'utf-8'), {
         contentType: 'text/html; charset=utf-8',
         upsert: true,
       });
@@ -104,7 +174,7 @@ export async function POST(request: Request) {
     if (uploadErr && /row-level security|permission|unauthorized|forbidden/i.test(uploadErr.message)) {
       const retry = await supabase.storage
         .from('digital_assets')
-        .upload(assetPath, Buffer.from(htmlBook, 'utf-8'), {
+        .upload(assetPath, Buffer.from(htmlDoc, 'utf-8'), {
           contentType: 'text/html; charset=utf-8',
           upsert: true,
         });
@@ -114,15 +184,43 @@ export async function POST(request: Request) {
     if (!uploadErr) {
       await admin
         .from('products')
-        .update({ asset_file_url: assetPath, updated_at: new Date().toISOString() })
+        .update({
+          asset_file_url: assetPath,
+          status: 'PUBLISHED',
+          updated_at: new Date().toISOString(),
+        })
         .eq('id', productId);
+    }
+
+    // 3. Optionally activate Affiliate Program (30% commission, 30-day cookie) if not yet enabled
+    if (enableAffiliate) {
+      try {
+        const { data: existingAff } = await admin
+          .from('affiliate_programs')
+          .select('id')
+          .eq('product_id', productId)
+          .maybeSingle();
+
+        if (!existingAff) {
+          await admin.from('affiliate_programs').insert({
+            product_id: productId,
+            commission_percent: 30,
+            cookie_duration_days: 30,
+            is_active: true,
+          });
+        }
+      } catch {
+        // Non-blocking if affiliate_programs schema differs
+      }
     }
 
     return NextResponse.json({
       success: true,
+      skipped: false,
+      deliverableKind,
       salesPageUrl: `/p/${product.slug}`,
       assetPath: uploadErr ? null : assetPath,
-      message: `⚡ Produto "${product.title}" preparado! Página de Vendas (/p/${product.slug}) publicada e E-book oficial vinculado à entrega automática.`,
+      message: `⚡ "${product.title}" preparado (${deliverableKind})! Página /p/${product.slug} publicada e entrega vinculada.`,
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Erro ao preparar produto automaticamente';
