@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback, use } from 'react';
 import { useRouter } from 'next/navigation';
 import PixelTracker, { getStoredUtmParams } from '@/components/marketing/PixelTracker';
+import OfficialTrustBar from '@/components/trust/OfficialTrustBar';
 
 interface QuoteData {
   quoteId: string;
@@ -641,6 +642,9 @@ export default function CheckoutPage({
             </div>
           </div>
         )}
+
+        {/* Official Angolan WhatsApp Support & EMIS Compliance Bar */}
+        <OfficialTrustBar guaranteeDays={checkoutSettings?.guaranteeDays || 7} />
       </div>
 
       {/* 6. Social Proof Toast Notification (Bottom Left) */}

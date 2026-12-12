@@ -3,6 +3,7 @@
 import React, { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import OfficialTrustBar from '@/components/trust/OfficialTrustBar';
 
 interface SalesPagePayload {
   product: {
@@ -251,6 +252,15 @@ export default function PublicSalesPage({
           </div>
         </section>
       )}
+
+      {/* Official Trust, WhatsApp Support & Legal Compliance */}
+      <section className="max-w-4xl mx-auto px-4 pb-12">
+        <OfficialTrustBar
+          productTitle={product.title}
+          guaranteeDays={salesPage.guaranteeDays}
+          variant="dark"
+        />
+      </section>
 
       <footer className="border-t border-slate-800 py-8 text-center text-xs text-slate-500">
         HOT-M &bull; Plataforma Oficial de Infoprodutos em Angola &bull; Garantia de {salesPage.guaranteeDays} dias

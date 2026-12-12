@@ -2,11 +2,16 @@ import React from 'react';
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Política de Reembolso e Garantia | HOT-M Angola',
-  description: 'Regras de garantia incondicional, prazos de devolução e mediação de disputas na HOT-M.',
+  title: 'Política de Garantia e Reembolso | HOT-M Angola',
+  description:
+    'Regras oficiais de garantia incondicional de 7 a 30 dias, estorno bancário via IBAN/Multicaixa e mediação de disputas na HOT-M.',
 };
 
 export default function RefundPolicyPage() {
+  const companyName =
+    process.env.NEXT_PUBLIC_COMPANY_LEGAL_NAME || 'HOT-M Comércio Digital & Tecnologia, Lda.';
+  const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'suporte@hot-m.ao';
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col selection:bg-orange-500 selection:text-white">
       {/* Header */}
@@ -20,9 +25,15 @@ export default function RefundPolicyPage() {
               HOT-M
             </span>
           </Link>
-          <div className="flex items-center gap-4 text-sm font-semibold">
-            <Link href="/" className="text-slate-500 hover:text-orange-600 transition">
-              ← Voltar ao Início
+          <div className="flex items-center gap-4 text-xs sm:text-sm font-semibold">
+            <Link href="/terms" className="text-slate-500 hover:text-orange-600 transition">
+              Termos
+            </Link>
+            <Link href="/privacy" className="text-slate-500 hover:text-orange-600 transition">
+              Privacidade
+            </Link>
+            <Link href="/marketplace" className="text-orange-600 hover:underline">
+              ← Marketplace
             </Link>
           </div>
         </div>
@@ -33,83 +44,88 @@ export default function RefundPolicyPage() {
         <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-12 shadow-sm space-y-8">
           <div>
             <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-400">
-              Garantia do Consumidor — 7 a 30 Dias
+              Protecção ao Consumidor — Garantia Oficial de 7 a 30 Dias
             </span>
             <h1 className="text-3xl sm:text-4xl font-black mt-3 text-slate-900 dark:text-white tracking-tight">
               Política de Garantia, Reembolso e Disputas
             </h1>
             <p className="text-xs text-slate-500 mt-2">
-              Última atualização: 29 de Outubro de 2026 • Transparência e segurança total para compradores e produtores.
+              Segurança total para compradores e produtores nas transações processadas via Multicaixa Express, Referência ProxyPay/EMIS, PayPay África e PayPal.
             </p>
           </div>
 
           <section className="space-y-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">1. Garantia Incondicional de Satisfação</h2>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              1. Garantia Incondicional Mínima de 7 Dias
+            </h2>
             <p>
-              Todos os produtos digitais comercializados através do checkout da HOT-M contam com um período mínimo obrigatório de <strong>7 (sete) dias corridos de garantia incondicional</strong>, a contar da data de confirmação do pagamento. O produtor pode voluntariamente estender essa garantia para 14 ou 30 dias na configuração da oferta.
+              Todos os infoprodutos comercializados na HOT-M contam com um prazo mínimo obrigatório de <strong>7 (sete) dias corridos de garantia incondicional</strong> a partir da confirmação do pagamento, podendo o produtor estender voluntariamente para 14 ou 30 dias na página de oferta.
             </p>
             <p>
-              Durante esse período, se o comprador não estiver satisfeito com o curso, arquivo ou material recebido, poderá solicitar o reembolso integral sem necessidade de justificativa complexa.
+              Dentro deste prazo, o comprador pode solicitar a devolução integral do valor pago caso o conteúdo não corresponda às suas expectativas ou à descrição da oferta.
             </p>
           </section>
 
           <section className="space-y-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">2. Como Solicitar o Reembolso</h2>
-            <p>
-              O processo de solicitação de reembolso é 100% digital e pode ser iniciado por qualquer uma das seguintes vias:
-            </p>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              2. Como Solicitar o Reembolso
+            </h2>
             <ol className="list-decimal pl-5 space-y-2">
               <li>
-                <strong>Pelo Painel do Aluno:</strong> Aceda à sua <Link href="/library" className="text-orange-600 font-semibold underline">Biblioteca de Produtos</Link>, localize o pedido correspondente e clique no botão <em>&ldquo;Solicitar Reembolso&rdquo;</em> dentro do prazo de garantia;
+                <strong>Pela Biblioteca do Comprador:</strong> Aceda à sua{' '}
+                <Link href="/library" className="text-orange-600 font-semibold underline">
+                  Biblioteca de Produtos
+                </Link>
+                , selecione o pedido adquirido e acione a opção <em>&ldquo;Solicitar Reembolso&rdquo;</em>;
               </li>
               <li>
-                <strong>Pela Central de Suporte:</strong> Abra um ticket formal em <Link href="/dashboard/support" className="text-orange-600 font-semibold underline">Central de Atendimento</Link> informando o ID do pedido ou a referência Multicaixa de 9 dígitos;
+                <strong>Pela Central de Suporte:</strong> Abra um chamado formal em{' '}
+                <Link href="/dashboard/support" className="text-orange-600 font-semibold underline">
+                  Central de Suporte HOT-M
+                </Link>{' '}
+                indicando o código do pedido ou comprovativo Multicaixa/PayPay/PayPal;
               </li>
               <li>
-                <strong>Pelo Email de Confirmação:</strong> Responda ao email de entrega do produto recebido no momento da compra.
+                <strong>Pelo Canal Oficial:</strong> Envie solicitação direta para <strong>{supportEmail}</strong> ou através do botão de WhatsApp Oficial exibido no checkout.
               </li>
             </ol>
           </section>
 
           <section className="space-y-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">3. Liquidação e Devolução do Dinheiro em Angola</h2>
-            <p>
-              Assim que o reembolso é aprovado:
-            </p>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              3. Prazo e Forma de Devolução por Método de Pagamento
+            </h2>
             <ul className="list-disc pl-5 space-y-2">
               <li>
-                <strong>Revogação de Acesso:</strong> O acesso do comprador ao curso na área de membros (LMS) ou aos links assinados de download é revogado automaticamente pelo sistema (Invariante INV-007).
+                <strong>Pagamentos via Multicaixa Express, Referência Bancária (EMIS/ProxyPay) ou PayPay África:</strong> O valor integral em Kwanzas (AOA) é restituído por transferência bancária direta para o IBAN angolano (<code>AO06</code>) indicado pelo comprador em até <strong>3 a 5 dias úteis</strong> após aprovação;
               </li>
               <li>
-                <strong>Estorno do Pagamento:</strong> Caso o pagamento tenha sido realizado por Multicaixa Express ou Referência Bancária, o estorno financeiro é processado mediante transferência bancária para o IBAN informado pelo comprador no ato do pedido de devolução, em até <strong>3 a 5 dias úteis</strong>.
+                <strong>Pagamentos Internacionais via PayPal:</strong> O estorno é creditado diretamente na conta PayPal ou cartão de origem da transação;
               </li>
               <li>
-                <strong>Ajuste Contábil no Ledger:</strong> A comissão do produtor e do afiliado é deduzida de forma transparente e balanceada no ledger de partidas dobradas.
+                <strong>Revogação Automática &amp; Ledger:</strong> No ato da aprovação do reembolso, o direito de acesso ao produto é encerrado automaticamente (<code>INV-007</code>) e os saldos retidos do produtor/afiliado são estornados de forma auditável no livro-razão.
               </li>
             </ul>
           </section>
 
           <section className="space-y-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">4. Exceções e Casos de Não Reembolso</h2>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              4. Prevenção de Abuso e Mediação Imparcial
+            </h2>
             <p>
-              O reembolso não será concedido nas seguintes hipóteses:
-            </p>
-            <ul className="list-disc pl-5 space-y-1">
-              <li>Solicitações realizadas após o término do prazo de garantia informado no checkout;</li>
-              <li>Comprovada tentativa de fraude, partilha de acessos ou violação de direitos autorais;</li>
-              <li>Download integral e consumo em massa de materiais digitais seguido de pedido de devolução com indícios de má-fé técnica.</li>
-            </ul>
-          </section>
-
-          <section className="space-y-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">5. Mediação de Disputas</h2>
-            <p>
-              Em caso de discordância entre o Comprador e o Produtor, a equipa de compliance da HOT-M atuará como mediadora imparcial, analisando o conteúdo entregue, o histórico de acessos e os termos da oferta para garantir uma decisão justa e conforme as leis angolanas.
+              Pedidos submetidos após o término do período de garantia ou com evidência comprovada de fraude, redistribuição ilegal/pirataria do material descarregado serão analisados pela equipa de Compliance da HOT-M, que atua como mediadora imparcial entre Comprador e Produtor segundo a legislação da República de Angola.
             </p>
           </section>
 
           <div className="pt-6 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-4 justify-between items-center text-xs text-slate-500">
-            <span>Precisa de ajuda com um pedido recente?</span>
+            <div className="flex flex-wrap gap-4">
+              <Link href="/terms" className="hover:text-orange-600 font-semibold underline">
+                Termos de Uso
+              </Link>
+              <Link href="/privacy" className="hover:text-orange-600 font-semibold underline">
+                Política de Privacidade
+              </Link>
+            </div>
             <Link href="/dashboard/support" className="text-orange-600 font-bold hover:underline">
               Falar com o Suporte HOT-M →
             </Link>
@@ -120,7 +136,7 @@ export default function RefundPolicyPage() {
       {/* Footer */}
       <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 py-8 text-xs text-slate-500">
         <div className="max-w-7xl mx-auto px-4 text-center">
-          © 2026 HOT-M Angola. Todos os direitos reservados.
+          © {new Date().getFullYear()} {companyName} • Luanda, Angola. Todos os direitos reservados.
         </div>
       </footer>
     </div>

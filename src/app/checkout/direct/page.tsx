@@ -3,6 +3,7 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import OfficialTrustBar from '@/components/trust/OfficialTrustBar';
 
 interface DirectProduct {
   id: string;
@@ -385,6 +386,8 @@ function DirectCheckoutContent() {
             {isSubmitting ? 'Criando Pedido Seguro...' : `Comprar Agora • ${product.priceFormatted}`}
           </button>
         </form>
+
+        <OfficialTrustBar productTitle={product.title} />
       </div>
     </div>
   );

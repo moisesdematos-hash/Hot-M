@@ -2,11 +2,18 @@ import React from 'react';
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Política de Privacidade | HOT-M Angola',
-  description: 'Política de Privacidade e Protecção de Dados Pessoais da Plataforma HOT-M em Angola.',
+  title: 'Política de Privacidade & Protecção de Dados | HOT-M Angola',
+  description:
+    'Política de Privacidade, Segurança Bancária e Protecção de Dados Pessoais (Lei n.º 22/11) da Plataforma HOT-M em Angola.',
 };
 
 export default function PrivacyPage() {
+  const companyName =
+    process.env.NEXT_PUBLIC_COMPANY_LEGAL_NAME || 'HOT-M Comércio Digital & Tecnologia, Lda.';
+  const companyNif =
+    process.env.NEXT_PUBLIC_COMPANY_NIF || 'Em conformidade fiscal AGT — Luanda, Angola';
+  const supportEmail = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || 'suporte@hot-m.ao';
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col selection:bg-orange-500 selection:text-white">
       {/* Header */}
@@ -20,9 +27,15 @@ export default function PrivacyPage() {
               HOT-M
             </span>
           </Link>
-          <div className="flex items-center gap-4 text-sm font-semibold">
-            <Link href="/" className="text-slate-500 hover:text-orange-600 transition">
-              ← Voltar ao Início
+          <div className="flex items-center gap-4 text-xs sm:text-sm font-semibold">
+            <Link href="/terms" className="text-slate-500 hover:text-orange-600 transition">
+              Termos
+            </Link>
+            <Link href="/refund-policy" className="text-slate-500 hover:text-orange-600 transition">
+              Reembolso
+            </Link>
+            <Link href="/marketplace" className="text-orange-600 hover:underline">
+              ← Marketplace
             </Link>
           </div>
         </div>
@@ -33,68 +46,97 @@ export default function PrivacyPage() {
         <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-12 shadow-sm space-y-8">
           <div>
             <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400">
-              Protecção de Dados — Lei n.º 22/11 de Angola
+              Protecção de Dados — Lei n.º 22/11 (APD Angola)
             </span>
             <h1 className="text-3xl sm:text-4xl font-black mt-3 text-slate-900 dark:text-white tracking-tight">
               Política de Privacidade e Dados Pessoais
             </h1>
             <p className="text-xs text-slate-500 mt-2">
-              Última atualização: 29 de Outubro de 2026 • Em conformidade com a Lei de Protecção de Dados Pessoais da República de Angola.
+              Em conformidade com a Lei da Protecção de Dados Pessoais da República de Angola (Lei n.º 22/11) e diretrizes da Agência de Protecção de Dados (APD).
             </p>
           </div>
 
           <section className="space-y-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">1. Princípios de Privacidade</h2>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              1. Compromisso de Confidencialidade e Segurança
+            </h2>
             <p>
-              A <strong>HOT-M</strong> assume o compromisso inegociável de proteger a privacidade, a confidencialidade e a segurança dos dados pessoais de todos os seus utilizadores (Compradores, Produtores e Afiliados). Coletamos apenas os dados estritamente necessários para a execução dos contratos de compra e venda, emissão de comprovativos e prestação de serviços.
+              A <strong>HOT-M</strong> ({companyName}) protege a confidencialidade, integridade e disponibilidade dos dados pessoais de Compradores, Produtores e Afiliados. Recolhemos apenas os dados estritamente necessários para processar transações financeiras seguras, libertar produtos digitais, cumprir obrigações fiscais e prevenir fraudes.
             </p>
           </section>
 
           <section className="space-y-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">2. Dados Pessoais Coletados</h2>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              2. Categorias de Dados Recolhidos
+            </h2>
             <ul className="list-disc pl-5 space-y-2">
               <li>
-                <strong>Compradores:</strong> Nome completo, endereço de correio eletrónico (email) para envio de acessos e comprovativos, e número de telefone para processamento de pagamentos via Multicaixa Express.
+                <strong>Dados do Comprador:</strong> Nome completo, e-mail (para entrega imediata do acesso e fatura/recibo) e número de telemóvel quando utilizado para notificações de pagamento Multicaixa Express ou PayPay África. A HOT-M <strong>jamais armazena PINs bancários ou códigos secretos Multicaixa</strong>.
               </li>
               <li>
-                <strong>Produtores e Afiliados:</strong> Nome legal/empresarial, NIF (Número de Identificação Fiscal), dados bancários angolanos (IBAN AO06 e nome do titular) para repasse financeiro de saques, além de histórico de vendas e comissões.
+                <strong>Dados KYC de Produtores e Afiliados:</strong> Nome legal completo, número do Bilhete de Identidade (BI) ou Passaporte, NIF (Número de Identificação Fiscal) e coordenadas bancárias angolanas (IBAN <code>AO06</code> de titularidade própria) exigidos para liquidação segura de comissões e prevenção ao branqueamento de capitais (Lei n.º 5/20).
               </li>
               <li>
-                <strong>Dados Técnicos:</strong> Endereço IP (para prevenção de fraudes e auditoria de segurança), tipo de navegador, registros de auditoria e tokens de sessão criptografados via JWT.
+                <strong>Registos Técnicos e Anti-Fraude:</strong> Endereço IP, carimbo temporal (timestamp), cabeçalhos de sessão autenticada (JWT/Cookies HttpOnly) e logs imutáveis de auditoria financeira.
               </li>
             </ul>
           </section>
 
           <section className="space-y-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">3. Finalidade e Tratamento dos Dados</h2>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              3. Partilha Restrita com Operadores Financeiros Autorizados
+            </h2>
             <p>
-              Os dados coletados destinam-se exclusivamente a:
+              <strong>A HOT-M nunca vende nem comercializa dados pessoais a terceiros.</strong> A transmissão criptografada (TLS/HTTPS) ocorre exclusivamente com os parceiros indispensáveis à execução da compra:
             </p>
-            <ol className="list-decimal pl-5 space-y-1">
-              <li>Processar compras e gerar referências de pagamento Multicaixa através do gateway ProxyPay / EMIS;</li>
-              <li>Criar e gerir os direitos de acesso digital (entitlements) na área do aluno e LMS;</li>
-              <li>Calcular e creditar comissões em carteiras imutáveis de produtores e parceiros;</li>
-              <li>Prevenir fraudes, ataques de negação de serviço e acessos não autorizados;</li>
-              <li>Cumprir obrigações legais, regulatórias e fiscais exigidas pelas autoridades da República de Angola.</li>
-            </ol>
+            <ul className="list-disc pl-5 space-y-1">
+              <li>
+                <strong>EMIS / ProxyPay &amp; PayPay África:</strong> Processamento de pagamentos por Multicaixa Express, Referência ATM/Internet Banking e carteira digital;
+              </li>
+              <li>
+                <strong>PayPal:</strong> Processamento de pagamentos internacionais;
+              </li>
+              <li>
+                <strong>Infraestrutura de E-mail Transacional &amp; Base de Dados Isolada (RLS):</strong> Entrega de credenciais de acesso e guarda segura com políticas de isolamento por linha (<em>Row-Level Security</em>).
+              </li>
+            </ul>
           </section>
 
           <section className="space-y-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">4. Não Compartilhamento e Não Comercialização</h2>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              4. Direitos do Titular e Retenção Legal
+            </h2>
             <p>
-              <strong>A HOT-M nunca vende, aluga ou cede dados pessoais a terceiros para fins de marketing.</strong> Os dados são compartilhados exclusivamente com os operadores estritamente necessários à prestação do serviço (gateway ProxyPay para cobrança bancária e Resend para envio do link de acesso).
+              Nos termos da Lei n.º 22/11, o titular pode consultar, atualizar ou solicitar a eliminação dos seus dados pessoais através do seu Painel de Perfil ou pelo canal oficial de suporte, respeitados os prazos obrigatórios de conservação de registos contabilísticos e bancários determinados pelo Banco Nacional de Angola (BNA) e pela Administração Geral Tributária (AGT).
             </p>
           </section>
 
           <section className="space-y-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">5. Direitos do Titular dos Dados</h2>
-            <p>
-              Nos termos da Lei n.º 22/11, todo utilizador tem direito a solicitar o acesso, a retificação, a atualização ou a eliminação dos seus dados pessoais mantidos na plataforma, desde que não conflitem com prazos legais de retenção financeira e fiscal estabelecidos pelo Banco Nacional de Angola e pela Administração Geral Tributária.
-            </p>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              5. Encarregado de Protecção de Dados &amp; Contacto Oficial
+            </h2>
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-4 space-y-1 text-xs">
+              <p>
+                <strong>Responsável pelo Tratamento:</strong> {companyName}
+              </p>
+              <p>
+                <strong>NIF:</strong> {companyNif}
+              </p>
+              <p>
+                <strong>Canal de Privacidade &amp; Apoio:</strong> {supportEmail}
+              </p>
+            </div>
           </section>
 
           <div className="pt-6 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-4 justify-between items-center text-xs text-slate-500">
-            <span>Para exercer os seus direitos de privacidade, contacte o encarregado de protecção de dados.</span>
+            <div className="flex flex-wrap gap-4">
+              <Link href="/terms" className="hover:text-orange-600 font-semibold underline">
+                Termos de Uso
+              </Link>
+              <Link href="/refund-policy" className="hover:text-orange-600 font-semibold underline">
+                Política de Reembolso (7 Dias)
+              </Link>
+            </div>
             <Link href="/dashboard/support" className="text-orange-600 font-bold hover:underline">
               Canal de Privacidade e Apoio →
             </Link>
@@ -105,7 +147,7 @@ export default function PrivacyPage() {
       {/* Footer */}
       <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 py-8 text-xs text-slate-500">
         <div className="max-w-7xl mx-auto px-4 text-center">
-          © 2026 HOT-M Angola. Todos os direitos reservados.
+          © {new Date().getFullYear()} {companyName} • Luanda, Angola. Todos os direitos reservados.
         </div>
       </footer>
     </div>

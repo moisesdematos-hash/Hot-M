@@ -3,6 +3,7 @@ import { createServerSupabaseClient } from '@/core/database/supabase-server';
 import { AuthService } from '@/modules/auth/auth-service';
 import { WithdrawalService } from '@/modules/withdrawals/withdrawal-service';
 import { CurrencyCode, Money } from '@/core/fintech/money';
+import { validateAngolanKyc } from '@/core/fintech/kyc-ao';
 
 export async function GET(request: Request) {
   try {
@@ -85,6 +86,26 @@ export async function POST(request: Request) {
 
     if (!session) {
       return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
+    }
+
+    // Compliance KYC Gate (Lei n.º 5/20 BCFT Angola): Creators/Affiliates must verify BI + NIF before withdrawals
+    const isAdminExempt = session.roles.some((r) => r === 'ADMIN' || r === 'SUPER_ADMIN');
+    if (!isAdminExempt) {
+      const { data: authData } = await supabase.auth.getUser();
+      const meta = (authData?.user?.user_metadata || {}) as Record<string, unknown>;
+      const kycCheck = validateAngolanKyc({
+        kycBiNumber: typeof meta.kyc_bi_number === 'string' ? meta.kyc_bi_number : '',
+        kycNif: typeof meta.kyc_nif === 'string' ? meta.kyc_nif : '',
+      });
+      if (!kycCheck.isValid) {
+        return NextResponse.json(
+          {
+            error:
+              'KYC_REQUIRED: Para segurança bancária (Lei n.º 5/20), complete o seu Bilhete de Identidade (BI) e NIF em Meu Perfil antes de solicitar saques.',
+          },
+          { status: 403 }
+        );
+      }
     }
 
     const body = await request.json();

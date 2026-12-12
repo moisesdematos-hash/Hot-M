@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import AiHealthAdminPanel from '@/components/admin/AiHealthAdminPanel';
+import AdminTrustSettingsPanel from '@/components/admin/AdminTrustSettingsPanel';
 
 interface PlatformMetrics {
   totalOrders: number;
@@ -703,27 +704,31 @@ export default function AdminOperationsPage() {
             )}
           </div>
         ) : (
-          <div className="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4">
-            <h2 className="text-base font-black text-white">⚙️ Parâmetros Globais do Sistema</h2>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-950/80 uppercase text-slate-400 font-bold border-b border-slate-800">
-                  <tr>
-                    <th className="p-3.5">Chave</th>
-                    <th className="p-3.5">Valor Atual</th>
-                    <th className="p-3.5">Descrição</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-800/80">
-                  {settings.map((s) => (
-                    <tr key={s.key}>
-                      <td className="p-3.5 font-mono font-bold text-white">{s.key}</td>
-                      <td className="p-3.5 font-mono text-cyan-400">{JSON.stringify(s.value)}</td>
-                      <td className="p-3.5 text-slate-400">{s.description || '—'}</td>
+          <div className="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-6">
+            <AdminTrustSettingsPanel onSaved={loadData} />
+
+            <div className="space-y-4">
+              <h2 className="text-base font-black text-white">⚙️ Parâmetros Globais do Sistema</h2>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-950/80 uppercase text-slate-400 font-bold border-b border-slate-800">
+                    <tr>
+                      <th className="p-3.5">Chave</th>
+                      <th className="p-3.5">Valor Atual</th>
+                      <th className="p-3.5">Descrição</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/80">
+                    {settings.map((s) => (
+                      <tr key={s.key}>
+                        <td className="p-3.5 font-mono font-bold text-white">{s.key}</td>
+                        <td className="p-3.5 font-mono text-cyan-400">{JSON.stringify(s.value)}</td>
+                        <td className="p-3.5 text-slate-400">{s.description || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}

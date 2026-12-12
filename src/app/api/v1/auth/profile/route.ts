@@ -2,12 +2,16 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
 import { AuthService } from '@/modules/auth/auth-service';
+import { validateAngolanKyc } from '@/core/fintech/kyc-ao';
 
 const updateProfileSchema = z.object({
   fullName: z.string().trim().min(2, 'Nome muito curto').max(120).optional(),
   phone: z.string().trim().max(40).optional().or(z.literal('')),
   avatarUrl: z.string().url('URL de avatar inválida').optional().or(z.literal('')),
   newPassword: z.string().min(8, 'Nova senha deve ter no mínimo 8 caracteres').max(128).optional().or(z.literal('')),
+  kycBiNumber: z.string().trim().max(30).optional().or(z.literal('')),
+  kycNif: z.string().trim().max(30).optional().or(z.literal('')),
+  kycDocumentUrl: z.string().url('URL do comprovativo KYC inválida').optional().or(z.literal('')),
 });
 
 export async function GET() {
@@ -18,11 +22,23 @@ export async function GET() {
 
     if (!session) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
 
-    const { data: profile } = await supabase
-      .from('user_profiles')
-      .select('id, email, full_name, phone, avatar_url, created_at')
-      .eq('id', session.id)
-      .maybeSingle();
+    const [{ data: profile }, { data: authData }] = await Promise.all([
+      supabase
+        .from('user_profiles')
+        .select('id, email, full_name, phone, avatar_url, created_at')
+        .eq('id', session.id)
+        .maybeSingle(),
+      supabase.auth.getUser(),
+    ]);
+
+    const meta = (authData?.user?.user_metadata || {}) as Record<string, unknown>;
+    const kycBiNumber = typeof meta.kyc_bi_number === 'string' ? meta.kyc_bi_number : '';
+    const kycNif = typeof meta.kyc_nif === 'string' ? meta.kyc_nif : '';
+    const kycDocumentUrl = typeof meta.kyc_document_url === 'string' ? meta.kyc_document_url : '';
+    const kycSubmittedAt = typeof meta.kyc_submitted_at === 'string' ? meta.kyc_submitted_at : null;
+
+    const isAdminExempt = session.roles.some((r) => r === 'ADMIN' || r === 'SUPER_ADMIN');
+    const kycCheck = validateAngolanKyc({ kycBiNumber, kycNif });
 
     return NextResponse.json({
       success: true,
@@ -34,6 +50,14 @@ export async function GET() {
         avatarUrl: profile?.avatar_url || '',
         roles: session.roles,
         createdAt: profile?.created_at || null,
+        kyc: {
+          biNumber: kycBiNumber,
+          nif: kycNif,
+          documentUrl: kycDocumentUrl,
+          submittedAt: kycSubmittedAt,
+          isVerified: isAdminExempt || kycCheck.isValid,
+          isAdminExempt,
+        },
       },
     });
   } catch (err: unknown) {
@@ -59,7 +83,41 @@ export async function PUT(request: Request) {
       );
     }
 
-    const { fullName, phone, avatarUrl, newPassword } = parsed.data;
+    const {
+      fullName,
+      phone,
+      avatarUrl,
+      newPassword,
+      kycBiNumber,
+      kycNif,
+      kycDocumentUrl,
+    } = parsed.data;
+
+    // Validate KYC if user is submitting or updating BI / NIF
+    let kycMetadataUpdate: Record<string, unknown> | null = null;
+    const hasKycInput =
+      (kycBiNumber !== undefined && kycBiNumber.trim() !== '') ||
+      (kycNif !== undefined && kycNif.trim() !== '');
+
+    if (hasKycInput) {
+      const check = validateAngolanKyc({ kycBiNumber, kycNif });
+      if (!check.isValid) {
+        return NextResponse.json(
+          { error: check.errorMessage || 'Dados KYC (BI / NIF) inválidos.' },
+          { status: 400 }
+        );
+      }
+      kycMetadataUpdate = {
+        kyc_bi_number: check.normalizedBi,
+        kyc_nif: check.normalizedNif,
+        kyc_document_url: kycDocumentUrl || null,
+        kyc_submitted_at: new Date().toISOString(),
+      };
+    } else if (kycDocumentUrl !== undefined && kycDocumentUrl.trim() !== '') {
+      kycMetadataUpdate = {
+        kyc_document_url: kycDocumentUrl.trim(),
+      };
+    }
 
     const updatePayload: Record<string, unknown> = {
       updated_at: new Date().toISOString(),
@@ -77,18 +135,29 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: `Erro ao atualizar perfil: ${profErr.message}` }, { status: 400 });
     }
 
-    if (newPassword && newPassword.trim().length >= 8) {
-      const { error: passErr } = await supabase.auth.updateUser({
-        password: newPassword.trim(),
-      });
-      if (passErr) {
-        return NextResponse.json({ error: `Perfil salvo, mas erro ao alterar senha: ${passErr.message}` }, { status: 400 });
+    if (kycMetadataUpdate || (newPassword && newPassword.trim().length >= 8)) {
+      const authUpdate: { password?: string; data?: Record<string, unknown> } = {};
+      if (newPassword && newPassword.trim().length >= 8) {
+        authUpdate.password = newPassword.trim();
+      }
+      if (kycMetadataUpdate) {
+        authUpdate.data = kycMetadataUpdate;
+      }
+
+      const { error: authErr } = await supabase.auth.updateUser(authUpdate);
+      if (authErr) {
+        return NextResponse.json(
+          { error: `Perfil salvo, mas falha ao guardar segurança/KYC: ${authErr.message}` },
+          { status: 400 }
+        );
       }
     }
 
     return NextResponse.json({
       success: true,
-      message: newPassword
+      message: kycMetadataUpdate
+        ? 'Perfil e Verificação KYC (BI & NIF) atualizados com sucesso! Saques bancários liberados.'
+        : newPassword
         ? 'Perfil e senha atualizados com sucesso!'
         : 'Perfil atualizado com sucesso!',
     });

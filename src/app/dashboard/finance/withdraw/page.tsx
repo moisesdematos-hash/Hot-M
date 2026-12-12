@@ -45,6 +45,7 @@ export default function WithdrawPage() {
   // Form states
   const [selectedMethodId, setSelectedMethodId] = useState<string>('');
   const [amount, setAmount] = useState<string>('');
+  const [kycVerified, setKycVerified] = useState<boolean>(true);
 
   // New method modal state
   const [showNewMethod, setShowNewMethod] = useState(false);
@@ -56,15 +57,17 @@ export default function WithdrawPage() {
     setIsLoading(true);
     setError(null);
     try {
-      const [balRes, methRes, withRes] = await Promise.all([
+      const [balRes, methRes, withRes, profRes] = await Promise.all([
         fetch(`/api/v1/finance/balance?currency=${currency}`),
         fetch('/api/v1/finance/withdrawal-methods'),
         fetch('/api/v1/finance/withdrawals'),
+        fetch('/api/v1/auth/profile'),
       ]);
 
       const balData = await balRes.json();
       const methData = await methRes.json();
       const withData = await withRes.json();
+      const profData = await profRes.json().catch(() => ({}));
 
       if (balRes.ok) setBalance(balData.balance);
       if (methRes.ok) {
@@ -74,6 +77,9 @@ export default function WithdrawPage() {
         }
       }
       if (withRes.ok) setWithdrawals(withData.withdrawals || []);
+      if (profRes.ok && profData?.profile?.kyc) {
+        setKycVerified(Boolean(profData.profile.kyc.isVerified));
+      }
     } catch {
       setError('Falha de conexão com o servidor financeiro');
     } finally {
@@ -204,6 +210,32 @@ export default function WithdrawPage() {
         </div>
       )}
 
+      {!isLoading && !kycVerified && (
+        <div className="p-5 rounded-2xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h3 className="text-sm font-black text-amber-900 dark:text-amber-300">
+              🪪 Verificação KYC Obrigatória Antes do Primeiro Saque (Lei n.º 5/20 Angola)
+            </h3>
+            <p className="text-xs text-amber-800 dark:text-amber-200/80 leading-relaxed">
+              Para segurança bancária e conformidade EMIS/ProxyPay, registe o seu Bilhete de Identidade (BI) e NIF de titularidade própria antes de solicitar transferências por IBAN.
+            </p>
+          </div>
+          <Link
+            href="/dashboard/profile#kyc"
+            className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-black whitespace-nowrap shadow transition"
+          >
+            🪪 Completar KYC no Perfil (1 min) →
+          </Link>
+        </div>
+      )}
+
+      {!isLoading && kycVerified && (
+        <div className="px-4 py-2.5 rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50/70 dark:bg-emerald-950/25 text-xs font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
+          <span>🛡️</span>
+          <span>Identidade KYC Verificada (Lei n.º 5/20) • Conta autorizada para saques via IBAN Angolano</span>
+        </div>
+      )}
+
       {success && (
         <div className="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-sm">
           {success}
@@ -285,10 +317,14 @@ export default function WithdrawPage() {
 
             <button
               type="submit"
-              disabled={isSubmitting || methods.length === 0}
+              disabled={isSubmitting || methods.length === 0 || !kycVerified}
               className="w-full rounded-lg bg-orange-600 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50 transition shadow-sm"
             >
-              {isSubmitting ? 'Processando retenção...' : 'Confirmar Solicitação de Saque'}
+              {!kycVerified
+                ? 'Complete o KYC (BI & NIF) para Sacar'
+                : isSubmitting
+                ? 'Processando retenção...'
+                : 'Confirmar Solicitação de Saque'}
             </button>
           </form>
         </div>
