@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback, use } from 'react';
 import Link from 'next/link';
 import LessonCommunityAndCertificate from '@/components/lms/LessonCommunityAndCertificate';
 import AiLessonTutor from '@/components/lms/AiLessonTutor';
+import LessonInteractivePlayer from '@/components/lms/LessonInteractivePlayer';
 
 interface Lesson {
   id: string;
@@ -51,7 +52,25 @@ export default function StudentCourseClassroomPage({
   const [activeLessonId, setActiveLessonId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isTogglingProgress, setIsTogglingProgress] = useState(false);
+  const [cinemaMode, setCinemaMode] = useState(false);
+  const [studentNote, setStudentNote] = useState('');
+  const [noteSaved, setNoteSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!activeLessonId || typeof window === 'undefined') return;
+    const saved = localStorage.getItem(`hotm_note_${productId}_${activeLessonId}`) || '';
+    setStudentNote(saved);
+    setNoteSaved(false);
+  }, [productId, activeLessonId]);
+
+  const handleNoteChange = (val: string) => {
+    setStudentNote(val);
+    if (activeLessonId && typeof window !== 'undefined') {
+      localStorage.setItem(`hotm_note_${productId}_${activeLessonId}`, val);
+      setNoteSaved(true);
+    }
+  };
 
   const loadCourse = useCallback(async () => {
     setIsLoading(true);
@@ -235,8 +254,19 @@ export default function StudentCourseClassroomPage({
           </h1>
         </div>
 
-        {/* Global Progress */}
+        {/* Global Progress & Cinema Mode */}
         <div className="flex items-center space-x-3">
+          <button
+            type="button"
+            onClick={() => setCinemaMode((v) => !v)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
+              cinemaMode
+                ? 'bg-orange-600 border-orange-500 text-white'
+                : 'bg-slate-800 border-slate-700 text-slate-300 hover:text-white'
+            }`}
+          >
+            {cinemaMode ? '📋 Mostrar Grade' : '🎬 Modo Cinema'}
+          </button>
           <div className="text-right hidden sm:block">
             <span className="text-xs text-slate-400">Progresso</span>
             <p className="text-xs font-bold text-blue-400">
@@ -286,10 +316,10 @@ export default function StudentCourseClassroomPage({
                       />
                     )
                   ) : (
-                    <div className="text-center p-6 text-slate-500">
-                      <div className="text-3xl mb-2">🎬</div>
-                      <p className="text-sm">Nenhum link de vídeo configurado nesta aula.</p>
-                    </div>
+                    <LessonInteractivePlayer
+                      lessonTitle={currentLesson.title}
+                      bodyText={currentLesson.bodyText}
+                    />
                   )
                 ) : currentLesson.contentType === 'AUDIO' ? (
                   <div className="w-full h-full flex flex-col items-center justify-center p-8 bg-slate-900">
@@ -312,10 +342,10 @@ export default function StudentCourseClassroomPage({
                     )}
                   </div>
                 ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center p-8 bg-slate-900 text-slate-300">
-                    <div className="text-4xl mb-2">📖</div>
-                    <p className="text-sm font-semibold">Leitura e Exercícios</p>
-                  </div>
+                  <LessonInteractivePlayer
+                    lessonTitle={currentLesson.title}
+                    bodyText={currentLesson.bodyText}
+                  />
                 )}
               </div>
 
@@ -352,6 +382,25 @@ export default function StudentCourseClassroomPage({
                   </div>
                 </div>
               )}
+
+              {/* Caderno Pessoal de Anotações da Aula */}
+              <div className="bg-slate-900 p-5 rounded-2xl border border-slate-800 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-amber-400">
+                    📝 Meu Caderno de Anotações desta Aula
+                  </h3>
+                  <span className="text-[11px] text-emerald-400 font-semibold">
+                    {noteSaved ? '✓ Salvo automaticamente' : 'Salvo no dispositivo'}
+                  </span>
+                </div>
+                <textarea
+                  rows={3}
+                  value={studentNote}
+                  onChange={(e) => handleNoteChange(e.target.value)}
+                  placeholder="Anote aqui seus insights, dúvidas e plano de ação desta aula..."
+                  className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3.5 py-2.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500/50"
+                />
+              </div>
 
               {/* Tutor IA 24h da Aula */}
               <AiLessonTutor
@@ -394,6 +443,7 @@ export default function StudentCourseClassroomPage({
         </main>
 
         {/* Sidebar: Modules & Lessons Curriculum */}
+        {!cinemaMode && (
         <aside className="w-full lg:w-80 xl:w-96 bg-slate-900/60 border-t lg:border-t-0 lg:border-l border-slate-800 p-4 overflow-y-auto">
           <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 px-2">
             Grade Curricular
@@ -448,6 +498,7 @@ export default function StudentCourseClassroomPage({
             ))}
           </div>
         </aside>
+        )}
       </div>
     </div>
   );

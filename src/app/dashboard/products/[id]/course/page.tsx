@@ -54,6 +54,96 @@ export default function CreatorCourseEditorPage({
   const [lessonBody, setLessonBody] = useState('');
   const [isSubmittingLesson, setIsSubmittingLesson] = useState(false);
 
+  // Edit lesson & Direct Upload & AI Auto-Populate state
+  const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [isUploadingMedia, setIsUploadingMedia] = useState(false);
+  const [isAutoPopulating, setIsAutoPopulating] = useState(false);
+
+  const handleAutoPopulateCourse = async () => {
+    if (
+      !confirm(
+        'Gerar Grade Curricular Completa com IA (4 Módulos × 3 Aulas Profundas = 12 Aulas)?\n\nAs novas aulas serão adicionadas automaticamente à Área de Membros deste curso.'
+      )
+    ) {
+      return;
+    }
+    setIsAutoPopulating(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const res = await fetch(`/api/v1/lms/courses/${productId}/auto-populate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ modulesCount: 4, lessonsPerModule: 3 }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erro ao gerar grade completa');
+      setSuccess(data.message || 'Grade completa gerada com sucesso!');
+      await loadCurriculum();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Falha ao gerar grade do curso');
+    } finally {
+      setIsAutoPopulating(false);
+    }
+  };
+
+  const handleUploadLessonMedia = async (
+    file: File,
+    type: 'VIDEO' | 'AUDIO' | 'PDF' | 'TEXT',
+    onUrl: (url: string) => void
+  ) => {
+    setIsUploadingMedia(true);
+    setError(null);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('bucket', type === 'PDF' ? 'digital_assets' : 'course_videos');
+      const res = await fetch('/api/v1/storage/upload', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Falha ao enviar arquivo');
+      onUrl(data.publicUrl || data.path || '');
+      setSuccess(`📤 Arquivo "${file.name}" carregado com sucesso!`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro no upload do arquivo da aula');
+    } finally {
+      setIsUploadingMedia(false);
+    }
+  };
+
+  const handleSaveEditLesson = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingLesson) return;
+    setIsSavingEdit(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const res = await fetch(`/api/v1/lms/lessons/${editingLesson.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: editingLesson.title,
+          contentType: editingLesson.contentType,
+          contentUrl: editingLesson.contentUrl || null,
+          bodyText: editingLesson.bodyText || null,
+          orderIndex: editingLesson.orderIndex,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erro ao atualizar aula');
+      setSuccess('✅ Aula atualizada com sucesso!');
+      setEditingLesson(null);
+      await loadCurriculum();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao atualizar aula');
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
   const loadCurriculum = useCallback(async () => {
     setIsLoading(true);
     setError(null);
@@ -216,12 +306,21 @@ export default function CreatorCourseEditorPage({
               Grade Curricular: {course?.title || 'Curso Digital'}
             </h1>
           </div>
-          <div className="flex items-center space-x-3">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <button
+              type="button"
+              disabled={isAutoPopulating}
+              onClick={() => void handleAutoPopulateCourse()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-bold text-white bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 rounded-lg shadow-sm disabled:opacity-50 transition"
+            >
+              <span>⚡</span>
+              <span>{isAutoPopulating ? 'Gerando 12 Aulas...' : 'Gerar Grade Completa com IA'}</span>
+            </button>
             <Link
               href={`/library/courses/${productId}`}
               className="inline-flex items-center px-4 py-2 text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg shadow-sm hover:bg-slate-50 transition-colors"
             >
-              Visualizar como Aluno
+              👁️ Ver como Aluno
             </Link>
             <button
               onClick={() => setIsAddingModule(true)}
@@ -395,13 +494,28 @@ export default function CreatorCourseEditorPage({
                         </div>
                       </div>
 
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">
-                          URL do Conteúdo {lessonType === 'VIDEO' ? '(Embed ou link MP4/YouTube)' : '(Download ou mídia)'}
-                        </label>
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="block text-xs font-semibold text-slate-700">
+                            URL do Conteúdo {lessonType === 'VIDEO' ? '(YouTube / Vimeo / MP4)' : '(Download ou mídia)'}
+                          </label>
+                          <label className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-orange-50 hover:bg-orange-100 text-orange-700 text-[11px] font-bold border border-orange-200">
+                            <span>{isUploadingMedia ? '⏳ Enviando...' : '📤 Upload Direto (MP4/MP3/PDF)'}</span>
+                            <input
+                              type="file"
+                              className="hidden"
+                              disabled={isUploadingMedia}
+                              accept="video/*,audio/*,application/pdf"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) void handleUploadLessonMedia(f, lessonType, setLessonUrl);
+                              }}
+                            />
+                          </label>
+                        </div>
                         <input
                           type="url"
-                          placeholder="https://..."
+                          placeholder="https://... (ou clique em Upload Direto acima)"
                           value={lessonUrl}
                           onChange={(e) => setLessonUrl(e.target.value)}
                           className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 font-mono text-xs"
@@ -479,6 +593,14 @@ export default function CreatorCourseEditorPage({
                         </div>
                         <div className="flex items-center space-x-2">
                           <button
+                            type="button"
+                            onClick={() => setEditingLesson(lesson)}
+                            className="px-2.5 py-1 text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-md transition-colors"
+                            title="Editar aula"
+                          >
+                            ✏️ Editar
+                          </button>
+                          <button
                             onClick={() => handleDeleteLesson(lesson.id)}
                             className="p-1.5 text-slate-400 hover:text-red-600 rounded transition-colors text-xs"
                             title="Remover aula"
@@ -495,6 +617,115 @@ export default function CreatorCourseEditorPage({
           </div>
         )}
       </main>
+
+      {/* Modal de Edição Completa de Aula */}
+      {editingLesson && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="w-full max-w-2xl rounded-2xl bg-white border border-slate-200 shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-lg font-black text-slate-900">✏️ Editar Aula</h3>
+              <button
+                type="button"
+                onClick={() => setEditingLesson(null)}
+                className="w-8 h-8 rounded-full bg-slate-100 text-slate-500 hover:text-slate-900 font-bold"
+              >
+                ✕
+              </button>
+            </div>
+            <form onSubmit={handleSaveEditLesson} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Título</label>
+                  <input
+                    type="text"
+                    required
+                    value={editingLesson.title}
+                    onChange={(e) => setEditingLesson({ ...editingLesson, title: e.target.value })}
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Formato</label>
+                  <select
+                    value={editingLesson.contentType}
+                    onChange={(e) =>
+                      setEditingLesson({
+                        ...editingLesson,
+                        contentType: e.target.value as 'VIDEO' | 'AUDIO' | 'PDF' | 'TEXT',
+                      })
+                    }
+                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white"
+                  >
+                    <option value="VIDEO">Vídeo</option>
+                    <option value="AUDIO">Áudio</option>
+                    <option value="PDF">PDF</option>
+                    <option value="TEXT">Texto / Slides</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="block text-xs font-semibold text-slate-700">URL / Mídia</label>
+                  <label className="cursor-pointer px-2.5 py-1 rounded-md bg-orange-50 hover:bg-orange-100 text-orange-700 text-[11px] font-bold border border-orange-200">
+                    {isUploadingMedia ? '⏳ Enviando...' : '📤 Upload Novo Arquivo'}
+                    <input
+                      type="file"
+                      className="hidden"
+                      disabled={isUploadingMedia}
+                      accept="video/*,audio/*,application/pdf"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) {
+                          void handleUploadLessonMedia(f, editingLesson.contentType, (url) =>
+                            setEditingLesson((prev) => (prev ? { ...prev, contentUrl: url } : prev))
+                          );
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+                <input
+                  type="url"
+                  value={editingLesson.contentUrl || ''}
+                  onChange={(e) => setEditingLesson({ ...editingLesson, contentUrl: e.target.value })}
+                  placeholder="https://..."
+                  className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-slate-300"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Conteúdo / Roteiro / Material de Apoio
+                </label>
+                <textarea
+                  rows={8}
+                  value={editingLesson.bodyText || ''}
+                  onChange={(e) => setEditingLesson({ ...editingLesson, bodyText: e.target.value })}
+                  className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setEditingLesson(null)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingEdit}
+                  className="px-5 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg disabled:opacity-50"
+                >
+                  {isSavingEdit ? 'Salvando...' : 'Salvar Alterações'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
