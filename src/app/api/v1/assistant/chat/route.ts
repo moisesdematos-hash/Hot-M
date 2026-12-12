@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { callGroqChatWithFailover } from '@/core/ai/groq-client';
 import { searchKnowledgeBase } from '@/modules/knowledge/hotm-knowledge-base';
+import { checkRateLimit, rateLimitExceededResponse } from '@/core/security/rate-limiter';
 
 const assistantChatSchema = z.object({
   message: z.string().min(1).max(1500),
@@ -43,6 +44,9 @@ REGRAS:
 
 export async function POST(request: Request) {
   try {
+    const rl = checkRateLimit(request, { bucket: 'assistant_chat', limit: 20, windowMs: 60_000 });
+    if (!rl.allowed) return rateLimitExceededResponse(rl.retryAfterSeconds);
+
     const body = await request.json();
     const parsed = assistantChatSchema.safeParse(body);
     if (!parsed.success) {

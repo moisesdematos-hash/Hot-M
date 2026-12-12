@@ -24,34 +24,50 @@ function DirectCheckoutContent() {
   const productId = searchParams.get('productId') || '';
 
   const [product, setProduct] = useState<DirectProduct | null>(null);
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
+  const [sessionEmail, setSessionEmail] = useState<string | null>(null);
+
+  // Fast Guest -> Real Account fields (only shown when !isLoggedIn)
+  const [authMode, setAuthMode] = useState<'SIGNUP' | 'LOGIN'>('SIGNUP');
+  const [buyerName, setBuyerName] = useState('');
+  const [buyerEmail, setBuyerEmail] = useState('');
+  const [buyerPassword, setBuyerPassword] = useState('');
+
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('MULTICAIXA_EXPRESS');
   const [customerPhone, setCustomerPhone] = useState('');
   const [couponCode, setCouponCode] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [paymentResult, setPaymentResult] = useState<{
-    method: PaymentMethod;
-    reference: string;
-    entity?: string;
-    amount: string;
-    phone?: string;
-  } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    async function loadProduct() {
+    async function loadProductAndSession() {
       try {
-        const res = await fetch('/api/v1/marketplace');
-        const data = await res.json();
-        const found = (data.products || []).find((p: DirectProduct) => p.id === productId) || data.products?.[0];
+        const [marketRes, sessionRes] = await Promise.all([
+          fetch('/api/v1/marketplace'),
+          fetch('/api/v1/auth/session').catch(() => null),
+        ]);
+
+        const data = await marketRes.json();
+        const found =
+          (data.products || []).find((p: DirectProduct) => p.id === productId) ||
+          data.products?.[0];
         if (found) setProduct(found);
+
+        if (sessionRes && sessionRes.ok) {
+          const sData = await sessionRes.json();
+          if (sData?.session?.id) {
+            setIsLoggedIn(true);
+            setSessionEmail(sData.session.email || null);
+          }
+        }
       } catch {
         setError('Não foi possível carregar os detalhes do produto.');
       } finally {
         setIsLoading(false);
       }
     }
-    void loadProduct();
+    void loadProductAndSession();
   }, [productId]);
 
   async function handleConfirmPayment(e: React.FormEvent) {
@@ -61,7 +77,27 @@ function DirectCheckoutContent() {
     setIsSubmitting(true);
 
     try {
-      // 1. Tenta o fluxo oficial completo via DB (instant-checkout -> order -> /pay/[orderId])
+      // 1. Se o visitante ainda não estiver autenticado, cria/entra na conta real em 1 passo
+      if (!isLoggedIn) {
+        const authRes = await fetch('/api/v1/auth/fast-checkout', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            mode: authMode,
+            fullName: authMode === 'SIGNUP' ? buyerName.trim() : undefined,
+            email: buyerEmail.trim(),
+            password: buyerPassword,
+          }),
+        });
+        const authData = await authRes.json();
+        if (!authRes.ok) {
+          throw new Error(authData.error || 'Falha ao validar dados da sua conta.');
+        }
+        setIsLoggedIn(true);
+        setSessionEmail(authData.user?.email || buyerEmail.trim());
+      }
+
+      // 2. Gera cotação oficial (INV-001) aplicando Cupom real se informado
       const quoteRes = await fetch('/api/v1/marketplace/instant-checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -69,40 +105,30 @@ function DirectCheckoutContent() {
           productId: product.id,
           offerId: product.offerId || undefined,
           currency: product.currency || 'AOA',
+          couponCode: couponCode.trim() || undefined,
         }),
       });
       const quoteData = await quoteRes.json();
-
-      if (quoteRes.ok && quoteData.quoteId) {
-        const orderRes = await fetch('/api/v1/orders', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ quoteId: quoteData.quoteId }),
-        });
-        const orderData = await orderRes.json();
-
-        if (orderRes.ok && orderData.order?.id) {
-          const qs = new URLSearchParams({ method: paymentMethod });
-          if (customerPhone.trim()) qs.set('phone', customerPhone.trim());
-          router.push(`/pay/${orderData.order.id}?${qs.toString()}`);
-          return;
-        }
+      if (!quoteRes.ok || !quoteData.quoteId) {
+        throw new Error(quoteData.error || 'Não foi possível preparar a cotação deste produto.');
       }
 
-      // 2. Fallback transparente para modo de demonstração / convidado
-      const randomRef = Math.floor(100000000 + Math.random() * 900000000).toString();
-      setPaymentResult({
-        method: paymentMethod,
-        reference:
-          paymentMethod === 'MULTICAIXA_REFERENCE'
-            ? randomRef.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3')
-            : `${paymentMethod === 'PAYPAL' ? 'PAYPAL' : paymentMethod === 'PAYPAY_AO' ? 'PPY' : 'MCX'}-${randomRef.slice(0, 6)}`,
-        entity: paymentMethod === 'MULTICAIXA_REFERENCE' ? '00123' : undefined,
-        amount: product.priceFormatted,
-        phone: customerPhone.trim() || undefined,
+      // 3. Cria o Pedido Real no banco de dados (orders + order_items) e segue para /pay/[orderId]
+      const orderRes = await fetch('/api/v1/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ quoteId: quoteData.quoteId }),
       });
-    } catch {
-      setError('Erro ao iniciar pagamento. Tente novamente.');
+      const orderData = await orderRes.json();
+      if (!orderRes.ok || !orderData.order?.id) {
+        throw new Error(orderData.error || 'Não foi possível criar o seu pedido.');
+      }
+
+      const qs = new URLSearchParams({ method: paymentMethod });
+      if (customerPhone.trim()) qs.set('phone', customerPhone.trim());
+      router.push(`/pay/${orderData.order.id}?${qs.toString()}`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao iniciar pagamento. Tente novamente.');
     } finally {
       setIsSubmitting(false);
     }
@@ -135,11 +161,13 @@ function DirectCheckoutContent() {
             <Link href="/marketplace" className="text-xs font-bold text-orange-600 hover:underline">
               &larr; Voltar ao Hotplace
             </Link>
-            <h1 className="text-2xl font-black mt-1">Opções de Pagamento</h1>
-            <p className="text-xs text-slate-500">Escolha o método preferido para concluir a compra com segurança</p>
+            <h1 className="text-2xl font-black mt-1">Checkout Oficial HOT-M</h1>
+            <p className="text-xs text-slate-500">
+              Entrega automática na sua Biblioteca logo após confirmação do pagamento
+            </p>
           </div>
           <span className="px-3 py-1 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-            🔒 Checkout Seguro
+            🔒 Pagamento 100% Seguro
           </span>
         </div>
 
@@ -149,69 +177,124 @@ function DirectCheckoutContent() {
           <img
             src={product.coverImageUrl}
             alt={product.title}
-            className="w-20 h-20 rounded-xl object-cover shrink-0"
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+            }}
+            className="w-20 h-20 rounded-xl object-cover shrink-0 bg-slate-800"
           />
           <div className="flex-1 min-w-0">
-            <span className="text-[11px] font-semibold text-slate-500 block">{product.creatorName}</span>
+            <span className="text-[11px] font-semibold text-slate-500 block">
+              {product.creatorName}
+            </span>
             <h2 className="font-bold text-base truncate">{product.title}</h2>
             <p className="text-xl font-black text-orange-600 mt-1">{product.priceFormatted}</p>
           </div>
         </div>
 
         {error && (
-          <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 text-red-700 text-sm">
+          <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 text-red-700 dark:text-red-300 text-sm font-semibold">
             ⚠️ {error}
           </div>
         )}
 
-        {paymentResult ? (
-          <div className="p-6 rounded-2xl border-2 border-emerald-500/40 bg-white dark:bg-slate-900 space-y-4 text-center shadow-lg">
-            <span className="inline-block px-3 py-1 rounded-full text-xs font-black bg-emerald-100 text-emerald-700">
-              ✅ Dados de Pagamento Gerados
-            </span>
-            <h3 className="text-xl font-black">
-              {paymentResult.method === 'MULTICAIXA_EXPRESS'
-                ? '⚡ Multicaixa Express'
-                : paymentResult.method === 'MULTICAIXA_REFERENCE'
-                ? '🏧 Referência Multicaixa'
-                : paymentResult.method === 'PAYPAY_AO'
-                ? '📱 PayPay África'
-                : '🌍 PayPal Internacional'}
-            </h3>
-            {paymentResult.entity && (
-              <p className="text-sm">
-                Entidade: <strong className="font-mono text-lg">{paymentResult.entity}</strong>
-              </p>
-            )}
-            <p className="text-sm">
-              Referência / Código: <strong className="font-mono text-xl text-orange-600">{paymentResult.reference}</strong>
-            </p>
-            {paymentResult.phone && (
-              <p className="text-xs text-slate-500">Telemóvel: {paymentResult.phone}</p>
-            )}
-            <p className="text-sm font-bold">Montante: {paymentResult.amount}</p>
-            <div className="pt-3 flex justify-center gap-3">
-              <button
-                onClick={() => setPaymentResult(null)}
-                className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold"
-              >
-                Trocar Método de Pagamento
-              </button>
-              <Link
-                href="/auth/login"
-                className="px-5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold"
-              >
-                Entrar na Conta para Acompanhar &rarr;
+        <form
+          onSubmit={handleConfirmPayment}
+          className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-6 shadow-sm"
+        >
+          {/* Etapa 1: Identificação Rápida do Comprador */}
+          {isLoggedIn ? (
+            <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 flex items-center justify-between text-xs">
+              <span className="text-emerald-800 dark:text-emerald-300 font-semibold">
+                ✅ Acesso será entregue na sua conta: <strong>{sessionEmail || 'Autenticada'}</strong>
+              </span>
+              <Link href="/library" className="text-emerald-700 dark:text-emerald-400 font-bold hover:underline">
+                Minha Biblioteca
               </Link>
             </div>
-          </div>
-        ) : (
-          <form
-            onSubmit={handleConfirmPayment}
-            className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-5 shadow-sm"
-          >
-            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500">
-              Selecione o Método de Pagamento
+          ) : (
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-4">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <h3 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                  1. Onde devemos entregar o seu acesso?
+                </h3>
+                <div className="inline-flex rounded-lg bg-slate-200/70 dark:bg-slate-800 p-0.5 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setAuthMode('SIGNUP')}
+                    className={`px-2.5 py-1 rounded-md transition ${
+                      authMode === 'SIGNUP'
+                        ? 'bg-white dark:bg-slate-900 text-orange-600 shadow-xs'
+                        : 'text-slate-500'
+                    }`}
+                  >
+                    ✨ Primeira Compra
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuthMode('LOGIN')}
+                    className={`px-2.5 py-1 rounded-md transition ${
+                      authMode === 'LOGIN'
+                        ? 'bg-white dark:bg-slate-900 text-orange-600 shadow-xs'
+                        : 'text-slate-500'
+                    }`}
+                  >
+                    🔑 Já tenho conta
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                {authMode === 'SIGNUP' && (
+                  <div className="sm:col-span-2">
+                    <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                      Seu Nome Completo *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      minLength={2}
+                      value={buyerName}
+                      onChange={(e) => setBuyerName(e.target.value)}
+                      placeholder="Ex: João Manuel"
+                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm"
+                    />
+                  </div>
+                )}
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    Seu Melhor E-mail *
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={buyerEmail}
+                    onChange={(e) => setBuyerEmail(e.target.value)}
+                    placeholder="seuemail@exemplo.com"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {authMode === 'SIGNUP' ? 'Crie uma Senha de Acesso *' : 'Sua Senha *'}
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={6}
+                    value={buyerPassword}
+                    onChange={(e) => setBuyerPassword(e.target.value)}
+                    placeholder="Mínimo 6 caracteres"
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Etapa 2: Método de Pagamento */}
+          <div className="space-y-3">
+            <h3 className="text-xs font-black uppercase tracking-wider text-slate-500">
+              {isLoggedIn ? 'Selecione o Método de Pagamento' : '2. Selecione o Método de Pagamento'}
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -262,45 +345,46 @@ function DirectCheckoutContent() {
                 );
               })}
             </div>
+          </div>
 
-            {(paymentMethod === 'MULTICAIXA_EXPRESS' || paymentMethod === 'PAYPAY_AO') && (
-              <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1">
-                  Número de Telemóvel ({paymentMethod === 'MULTICAIXA_EXPRESS' ? 'Multicaixa Express' : 'PayPay'})
-                </label>
-                <input
-                  type="tel"
-                  required
-                  value={customerPhone}
-                  onChange={(e) => setCustomerPhone(e.target.value)}
-                  placeholder="Ex: 923 000 000"
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
-                />
-              </div>
-            )}
-
+          {(paymentMethod === 'MULTICAIXA_EXPRESS' || paymentMethod === 'PAYPAY_AO') && (
             <div>
               <label className="block text-xs font-bold text-slate-500 mb-1">
-                Cupom de Desconto (Opcional)
+                Número de Telemóvel (
+                {paymentMethod === 'MULTICAIXA_EXPRESS' ? 'Multicaixa Express' : 'PayPay'})
               </label>
               <input
-                type="text"
-                value={couponCode}
-                onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                placeholder="Ex: BEMVINDO20"
-                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-4 py-2.5 text-xs font-mono uppercase"
+                type="tel"
+                required
+                value={customerPhone}
+                onChange={(e) => setCustomerPhone(e.target.value)}
+                placeholder="Ex: 923 000 000"
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
             </div>
+          )}
 
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full py-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-black text-sm shadow-lg shadow-orange-600/25 transition disabled:opacity-50"
-            >
-              {isSubmitting ? 'Processando Pagamento...' : `Comprar Agora • ${product.priceFormatted}`}
-            </button>
-          </form>
-        )}
+          <div>
+            <label className="block text-xs font-bold text-slate-500 mb-1">
+              Cupom de Desconto (Opcional)
+            </label>
+            <input
+              type="text"
+              value={couponCode}
+              onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+              placeholder="Ex: VIP15"
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-4 py-2.5 text-xs font-mono uppercase"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="w-full py-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-black text-sm shadow-lg shadow-orange-600/25 transition disabled:opacity-50"
+          >
+            {isSubmitting ? 'Criando Pedido Seguro...' : `Comprar Agora • ${product.priceFormatted}`}
+          </button>
+        </form>
       </div>
     </div>
   );

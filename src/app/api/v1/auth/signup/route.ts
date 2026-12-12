@@ -2,9 +2,13 @@ import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
 import { AuthService } from '@/modules/auth/auth-service';
 import { signUpSchema } from '@/modules/auth/schemas';
+import { checkRateLimit, rateLimitExceededResponse } from '@/core/security/rate-limiter';
 
 export async function POST(request: Request) {
   try {
+    const rl = checkRateLimit(request, { bucket: 'auth_signup', limit: 8, windowMs: 60_000 });
+    if (!rl.allowed) return rateLimitExceededResponse(rl.retryAfterSeconds);
+
     const json = await request.json();
     const parsed = signUpSchema.safeParse(json);
 

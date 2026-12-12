@@ -9,6 +9,7 @@ const instantCheckoutSchema = z.object({
   productId: z.string().uuid('ID do produto inválido'),
   offerId: z.string().uuid().optional().nullable(),
   currency: z.enum(['AOA', 'USD', 'EUR']).optional().default('AOA'),
+  couponCode: z.string().max(40).optional(),
 });
 
 // Preços oficiais server-side (INV-001) para os produtos da vitrine curada
@@ -90,21 +91,55 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Parâmetros de compra inválidos' }, { status: 400 });
     }
 
-    const { productId, currency } = parsed.data;
+    const { productId, currency, couponCode } = parsed.data;
+    const cleanCoupon = couponCode?.trim().toUpperCase() || undefined;
     let resolvedOfferId = parsed.data.offerId || null;
 
     const supabaseAdmin = createAdminSupabaseClient();
     const pricingEngine = new PricingEngine(supabaseAdmin);
 
+    const buildQuoteWithCouponFallback = async (offerId: string) => {
+      if (cleanCoupon) {
+        try {
+          const q = await pricingEngine.calculateQuote({
+            offerId,
+            currency,
+            couponCode: cleanCoupon,
+            orderBumpOfferIds: [],
+          });
+          return { quote: q, couponApplied: Boolean(q.appliedCoupon), couponWarning: null };
+        } catch {
+          const q = await pricingEngine.calculateQuote({
+            offerId,
+            currency,
+            orderBumpOfferIds: [],
+          });
+          return {
+            quote: q,
+            couponApplied: false,
+            couponWarning: `Cupom "${cleanCoupon}" inválido ou expirado (preço normal mantido).`,
+          };
+        }
+      }
+      const q = await pricingEngine.calculateQuote({
+        offerId,
+        currency,
+        orderBumpOfferIds: [],
+      });
+      return { quote: q, couponApplied: false, couponWarning: null };
+    };
+
     // 1. Se já temos offerId, tenta gerar cotação diretamente
     if (resolvedOfferId) {
       try {
-        const quote = await pricingEngine.calculateQuote({
-          offerId: resolvedOfferId,
-          currency,
-          orderBumpOfferIds: [],
+        const resQuote = await buildQuoteWithCouponFallback(resolvedOfferId);
+        return NextResponse.json({
+          success: true,
+          quoteId: resQuote.quote.quoteId,
+          totalAmount: resQuote.quote.totalAmount,
+          couponApplied: resQuote.couponApplied,
+          couponWarning: resQuote.couponWarning,
         });
-        return NextResponse.json({ success: true, quoteId: quote.quoteId });
       } catch {
         resolvedOfferId = null;
       }
@@ -223,15 +258,14 @@ export async function POST(request: Request) {
       throw new Error('Não foi possível resolver a oferta do produto.');
     }
 
-    const quote = await pricingEngine.calculateQuote({
-      offerId: resolvedOfferId,
-      currency,
-      orderBumpOfferIds: [],
-    });
+    const resQuote = await buildQuoteWithCouponFallback(resolvedOfferId);
 
     return NextResponse.json({
       success: true,
-      quoteId: quote.quoteId,
+      quoteId: resQuote.quote.quoteId,
+      totalAmount: resQuote.quote.totalAmount,
+      couponApplied: resQuote.couponApplied,
+      couponWarning: resQuote.couponWarning,
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Erro ao iniciar checkout instantâneo';
