@@ -78,12 +78,22 @@ export async function POST(request: Request) {
     const safeSlug = (product.slug || 'produto').replace(/[^a-zA-Z0-9_-]/g, '_');
     const assetPath = `ebooks/${productId}/${safeSlug}_auto_${Date.now()}.html`;
 
-    const { error: uploadErr } = await admin.storage
+    let { error: uploadErr } = await admin.storage
       .from('digital_assets')
       .upload(assetPath, Buffer.from(htmlBook, 'utf-8'), {
         contentType: 'text/html; charset=utf-8',
         upsert: true,
       });
+
+    if (uploadErr && /row-level security|permission|unauthorized|forbidden/i.test(uploadErr.message)) {
+      const retry = await supabase.storage
+        .from('digital_assets')
+        .upload(assetPath, Buffer.from(htmlBook, 'utf-8'), {
+          contentType: 'text/html; charset=utf-8',
+          upsert: true,
+        });
+      uploadErr = retry.error;
+    }
 
     if (!uploadErr) {
       await admin

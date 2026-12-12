@@ -113,12 +113,22 @@ export async function POST(request: Request) {
       .createBucket('digital_assets', { public: false })
       .catch(() => {});
 
-    const { error: uploadError } = await adminClient.storage
+    let { error: uploadError } = await adminClient.storage
       .from('digital_assets')
       .upload(assetPath, buffer, {
         contentType: 'text/html; charset=utf-8',
         upsert: true,
       });
+
+    if (uploadError && /row-level security|permission|unauthorized|forbidden/i.test(uploadError.message)) {
+      const retry = await supabase.storage
+        .from('digital_assets')
+        .upload(assetPath, buffer, {
+          contentType: 'text/html; charset=utf-8',
+          upsert: true,
+        });
+      uploadError = retry.error;
+    }
 
     if (uploadError) {
       return NextResponse.json(

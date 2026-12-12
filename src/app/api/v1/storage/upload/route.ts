@@ -67,18 +67,34 @@ export async function POST(request: Request) {
 
     const adminClient = createAdminSupabaseClient();
 
-    // Ensure bucket exists on first upload
+    // Ensure bucket exists on first upload (works when SUPABASE_SERVICE_ROLE_KEY is configured)
     const isPublicBucket = rawBucket === 'product_covers' || rawBucket === 'course_videos';
     await adminClient.storage
       .createBucket(rawBucket, { public: isPublicBucket })
       .catch(() => {});
 
-    const { error: uploadError } = await adminClient.storage
+    let storageClient = adminClient;
+    let { error: uploadError } = await adminClient.storage
       .from(rawBucket)
       .upload(objectPath, buffer, {
         contentType: file.type || 'application/octet-stream',
         upsert: true,
       });
+
+    // If adminClient hit RLS (e.g. SUPABASE_SERVICE_ROLE_KEY misconfigured as anon key),
+    // retry with the authenticated user's Supabase session client.
+    if (uploadError && /row-level security|permission|unauthorized|forbidden/i.test(uploadError.message)) {
+      const retry = await supabase.storage
+        .from(rawBucket)
+        .upload(objectPath, buffer, {
+          contentType: file.type || 'application/octet-stream',
+          upsert: true,
+        });
+      uploadError = retry.error;
+      if (!retry.error) {
+        storageClient = supabase;
+      }
+    }
 
     if (uploadError) {
       return NextResponse.json(
@@ -89,7 +105,7 @@ export async function POST(request: Request) {
 
     let publicUrl: string | null = null;
     if (isPublicBucket) {
-      const { data: urlData } = adminClient.storage.from(rawBucket).getPublicUrl(objectPath);
+      const { data: urlData } = storageClient.storage.from(rawBucket).getPublicUrl(objectPath);
       publicUrl = urlData.publicUrl;
     }
 
