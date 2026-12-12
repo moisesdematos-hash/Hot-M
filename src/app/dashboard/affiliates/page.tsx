@@ -40,7 +40,7 @@ interface MarketplaceProgramItem {
 }
 
 export default function AffiliateDashboardPage() {
-  const [activeTab, setActiveTab] = useState<'links' | 'marketplace'>('links');
+  const [activeTab, setActiveTab] = useState<'links' | 'marketplace' | 'embed'>('links');
   const [myLinks, setMyLinks] = useState<AffiliateLinkItem[]>([]);
   const [marketplace, setMarketplace] = useState<MarketplaceProgramItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -48,6 +48,11 @@ export default function AffiliateDashboardPage() {
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [embedCategory, setEmbedCategory] = useState('ALL');
+  const [embedType, setEmbedType] = useState('ALL');
+  const [embedLimit, setEmbedLimit] = useState('6');
+  const [embedTheme, setEmbedTheme] = useState<'light' | 'dark'>('light');
+  const [embedRef, setEmbedRef] = useState('');
 
   const loadData = useCallback(async () => {
     setIsLoading(true);
@@ -141,6 +146,16 @@ export default function AffiliateDashboardPage() {
             }`}
           >
             Mercado de Afiliação ({marketplace.length})
+          </button>
+          <button
+            onClick={() => setActiveTab('embed')}
+            className={`px-4 py-1.5 rounded-md text-xs font-semibold transition ${
+              activeTab === 'embed'
+                ? 'bg-orange-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+            }`}
+          >
+            🔌 Vitrine &amp; API Externa
           </button>
         </div>
       </div>
@@ -355,6 +370,174 @@ export default function AffiliateDashboardPage() {
           )}
         </div>
       )}
+
+      {/* Tab: Vitrine Incorporável & API Pública HOT-M (Motor 5) */}
+      {activeTab === 'embed' && (() => {
+        const origin = typeof window !== 'undefined' ? window.location.origin : 'https://hot-m.vercel.app';
+        const effectiveRef = embedRef.trim() || myLinks[0]?.code || '';
+        const query = new URLSearchParams({
+          category: embedCategory,
+          type: embedType,
+          limit: embedLimit,
+          theme: embedTheme,
+          ...(effectiveRef ? { ref: effectiveRef } : {}),
+        }).toString();
+
+        const embedUrl = `${origin}/embed/hotplace?${query}`;
+        const apiUrl = `${origin}/api/v1/marketplace?${query}`;
+        const iframeSnippet = `<iframe src="${embedUrl}" width="100%" height="720" style="border:0;border-radius:16px;overflow:hidden;" loading="lazy" title="Vitrine Oficial HOT-M"></iframe>`;
+
+        return (
+          <div className="space-y-6">
+            <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-5 shadow-sm">
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-widest text-orange-600">
+                  🔌 Motor 5 • Distribuição Externa &amp; Parceiros
+                </span>
+                <h2 className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
+                  Vitrine Incorporável HOT-M &amp; API Pública (CORS Ativo)
+                </h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  Incorpore a prateleira do Hotplace em qualquer blog, jornal online, site parceiro ou app móvel com atribuição automática do seu código de afiliado.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+                <div>
+                  <label className="block font-bold mb-1">Nicho</label>
+                  <select
+                    value={embedCategory}
+                    onChange={(e) => setEmbedCategory(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"
+                  >
+                    <option value="ALL">Todos os Nichos</option>
+                    <option value="BUSINESS">Negócios</option>
+                    <option value="MARKETING">Marketing &amp; Vendas</option>
+                    <option value="FINANCE">Finanças</option>
+                    <option value="TECH">Tecnologia &amp; IA</option>
+                    <option value="EDUCATION">Idiomas &amp; Educação</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Formato</label>
+                  <select
+                    value={embedType}
+                    onChange={(e) => setEmbedType(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"
+                  >
+                    <option value="ALL">Todos</option>
+                    <option value="BUNDLE">📦 Combos</option>
+                    <option value="FREE">🎁 Grátis (0 Kz)</option>
+                    <option value="COURSE">🎓 Cursos</option>
+                    <option value="DIGITAL_DOWNLOAD">📘 E-books</option>
+                    <option value="SAAS">🚀 SaaS</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Qtd. Produtos</label>
+                  <select
+                    value={embedLimit}
+                    onChange={(e) => setEmbedLimit(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"
+                  >
+                    <option value="3">3 produtos</option>
+                    <option value="6">6 produtos</option>
+                    <option value="9">9 produtos</option>
+                    <option value="12">12 produtos</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Tema Visual</label>
+                  <select
+                    value={embedTheme}
+                    onChange={(e) => setEmbedTheme(e.target.value as 'light' | 'dark')}
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"
+                  >
+                    <option value="light">☀️ Claro</option>
+                    <option value="dark">🌙 Escuro</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Seu Código Afiliado</label>
+                  <input
+                    type="text"
+                    placeholder={myLinks[0]?.code || 'Ex: MEUCODIGO'}
+                    value={embedRef}
+                    onChange={(e) => setEmbedRef(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2"
+                  />
+                </div>
+              </div>
+
+              {/* Código HTML iframe */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    1. Código HTML para colar em qualquer Site / Blog (1 linha):
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(iframeSnippet);
+                      setCopiedCode('embed-iframe');
+                      setTimeout(() => setCopiedCode(null), 2000);
+                    }}
+                    className="px-3 py-1 rounded-lg bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold"
+                  >
+                    {copiedCode === 'embed-iframe' ? '✓ Copiado!' : '📋 Copiar Iframe'}
+                  </button>
+                </div>
+                <pre className="p-3 rounded-xl bg-slate-950 text-emerald-400 text-[11px] overflow-x-auto font-mono">
+                  {iframeSnippet}
+                </pre>
+              </div>
+
+              {/* Endpoint API Pública JSON */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    2. Endpoint JSON Público (para Apps Android/iOS e integrações):
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(apiUrl);
+                      setCopiedCode('embed-api');
+                      setTimeout(() => setCopiedCode(null), 2000);
+                    }}
+                    className="px-3 py-1 rounded-lg bg-slate-900 dark:bg-slate-700 text-white text-xs font-bold"
+                  >
+                    {copiedCode === 'embed-api' ? '✓ Copiado!' : '📋 Copiar URL da API'}
+                  </button>
+                </div>
+                <pre className="p-3 rounded-xl bg-slate-950 text-sky-400 text-[11px] overflow-x-auto font-mono">
+                  GET {apiUrl}
+                </pre>
+              </div>
+            </div>
+
+            {/* Pré-visualização ao vivo do Widget */}
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900 shadow-sm">
+              <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
+                <span className="font-bold">👁️ Pré-visualização ao Vivo da Vitrine Incorporável</span>
+                <a
+                  href={embedUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-orange-600 font-bold hover:underline"
+                >
+                  Abrir em nova aba &rarr;
+                </a>
+              </div>
+              <iframe
+                src={`/embed/hotplace?${query}`}
+                className="w-full h-[540px] border-0"
+                title="Pré-visualização Vitrine HOT-M"
+              />
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

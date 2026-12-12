@@ -202,6 +202,17 @@ const CURATED_SHOWCASE_PRODUCTS: MarketplaceProduct[] = [
   },
 ];
 
+const PUBLIC_CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120',
+};
+
+export async function OPTIONS() {
+  return new NextResponse(null, { status: 204, headers: PUBLIC_CORS_HEADERS });
+}
+
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
@@ -209,6 +220,8 @@ export async function GET(request: Request) {
     const category = searchParams.get('category')?.toUpperCase().trim() || 'ALL';
     const productType = searchParams.get('type')?.toUpperCase().trim() || 'ALL';
     const sort = searchParams.get('sort')?.toLowerCase().trim() || 'trending';
+    const refCode = searchParams.get('ref')?.trim() || '';
+    const limitParam = Number(searchParams.get('limit') || 0);
 
     const supabase = await createServerSupabaseClient();
 
@@ -474,27 +487,44 @@ export async function GET(request: Request) {
       return 0;
     });
 
-    // Atribui posição exata no ranking (#1 até ao último produto)
-    allProducts = allProducts.map((p, idx) => ({
-      ...p,
-      rank: idx + 1,
-    }));
-
-    return NextResponse.json({
-      success: true,
-      total: allProducts.length,
-      categories: [
-        { key: 'ALL', label: 'Todos os Nichos' },
-        { key: 'BUSINESS', label: 'Negócios & Empreendedorismo' },
-        { key: 'MARKETING', label: 'Marketing & Vendas' },
-        { key: 'FINANCE', label: 'Finanças & Investimentos' },
-        { key: 'TECH', label: 'Tecnologia & IA' },
-        { key: 'EDUCATION', label: 'Idiomas & Educação' },
-      ],
-      products: allProducts,
+    // Atribui posição exata no ranking (#1 até ao último produto) e URLs de checkout para parceiros/apps
+    let finalProducts = allProducts.map((p, idx) => {
+      const baseCheckout = `/checkout/direct?productId=${encodeURIComponent(p.id)}`;
+      const checkoutUrl = refCode
+        ? `${baseCheckout}&ref=${encodeURIComponent(refCode)}`
+        : baseCheckout;
+      return {
+        ...p,
+        rank: idx + 1,
+        checkoutUrl,
+      };
     });
+
+    if (limitParam > 0 && Number.isFinite(limitParam)) {
+      finalProducts = finalProducts.slice(0, Math.min(limitParam, 100));
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        apiVersion: 'v1',
+        provider: 'HOT-M',
+        affiliateRef: refCode || null,
+        total: finalProducts.length,
+        categories: [
+          { key: 'ALL', label: 'Todos os Nichos' },
+          { key: 'BUSINESS', label: 'Negócios & Empreendedorismo' },
+          { key: 'MARKETING', label: 'Marketing & Vendas' },
+          { key: 'FINANCE', label: 'Finanças & Investimentos' },
+          { key: 'TECH', label: 'Tecnologia & IA' },
+          { key: 'EDUCATION', label: 'Idiomas & Educação' },
+        ],
+        products: finalProducts,
+      },
+      { headers: PUBLIC_CORS_HEADERS }
+    );
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Erro ao carregar o Hotplace';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: message }, { status: 500, headers: PUBLIC_CORS_HEADERS });
   }
 }

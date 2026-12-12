@@ -6,6 +6,7 @@ import { AuthService } from '@/modules/auth/auth-service';
 import { SalesPageService } from '@/modules/sales-pages/sales-page-service';
 import { WhiteboardService } from '@/modules/ai-studio/whiteboard-service';
 import { renderPublishedEbookHtml } from '@/modules/ai-studio/ebook-visuals';
+import { AiCreditsService } from '@/modules/ai-studio/ai-credits-service';
 
 const autoPrepareSchema = z.object({
   productId: z.string().uuid('ID do produto inválido'),
@@ -38,6 +39,21 @@ export async function POST(request: Request) {
     const isAdmin = session.roles.some((r) => ['ADMIN', 'SUPER_ADMIN'].includes(r));
     if (product.creator_id !== session.id && !isAdmin) {
       return NextResponse.json({ error: 'Acesso negado para este produto' }, { status: 403 });
+    }
+
+    const adminClientForCredits = createAdminSupabaseClient();
+    const creditCheck = await AiCreditsService.consumeCredits({
+      supabase: adminClientForCredits,
+      userId: session.id,
+      roles: session.roles,
+      operation: 'AUTO_PREPARE',
+      metadata: { productId },
+    });
+    if (!creditCheck.allowed) {
+      return NextResponse.json(
+        { error: creditCheck.error || 'Créditos IA insuficientes', remainingCredits: creditCheck.remainingCredits },
+        { status: 402 }
+      );
     }
 
     // 1. Generate & Publish High-Converting Sales Page (/p/[slug])

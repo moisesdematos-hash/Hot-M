@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
+import { createAdminSupabaseClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import {
   MarketPresetEnum,
   WhiteboardService,
 } from '@/modules/ai-studio/whiteboard-service';
+import { AiCreditsService } from '@/modules/ai-studio/ai-credits-service';
 
 const chapterRequestSchema = z.object({
   bookTitle: z.string().min(2).max(200),
@@ -40,8 +42,23 @@ export async function POST(request: Request) {
       );
     }
 
+    const adminClient = createAdminSupabaseClient();
+    const creditCheck = await AiCreditsService.consumeCredits({
+      supabase: adminClient,
+      userId: session.id,
+      roles: session.roles,
+      operation: 'EBOOK_CHAPTER',
+      metadata: { bookTitle: parsed.data.bookTitle, chapterNumber: parsed.data.chapterNumber },
+    });
+    if (!creditCheck.allowed) {
+      return NextResponse.json(
+        { error: creditCheck.error || 'Créditos IA insuficientes', remainingCredits: creditCheck.remainingCredits },
+        { status: 402 }
+      );
+    }
+
     const result = await WhiteboardService.generateEbookChapter(parsed.data);
-    return NextResponse.json({ success: true, ...result });
+    return NextResponse.json({ success: true, remainingCredits: creditCheck.remainingCredits, ...result });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Erro ao escrever capítulo do e-book';
     return NextResponse.json({ error: message }, { status: 400 });

@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback, use } from 'react';
 import Link from 'next/link';
 import WhiteboardStudioModal from '@/components/ai-studio/WhiteboardStudioModal';
 import WhiteboardHubPanel from '@/components/ai-studio/WhiteboardHubPanel';
+import AiCreditsBanner from '@/components/ai-studio/AiCreditsBanner';
 import type { WhiteboardStoryboard } from '@/modules/ai-studio/whiteboard-service';
 
 interface AvatarPreset {
@@ -365,6 +366,9 @@ export default function ProductAiStudioPage({
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-8 space-y-8">
+      {/* Banner de Planos & Créditos AI Studio (Motor 8) */}
+      <AiCreditsBanner />
+
       {/* Header */}
       <div className="space-y-2">
         <div className="flex items-center gap-2 text-xs text-slate-500">
