@@ -147,6 +147,9 @@ export default function DashboardMainHubPage() {
               <Link href="/dashboard/affiliates" className="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition">
                 Afiliados
               </Link>
+              <Link href="/dashboard/agents" className="px-3 py-1.5 rounded-lg text-indigo-600 dark:text-indigo-400 font-bold hover:bg-indigo-50 dark:hover:bg-indigo-950/30 transition flex items-center gap-1">
+                <span>🤖</span> Agentes
+              </Link>
               <Link href="/dashboard/support" className="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition">
                 Suporte
               </Link>
