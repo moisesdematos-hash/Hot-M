@@ -459,11 +459,24 @@ Responda APENAS com JSON válido no formato:
 
     const topicDefaults = inferTopicDefaults(input.topic || input.title);
     const isCulinaryBook = topicDefaults.category === 'CULINARIA';
+    const targetRecipesPerChapter = Math.min(8, Math.max(5, Math.ceil(54 / Math.max(1, chaptersCount))));
     const culinaryOutlineRule = isCulinaryBook
-      ? `\nMODO LIVRO DE RECEITAS (OBRIGATÓRIO):
-- Este é um LIVRO DE RECEITAS REAL. Cada capítulo DEVE ser uma categoria culinária ou conjunto de pratos típicos do tema (ex.: Entradas & Petiscos, Pratos Principais Tradicionais, Grelhados & Churrasco, Sopas & Guisados, Sobremesas Clássicas).
-- NO CAMPO "focus", liste explicitamente os nomes de 2 a 3 RECEITAS REAIS que serão ensinadas passo a passo naquele capítulo.
-- NO CAMPO "imageKeywords", coloque o NOME ESPECÍFICO DO PRATO PRINCIPAL do capítulo (ex.: "hambúrguer artesanal", "costela bbq churrasco", "bacalhau peixe assado", "sopa borscht guisado", "tarte de maçã sobremesa", "panquecas pequeno-almoço") para que o motor de fotografia escolha uma foto diferente e fiel a cada prato!`
+      ? `\nMODO LIVRO COMPLETO DE 50+ RECEITAS (OBRIGATÓRIO):
+- Este é um LIVRO DE RECEITAS DE ALTO VALOR com mais de 50 RECEITAS REAIS COMPLETAS (${targetRecipesPerChapter} receitas por capítulo × ${chaptersCount} capítulos = ${targetRecipesPerChapter * chaptersCount} receitas no total).
+- Organize os capítulos para cobrir OBRIGATORIAMENTE todas as refeições do dia + bebidas de acompanhamento:
+  1) Pequenos-Almoços & Bebidas Matinais
+  2) Pães, Panquecas, Bolos Matinais & Cafés/Chás
+  3) Entradas, Petiscos & Caldos
+  4) Almoços — Carnes & Grelhados (+ bebida de acompanhamento)
+  5) Almoços — Frango, Aves & Forno (+ bebida de acompanhamento)
+  6) Almoços — Peixes & Mariscos (+ bebida de acompanhamento)
+  7) Almoços — Sopas, Guisados, Arroz & Saladas (+ bebida de acompanhamento)
+  8) Jantares Completos & Especiais (+ bebida de acompanhamento)
+  9) Sobremesas Clássicas & Doces (+ bebida de acompanhamento)
+  10) Bebidas Típicas, Sumos Naturais, Chás & Cocktails para Almoços e Jantares
+  (Ajuste proporcionalmente ao número exato de ${chaptersCount} capítulos pedidos, garantindo sempre Pequenos-Almoços, Almoços + Bebidas, Jantares + Bebidas e Sobremesas.)
+- NO CAMPO "focus", liste explicitamente os nomes das ${targetRecipesPerChapter} RECEITAS REAIS que serão ensinadas naquele capítulo (ex.: "1. Panquecas Americanas + Café; 2. Ovos Benedict + Sumo; ...").
+- NO CAMPO "imageKeywords", coloque o NOME ESPECÍFICO DO PRATO PRINCIPAL do capítulo (ex.: "panquecas pequeno-almoço", "hambúrguer artesanal", "costela bbq churrasco", "bacalhau peixe assado", "sopa borscht guisado", "tarte de maçã sobremesa", "bebida sumo cocktail") para que cada capítulo receba uma fotografia diferente e fiel!`
       : '';
 
     const groqRes = await callGroqChatWithFailover({
@@ -579,13 +592,16 @@ Responda APENAS JSON válido:
 
     const defaultStageTitles = isCulinaryBook
       ? [
-          `Entradas, Petiscos & Pequeno-Almoço — ${input.topic}`,
-          `Sopas, Caldos & Guisados Tradicionais`,
-          `Pratos Principais de Carne & Churrasco`,
-          `Peixes, Mariscos & Receitas do Mar`,
-          `Frango, Aves & Pratos de Forno`,
-          `Massas, Saladas & Acompanhamentos Clássicos`,
-          `Sobremesas, Bolos & Doces Tradicionais`,
+          `Pequenos-Almoços Tradicionais & Bebidas Matinais — ${input.topic}`,
+          `Pães, Panquecas, Brunch & Cafés/Chás Típicos`,
+          `Entradas, Petiscos & Caldos de Abertura com Bebidas`,
+          `Almoços de Carne, Churrasco & Grelhados + Bebidas`,
+          `Almoços de Frango, Aves & Assados de Forno + Bebidas`,
+          `Almoços de Peixes, Mariscos & Sabores do Mar + Bebidas`,
+          `Sopas, Guisados, Arroz & Saladas para Almoço + Bebidas`,
+          `Jantares Completos, Leves & Especiais de Família + Bebidas`,
+          `Sobremesas Clássicas, Bolos & Doces + Harmonização`,
+          `Bebidas Típicas, Sumos Naturais, Chás & Cocktails de Acompanhamento`,
         ]
       : [
           `Fundamentos Estratégicos de ${input.topic}`,
@@ -707,32 +723,35 @@ Responda APENAS JSON válido:
     const isCulinaryBook =
       inferTopicDefaults(`${input.bookTitle} ${input.topic} ${input.chapterTitle}`).category ===
       'CULINARIA';
+    const targetRecipesInChapter = Math.min(
+      8,
+      Math.max(5, Math.ceil(54 / Math.max(1, input.totalChapters)))
+    );
+    const pass1RecipesCount = Math.ceil(targetRecipesInChapter / 2);
+    const pass2RecipesCount = Math.max(2, targetRecipesInChapter - pass1RecipesCount);
+    const recipeStartNum = (input.chapterNumber - 1) * targetRecipesInChapter + 1;
 
     let fullContent = (input.existingContent || '').trim();
     let keyTakeaways: string[] = [];
     let usedGroq = false;
 
     const pass1SystemPrompt = isCulinaryBook
-      ? `Você é um Chef Executivo e autor premiado de livros de gastronomia escrevendo o Capítulo ${input.chapterNumber} de ${input.totalChapters} de um LIVRO DE RECEITAS REAL em ${langLabel}.
+      ? `Você é um Chef Executivo e autor premiado escrevendo o Capítulo ${input.chapterNumber} de ${input.totalChapters} de um LIVRO COMPLETO COM MAIS DE 50 RECEITAS REAIS em ${langLabel}.
 ${marketGuidance}
 ${buildThemeFidelityRule(input.topic || input.bookTitle)}
-META OBRIGATÓRIA: Escreva NO MÍNIMO ${minWords} palavras de RECEITAS COMPLETAS, AUTÊNTICAS E PRONTAS A COZINHAR.
-PROIBIDO escrever textos genéricos, palestras teóricas ou conteúdo de negócios/marketing. O leitor comprou este livro para COZINHAR os pratos!
+META DESTA PRIMEIRA PARTE DO CAPÍTULO: Escreva EXATAMENTE ${pass1RecipesCount} RECEITAS COMPLETAS E PRONTAS A COZINHAR (numeradas a partir de Receita ${recipeStartNum} até Receita ${recipeStartNum + pass1RecipesCount - 1}).
+PROIBIDO escrever palestras teóricas ou conteúdo de negócios/marketing. Cada receita tem de ser 100% cozinhável!
 
-ESTRUTURA OBRIGATÓRIA DO CAPÍTULO (inclua 2 a 3 RECEITAS COMPLETAS diferentes neste capítulo):
-- Comece com uma breve introdução gastronómica do capítulo (história, aromas e ingredientes-chave da região — ~180 palavras).
-- Para CADA RECEITA do capítulo, inclua obrigatoriamente:
-  1. \`## Receita X: [Nome Autêntico do Prato]\`
-  2. Uma tabela Markdown de Ficha Técnica:
-     | Tempo de Preparo | Tempo de Cozedura | Rendimento | Dificuldade |
-  3. **Ingredientes (com medidas exatas em gramas, ml, colheres ou chávenas)** em lista com marcadores (\`-\`).
-  4. **Modo de Preparo Passo a Passo** numerado (Etapa 1 -> Etapa 2 -> Etapa 3 -> ... detalhando temperaturas, lume baixo/médio/alto, textura e sinais visuais de ponto).
-  5. \`> 💡 DICA DE OURO:\` (segredo de chef ou substituição inteligente de ingredientes)
-  6. \`> ⚠️ ERRO FATAL:\` (erro comum que estraga o prato e como evitar)
-  7. **Acompanhamentos, Empratamento & Conservação**
-- No final do capítulo, inclua uma Tabela Comparativa de Substituições / Temperos em Markdown e uma caixa \`> ✍️ EXERCÍCIO PRÁTICO:\` propondo preparar uma das receitas e ajustar o tempero ao gosto da família.
+ESTRUTURA OBRIGATÓRIA DE CADA RECEITA:
+1. \`## Receita [Número]: [Nome Autêntico do Prato ou Bebida]\`
+2. Tabela Markdown de Ficha Técnica:
+   | Tempo de Preparo | Tempo de Cozedura | Rendimento | Dificuldade |
+3. **Ingredientes:** lista com marcadores (\`-\`) e medidas exatas (g, ml, colheres, chávenas).
+4. **Modo de Preparo:** passos numerados (\`1.\`, \`2.\`, \`3.\`...) claros, com temperaturas e ponto exato.
+5. **🥂 Bebida de Acompanhamento:** indique uma bebida ideal que harmoniza com este prato (sumo natural, chá, café, vinho ou bebida típica do país, explicando brevemente porquê ou como servir).
+6. \`> 💡 DICA DE OURO:\` segredo de chef ou substituição fácil de ingredientes.
 
-Escreva diretamente o texto completo do capítulo (sem JSON, sem meta-comentários).`
+Inclua também uma breve introdução de 80 palavras no topo do capítulo. Escreva diretamente o conteúdo completo (sem JSON, sem meta-comentários).`
       : `Você é um autor best-seller escrevendo o Capítulo ${input.chapterNumber} de ${input.totalChapters} de um livro digital profissional em ${langLabel}.
 ${marketGuidance}
 ${buildThemeFidelityRule(input.topic || input.bookTitle)}
@@ -778,7 +797,7 @@ Tom: ${input.tone || 'Didático, técnico e prático'}
 Capítulo ${input.chapterNumber}/${input.totalChapters}: ${input.chapterTitle}
 Foco do Capítulo: ${input.chapterFocus || input.chapterTitle}${memoryBlock}${knowledgeBlock}
 
-${isCulinaryBook ? `Escreva o capítulo completo com 2 a 3 RECEITAS REAIS detalhadas (ingredientes exatos, ficha técnica em tabela, preparo passo a passo, dicas de chef), atingindo pelo menos ${minWords} palavras.` : `Escreva o capítulo completo com profundidade de livro publicado (mínimo ${minWords} palavras), incluindo tabela Markdown e caixas visuais.`}`,
+${isCulinaryBook ? `Escreva agora as primeiras ${pass1RecipesCount} RECEITAS COMPLETAS deste capítulo (Receita ${recipeStartNum} a Receita ${recipeStartNum + pass1RecipesCount - 1}), cada uma com tabela de ficha técnica, ingredientes exatos, passo a passo numerado e bebida de acompanhamento.` : `Escreva o capítulo completo com profundidade de livro publicado (mínimo ${minWords} palavras), incluindo tabela Markdown e caixas visuais.`}`,
           },
         ],
       });
@@ -789,21 +808,35 @@ ${isCulinaryBook ? `Escreva o capítulo completo com 2 a 3 RECEITAS REAIS detalh
       }
     }
 
-    // Pass 2 (Auto-expansion): If below minWords, continue writing deep complementary sections
-    if ((usedGroq || Boolean(input.existingContent)) && WhiteboardService.countWords(fullContent) < minWords) {
+    // Pass 2 (Auto-expansion): For culinary books always complete the remaining recipes to exceed 50+ total;
+    // for non-culinary books expand whenever below minWords.
+    const countRecipesWritten = (txt: string) =>
+      (txt.match(/^##\s*Receita\s+\d+/gim) || []).length;
+    const needsPass2 =
+      (usedGroq || Boolean(input.existingContent)) &&
+      (isCulinaryBook
+        ? countRecipesWritten(fullContent) < targetRecipesInChapter ||
+          WhiteboardService.countWords(fullContent) < minWords
+        : WhiteboardService.countWords(fullContent) < minWords);
+
+    if (needsPass2) {
       const currentWords = WhiteboardService.countWords(fullContent);
       const remainingWords = Math.max(600, minWords - currentWords + 250);
+      const nextRecipeNum = recipeStartNum + pass1RecipesCount;
 
       const pass2SystemPrompt = isCulinaryBook
-        ? `Você está continuando o Capítulo ${input.chapterNumber} ("${input.chapterTitle}") de um LIVRO DE RECEITAS em ${langLabel}.
+        ? `Você está completando o Capítulo ${input.chapterNumber} ("${input.chapterTitle}") do LIVRO DE 50+ RECEITAS em ${langLabel}.
 ${marketGuidance}
 ${buildThemeFidelityRule(input.topic || input.bookTitle)}
-O capítulo atual tem ${currentWords} palavras e precisa de pelo menos mais ${remainingWords} palavras para atingir ${minWords} palavras.
-NÃO repita receitas já escritas. Acrescente:
-- ## Receita Bónus Completa (com tabela de ficha técnica, ingredientes com medidas exatas e modo de preparo passo a passo)
-- ## Tabela de Substituições Inteligentes e Harmonização de Bebidas
-- ## Perguntas Frequentes na Cozinha (dúvidas sobre ponto, temperos e congelação)
-Inclua caixas \`> 💡 DICA DE OURO:\` e \`> ⚠️ ERRO FATAL:\`.`
+NÃO repita nenhuma receita já escrita na primeira parte.
+Escreva agora MAIS ${pass2RecipesCount} RECEITAS COMPLETAS E DIFERENTES (numeradas de Receita ${nextRecipeNum} até Receita ${nextRecipeNum + pass2RecipesCount - 1}), mantendo o mesmo padrão premium:
+1. \`## Receita [Número]: [Nome Autêntico do Prato ou Bebida]\`
+2. Tabela de Ficha Técnica (\`| Tempo de Preparo | Tempo de Cozedura | Rendimento | Dificuldade |\`)
+3. **Ingredientes:** lista com marcadores (\`-\`) e medidas exatas
+4. **Modo de Preparo:** passos numerados (\`1.\`, \`2.\`, \`3.\`...)
+5. **🥂 Bebida de Acompanhamento:** harmonização ideal para o prato
+6. \`> 💡 DICA DE OURO:\` ou \`> ⚠️ ERRO FATAL:\`
+No final, encerre com uma pequena tabela de **Substituições Rápidas & Harmonização de Bebidas** deste capítulo.`
         : `Você está continuando a redação do Capítulo ${input.chapterNumber} ("${input.chapterTitle}") em ${langLabel}.
 ${marketGuidance}
 ${buildThemeFidelityRule(input.topic || input.bookTitle)}

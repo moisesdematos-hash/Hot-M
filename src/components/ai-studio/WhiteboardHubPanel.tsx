@@ -54,7 +54,9 @@ export default function WhiteboardHubPanel({
 
   const [isLoadingProjects, setIsLoadingProjects] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [ebookChaptersCount, setEbookChaptersCount] = useState<number>(5);
+  const [ebookChaptersCount, setEbookChaptersCount] = useState<number>(() =>
+    inferTopicDefaults(productTitle).category === 'CULINARIA' ? 10 : 5
+  );
   const [ebookMinWords, setEbookMinWords] = useState<number>(1500);
   const [ebookAuthorName, setEbookAuthorName] = useState<string>('HOT-M Academy');
   const [marketPreset, setMarketPreset] = useState<MarketPreset>('ANGOLA_AOA');
@@ -86,6 +88,9 @@ export default function WhiteboardHubPanel({
           : prev
       );
       setTone((prev) => (prev ? prev : defaults.tone));
+      if (defaults.category === 'CULINARIA') {
+        setEbookChaptersCount((prev) => (prev === 5 ? 10 : prev));
+      }
     }
   }, [productTitle]);
 
@@ -674,6 +679,18 @@ export default function WhiteboardHubPanel({
             <p className="text-xs text-slate-500">
               Configure módulos/capítulos, mínimo de palavras (≥ 1.500), mercado local, capa de livro e notas próprias. A IA escreve cada capítulo em profundidade com tabelas comparativas, caixas visuais, revisão editorial e Kit de Vendas 360°.
             </p>
+            {inferTopicDefaults(topic || title || productTitle).category === 'CULINARIA' && (
+              <div className="mt-2.5 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-[11px] font-bold text-amber-900 dark:text-amber-300">
+                🍽️ Modo Livro de 50+ Receitas Ativo: {ebookChaptersCount} capítulos ×{' '}
+                {Math.min(8, Math.max(5, Math.ceil(54 / Math.max(1, ebookChaptersCount))))} receitas ={' '}
+                <strong>
+                  {ebookChaptersCount *
+                    Math.min(8, Math.max(5, Math.ceil(54 / Math.max(1, ebookChaptersCount))))}{' '}
+                  receitas completas
+                </strong>{' '}
+                (Pequenos-Almoços + Bebidas • Almoços + Bebidas • Jantares + Bebidas • Sobremesas &amp; Bebidas Típicas).
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
