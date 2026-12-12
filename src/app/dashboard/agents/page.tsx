@@ -3,8 +3,18 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 
+type AgentId =
+  | 'CLOSER_AGENT'
+  | 'RECOVERY_AGENT'
+  | 'AFFILIATE_SCOUT_AGENT'
+  | 'TRAFFIC_ADS_AGENT'
+  | 'CFO_PRICING_AGENT'
+  | 'GROWTH_AGENT'
+  | 'TUTOR_AGENT'
+  | 'ADMIN_OPS_AGENT';
+
 interface AgentDefinition {
-  id: 'CLOSER_AGENT' | 'GROWTH_AGENT' | 'TUTOR_AGENT' | 'ADMIN_OPS_AGENT';
+  id: AgentId;
   name: string;
   emoji: string;
   role: string;
@@ -12,6 +22,13 @@ interface AgentDefinition {
   adminOnly?: boolean;
   skills: string[];
   samplePrompts: string[];
+}
+
+interface AffiliateProgramOption {
+  id: string;
+  commissionPercentage: number;
+  productTitle: string;
+  isOwnProduct: boolean;
 }
 
 interface SkillTrace {
@@ -30,17 +47,22 @@ interface AgentRunResult {
 export default function HotmAgentsHubPage() {
   const [agents, setAgents] = useState<AgentDefinition[]>([]);
   const [creatorProducts, setCreatorProducts] = useState<Array<{ id: string; title: string }>>([]);
-  const [selectedAgentId, setSelectedAgentId] = useState<AgentDefinition['id']>('CLOSER_AGENT');
+  const [affiliatePrograms, setAffiliatePrograms] = useState<AffiliateProgramOption[]>([]);
+  const [selectedAgentId, setSelectedAgentId] = useState<AgentId>('CLOSER_AGENT');
   const [prompt, setPrompt] = useState('');
   const [isRunning, setIsRunning] = useState(false);
   const [result, setResult] = useState<AgentRunResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Flash Coupon Skill controls (for Closer Agent)
+  // Flash Coupon Skill controls (for Closer & Recovery Agents)
   const [enableCouponSkill, setEnableCouponSkill] = useState(false);
   const [couponProductId, setCouponProductId] = useState('');
   const [couponCode, setCouponCode] = useState('VIP15');
   const [couponDiscount, setCouponDiscount] = useState(15);
+
+  // Auto-Join Affiliate Skill controls (for Affiliate Scout Agent)
+  const [enableAffiliateJoinSkill, setEnableAffiliateJoinSkill] = useState(false);
+  const [selectedProgramId, setSelectedProgramId] = useState('');
 
   useEffect(() => {
     fetch('/api/v1/agents/run')
@@ -53,6 +75,13 @@ export default function HotmAgentsHubPage() {
         if (Array.isArray(data?.creatorProducts) && data.creatorProducts.length > 0) {
           setCreatorProducts(data.creatorProducts);
           setCouponProductId(data.creatorProducts[0].id);
+        }
+        if (Array.isArray(data?.affiliatePrograms) && data.affiliatePrograms.length > 0) {
+          setAffiliatePrograms(data.affiliatePrograms);
+          const firstJoinable =
+            data.affiliatePrograms.find((p: AffiliateProgramOption) => !p.isOwnProduct) ||
+            data.affiliatePrograms[0];
+          if (firstJoinable) setSelectedProgramId(firstJoinable.id);
         }
       })
       .catch(() => {});
@@ -73,11 +102,24 @@ export default function HotmAgentsHubPage() {
         agentId: activeAgent.id,
         prompt: finalPrompt,
       };
-      if (activeAgent.id === 'CLOSER_AGENT' && enableCouponSkill && couponProductId) {
+      if (
+        (activeAgent.id === 'CLOSER_AGENT' || activeAgent.id === 'RECOVERY_AGENT') &&
+        enableCouponSkill &&
+        couponProductId
+      ) {
         payload.couponAction = {
           productId: couponProductId,
           code: couponCode,
           discountPercent: Number(couponDiscount) || 15,
+        };
+      }
+      if (
+        activeAgent.id === 'AFFILIATE_SCOUT_AGENT' &&
+        enableAffiliateJoinSkill &&
+        selectedProgramId
+      ) {
+        payload.affiliateAction = {
+          programId: selectedProgramId,
         };
       }
 
@@ -102,22 +144,30 @@ export default function HotmAgentsHubPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-6">
         <div>
           <span className="text-[10px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400">
-            🤖 HOT-M AI-NATIVE • AGENTES &amp; SKILLS REAIS
+            🤖 HOT-M AI-NATIVE • {agents.length} AGENTES &amp; SKILLS REAIS
           </span>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mt-0.5">
             Centro de Agentes Especialistas
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Agentes conectados diretamente ao seu banco de dados Supabase com Skills executáveis (vendas, analytics, LMS e operação).
+            Agentes conectados diretamente ao seu banco de dados Supabase com Skills executáveis (vendas, recuperação Multicaixa, afiliados, tráfego, CFO e operação).
           </p>
         </div>
 
-        <Link
-          href="/dashboard"
-          className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition self-start"
-        >
-          &larr; Voltar ao Painel
-        </Link>
+        <div className="flex items-center gap-2 self-start">
+          <Link
+            href="/dashboard/developer"
+            className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition"
+          >
+            🔌 Ligar Claude / MCP
+          </Link>
+          <Link
+            href="/dashboard"
+            className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+          >
+            &larr; Voltar ao Painel
+          </Link>
+        </div>
       </div>
 
       {/* Agent Selector Cards */}
@@ -204,48 +254,86 @@ export default function HotmAgentsHubPage() {
             </div>
           </div>
 
-          {/* Executable Skill: Create Real Flash Coupon (Closer Agent) */}
-          {activeAgent.id === 'CLOSER_AGENT' && creatorProducts.length > 0 && (
-            <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50 space-y-3">
-              <label className="flex items-center gap-2 text-xs font-black text-amber-900 dark:text-amber-200 cursor-pointer">
+          {/* Executable Skill: Create Real Flash/Recovery Coupon (Closer & Recovery Agents) */}
+          {(activeAgent.id === 'CLOSER_AGENT' || activeAgent.id === 'RECOVERY_AGENT') &&
+            creatorProducts.length > 0 && (
+              <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50 space-y-3">
+                <label className="flex items-center gap-2 text-xs font-black text-amber-900 dark:text-amber-200 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={enableCouponSkill}
+                    onChange={(e) => setEnableCouponSkill(e.target.checked)}
+                    className="rounded border-amber-400"
+                  />
+                  <span>
+                    ⚡ Ativar Skill Executável: Criar Cupom Real (
+                    {activeAgent.id === 'RECOVERY_AGENT' ? 'Resgate Multicaixa' : 'Fechamento Rápido'})
+                  </span>
+                </label>
+
+                {enableCouponSkill && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                    <select
+                      value={couponProductId}
+                      onChange={(e) => setCouponProductId(e.target.value)}
+                      className="rounded-lg border border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900 px-3 py-2"
+                    >
+                      {creatorProducts.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.title}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      value={couponCode}
+                      onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                      placeholder="Código (ex: RESGATE15)"
+                      className="rounded-lg border border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900 px-3 py-2 font-mono uppercase"
+                    />
+                    <input
+                      type="number"
+                      min={5}
+                      max={80}
+                      value={couponDiscount}
+                      onChange={(e) => setCouponDiscount(Number(e.target.value))}
+                      placeholder="% Desconto"
+                      className="rounded-lg border border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900 px-3 py-2"
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
+          {/* Executable Skill: 1-Click Auto-Join Affiliate Program */}
+          {activeAgent.id === 'AFFILIATE_SCOUT_AGENT' && affiliatePrograms.length > 0 && (
+            <div className="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/50 space-y-3">
+              <label className="flex items-center gap-2 text-xs font-black text-emerald-900 dark:text-emerald-200 cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={enableCouponSkill}
-                  onChange={(e) => setEnableCouponSkill(e.target.checked)}
-                  className="rounded border-amber-400"
+                  checked={enableAffiliateJoinSkill}
+                  onChange={(e) => setEnableAffiliateJoinSkill(e.target.checked)}
+                  className="rounded border-emerald-400"
                 />
-                <span>⚡ Ativar Skill Executável: Criar Cupom de Desconto Real automaticamente</span>
+                <span>
+                  ⚡ Ativar Skill Executável: Afiliar-se Automaticamente e Gerar Link /r/CODIGO Real
+                </span>
               </label>
 
-              {enableCouponSkill && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              {enableAffiliateJoinSkill && (
+                <div className="text-xs">
                   <select
-                    value={couponProductId}
-                    onChange={(e) => setCouponProductId(e.target.value)}
-                    className="rounded-lg border border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900 px-3 py-2"
+                    value={selectedProgramId}
+                    onChange={(e) => setSelectedProgramId(e.target.value)}
+                    className="w-full rounded-lg border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900 px-3 py-2"
                   >
-                    {creatorProducts.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.title}
+                    {affiliatePrograms.map((pg) => (
+                      <option key={pg.id} value={pg.id}>
+                        {pg.productTitle} — Comissão {pg.commissionPercentage}%
+                        {pg.isOwnProduct ? ' (Produto Próprio)' : ''}
                       </option>
                     ))}
                   </select>
-                  <input
-                    type="text"
-                    value={couponCode}
-                    onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                    placeholder="Código (ex: VIP15)"
-                    className="rounded-lg border border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900 px-3 py-2 font-mono uppercase"
-                  />
-                  <input
-                    type="number"
-                    min={5}
-                    max={80}
-                    value={couponDiscount}
-                    onChange={(e) => setCouponDiscount(Number(e.target.value))}
-                    placeholder="% Desconto"
-                    className="rounded-lg border border-amber-300 dark:border-amber-800 bg-white dark:bg-slate-900 px-3 py-2"
-                  />
                 </div>
               )}
             </div>
@@ -282,7 +370,6 @@ export default function HotmAgentsHubPage() {
           {/* Real Skills Trace & AI Output */}
           {result && (
             <div className="space-y-4 pt-2 border-t border-slate-200 dark:border-slate-800">
-              {/* Skills Executed Badges */}
               <div className="space-y-1.5">
                 <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
                   ⚡ Skills Reais Executadas nesta Missão:

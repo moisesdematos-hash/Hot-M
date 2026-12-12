@@ -1,7 +1,17 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { callGroqChatWithFailover } from '@/core/ai/groq-client';
+import { AffiliateService } from '@/modules/affiliates/affiliate-service';
+import { LedgerService } from '@/modules/ledger/ledger-service';
 
-export type HotmAgentId = 'CLOSER_AGENT' | 'GROWTH_AGENT' | 'TUTOR_AGENT' | 'ADMIN_OPS_AGENT';
+export type HotmAgentId =
+  | 'CLOSER_AGENT'
+  | 'RECOVERY_AGENT'
+  | 'AFFILIATE_SCOUT_AGENT'
+  | 'TRAFFIC_ADS_AGENT'
+  | 'CFO_PRICING_AGENT'
+  | 'GROWTH_AGENT'
+  | 'TUTOR_AGENT'
+  | 'ADMIN_OPS_AGENT';
 
 export interface AgentSkillTrace {
   skill: string;
@@ -36,12 +46,68 @@ export const HOTM_AGENTS_CATALOG: HotmAgentDefinition[] = [
     ],
   },
   {
+    id: 'RECOVERY_AGENT',
+    name: 'Agente Recuperador Multicaixa',
+    emoji: '🔥',
+    role: 'Resgate de Referências & Express Pendentes',
+    description:
+      'Lista pedidos reais pendentes/expirados no Multicaixa Express ou Referência, pode criar cupom de resgate e gera mensagens 1-a-1 para fechar hoje.',
+    skills: ['list_unpaid_multicaixa_orders', 'create_recovery_coupon', 'build_whatsapp_recovery_playbook'],
+    samplePrompts: [
+      'Liste os pedidos pendentes/não pagos nos meus produtos e monte o plano de resgate imediato.',
+      'Escreva 3 mensagens curtas de WhatsApp para clientes que geraram Referência Multicaixa e não pagaram.',
+      'Monte uma sequência de recuperação de 24h com urgência ética e link direto de pagamento.',
+    ],
+  },
+  {
+    id: 'AFFILIATE_SCOUT_AGENT',
+    name: 'Agente Caçador de Afiliados',
+    emoji: '🤝',
+    role: 'Descoberta de Comissões & Links /r/CODIGO',
+    description:
+      'Pesquisa os programas de afiliados mais lucrativos no HotPlace, afilia-se em 1 clique gerando o seu link /r/CODIGO e cria os textos prontos para divulgar.',
+    skills: ['scan_top_affiliate_programs', 'read_my_affiliate_links', 'auto_join_affiliate_program'],
+    samplePrompts: [
+      'Quais são os 5 produtos com maior comissão em Kwanzas para eu divulgar hoje?',
+      'Mostre os meus links de afiliado ativos e escreva posts de WhatsApp e Reels prontos a publicar.',
+      'Monte um plano para faturar 100.000 Kz em comissões como afiliado esta semana.',
+    ],
+  },
+  {
+    id: 'TRAFFIC_ADS_AGENT',
+    name: 'Agente Gestor de Tráfego & Pixels',
+    emoji: '🎯',
+    role: 'Meta/TikTok Ads, Pixels & ROAS em Kwanzas',
+    description:
+      'Audita quais produtos já têm Pixel ativo e Página /p/[slug] publicada, calcula CPA máximo seguro e gera pacotes de anúncios para Angola e CPLP.',
+    skills: ['audit_pixels_and_sales_pages', 'calculate_roas_cpa_targets', 'generate_angola_ads_pack'],
+    samplePrompts: [
+      'Audite se os meus produtos já têm Pixel e Página de Vendas prontos para receber tráfego pago.',
+      'Calcule quanto devo investir por dia e qual o CPA máximo seguro para os meus produtos.',
+      'Crie 3 roteiros de anúncios em vídeo (Reels/TikTok) focados em compra rápida via Multicaixa Express.',
+    ],
+  },
+  {
+    id: 'CFO_PRICING_AGENT',
+    name: 'Agente CFO de Precificação & Margem',
+    emoji: '💰',
+    role: 'Lucro Líquido, Splits, Bumps & Combos',
+    description:
+      'Consulta saldo real na carteira e audita quanto sobra líquido em cada produto após taxa da plataforma, afiliados e cupons, sugerindo Order Bumps.',
+    skills: ['read_wallet_balances', 'audit_net_margins_after_splits', 'recommend_bumps_and_bundles'],
+    samplePrompts: [
+      'Audite a margem líquida real de cada um dos meus produtos descontando taxas, afiliados e cupons.',
+      'Tenho algum produto em risco de margem baixa se juntar cupom + comissão de afiliado?',
+      'Sugira preços ideais e Order Bumps em Kwanzas para aumentar o meu lucro líquido por venda.',
+    ],
+  },
+  {
     id: 'GROWTH_AGENT',
     name: 'Agente de Crescimento & Analytics',
     emoji: '📈',
-    role: 'Conversão, Carrinhos Abandonados & ROI',
+    role: 'Conversão, Catálogo & ROI Global',
     description:
-      'Lê as suas vendas reais, pedidos pendentes e produtos sem vendas para montar um plano de ação imediato com links diretos.',
+      'Lê as suas vendas reais, pedidos pendentes e produtos sem entrega anexada para montar um plano de ação imediato com links diretos.',
     skills: ['read_creator_sales_metrics', 'scan_pending_orders', 'audit_catalog_readiness'],
     samplePrompts: [
       'Analise os meus números reais e diga os 3 passos mais rápidos para faturar esta semana.',
@@ -91,6 +157,9 @@ export interface RunAgentInput {
     code: string;
     discountPercent: number;
   };
+  affiliateAction?: {
+    programId: string;
+  };
 }
 
 export interface RunAgentOutput {
@@ -101,6 +170,72 @@ export interface RunAgentOutput {
   actionResult?: {
     type: string;
     detail: string;
+  };
+}
+
+async function executeFlashCouponSkill(params: {
+  supabase: SupabaseClient;
+  userId: string;
+  skillName: string;
+  couponAction: NonNullable<RunAgentInput['couponAction']>;
+}): Promise<{
+  trace: AgentSkillTrace;
+  actionResult?: RunAgentOutput['actionResult'];
+  fact?: string;
+}> {
+  const cleanCode = params.couponAction.code
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, '')
+    .slice(0, 20);
+  const pct = Math.min(80, Math.max(5, Math.floor(params.couponAction.discountPercent)));
+
+  const { data: owned } = await params.supabase
+    .from('products')
+    .select('id, title')
+    .eq('id', params.couponAction.productId)
+    .eq('creator_id', params.userId)
+    .maybeSingle();
+
+  if (!owned || cleanCode.length < 3) {
+    return {
+      trace: {
+        skill: params.skillName,
+        status: 'SKIPPED',
+        summary: 'Produto não pertence ao produtor ou código inválido',
+      },
+    };
+  }
+
+  const { error: couponErr } = await params.supabase.from('coupons').insert({
+    product_id: owned.id,
+    creator_id: params.userId,
+    code: cleanCode,
+    discount_type: 'PERCENTAGE',
+    discount_value: pct,
+    is_active: true,
+  });
+
+  if (couponErr) {
+    return {
+      trace: {
+        skill: params.skillName,
+        status: 'ERROR',
+        summary: `Não foi possível criar o cupom (${couponErr.message})`,
+      },
+    };
+  }
+
+  return {
+    trace: {
+      skill: params.skillName,
+      status: 'OK',
+      summary: `Cupom real ${cleanCode} (${pct}% OFF) criado para "${owned.title}"`,
+    },
+    actionResult: {
+      type: 'COUPON_CREATED',
+      detail: `Cupom ${cleanCode} (${pct}% OFF) ativado no produto "${owned.title}"!`,
+    },
+    fact: `AÇÃO EXECUTADA: Cupom real "${cleanCode}" de ${pct}% criado para "${owned.title}".`,
   };
 }
 
@@ -119,7 +254,6 @@ export class HotmAgentsService {
     // 1. EXECUTAR SKILLS REAIS DE ACORDO COM O AGENTE SELECIONADO
     // =========================================================================
     if (input.agentId === 'CLOSER_AGENT') {
-      // Skill 1: search_creator_products
       const { data: products } = await input.supabase
         .from('products')
         .select('id, title, slug, status, product_type, offers(prices(amount_minor, currency))')
@@ -146,53 +280,308 @@ export class HotmAgentsService {
         contextFacts.push('PRODUTOS REAIS DO PRODUTOR: Nenhum produto cadastrado ainda.');
       }
 
-      // Skill 2 (Opcional / Ação Direta): create_flash_coupon
       if (input.couponAction) {
-        const cleanCode = input.couponAction.code
-          .toUpperCase()
-          .replace(/[^A-Z0-9_-]/g, '')
-          .slice(0, 20);
-        const pct = Math.min(80, Math.max(5, Math.floor(input.couponAction.discountPercent)));
+        const couponOut = await executeFlashCouponSkill({
+          supabase: input.supabase,
+          userId: input.userId,
+          skillName: 'create_flash_coupon',
+          couponAction: input.couponAction,
+        });
+        skillsExecuted.push(couponOut.trace);
+        if (couponOut.actionResult) actionResult = couponOut.actionResult;
+        if (couponOut.fact) contextFacts.push(couponOut.fact);
+      }
+    } else if (input.agentId === 'RECOVERY_AGENT') {
+      const { data: products } = await input.supabase
+        .from('products')
+        .select('id, title, slug')
+        .eq('creator_id', input.userId)
+        .limit(50);
 
-        const { data: owned } = await input.supabase
-          .from('products')
-          .select('id, title')
-          .eq('id', input.couponAction.productId)
-          .eq('creator_id', input.userId)
-          .maybeSingle();
+      const prodList = products || [];
+      const prodMap = new Map(prodList.map((p) => [p.id, p]));
+      const productIds = prodList.map((p) => p.id);
 
-        if (owned && cleanCode.length >= 3) {
-          const { error: couponErr } = await input.supabase.from('coupons').insert({
-            product_id: owned.id,
-            creator_id: input.userId,
-            code: cleanCode,
-            discount_type: 'PERCENTAGE',
-            discount_value: pct,
-            is_active: true,
-          });
+      let pendingOrdersCount = 0;
+      let recoverableMinor = 0;
+      const pendingDetails: string[] = [];
 
-          if (!couponErr) {
-            skillsExecuted.push({
-              skill: 'create_flash_coupon',
-              status: 'OK',
-              summary: `Cupom real ${cleanCode} (${pct}% OFF) criado para "${owned.title}"`,
-            });
-            actionResult = {
-              type: 'COUPON_CREATED',
-              detail: `Cupom ${cleanCode} (${pct}% OFF) ativado no produto "${owned.title}"!`,
-            };
-            contextFacts.push(`AÇÃO EXECUTADA: Cupom real "${cleanCode}" de ${pct}% criado para "${owned.title}".`);
-          } else {
-            skillsExecuted.push({
-              skill: 'create_flash_coupon',
-              status: 'ERROR',
-              summary: `Não foi possível criar o cupom (${couponErr.message})`,
-            });
+      if (productIds.length > 0) {
+        const { data: items } = await input.supabase
+          .from('order_items')
+          .select('product_id, unit_amount_minor, quantity, orders!inner(id, status, created_at)')
+          .in('product_id', productIds)
+          .limit(200);
+
+        for (const row of items || []) {
+          const ord = (Array.isArray(row.orders) ? row.orders[0] : row.orders) as
+            | { id?: string; status?: string; created_at?: string }
+            | undefined;
+          if (!ord) continue;
+          if (['PENDING', 'AWAITING_PAYMENT', 'EXPIRED'].includes(String(ord.status || ''))) {
+            pendingOrdersCount += 1;
+            const amountMinor = Number(row.unit_amount_minor || 0) * Number(row.quantity || 1);
+            recoverableMinor += amountMinor;
+            const prod = prodMap.get(String(row.product_id || ''));
+            if (pendingDetails.length < 10) {
+              pendingDetails.push(
+                `- Pedido ${ord.id ? ord.id.slice(0, 8) : 'n/d'} • Produto: "${prod?.title || 'Produto'}" • Valor: ${(
+                  amountMinor / 100
+                ).toLocaleString('pt-AO')} Kz • Estado: ${ord.status} • Link direto: ${
+                  ord.id ? `/pay/${ord.id}` : `/checkout/direct?product=${row.product_id}`
+                }`
+              );
+            }
           }
         }
       }
+
+      skillsExecuted.push({
+        skill: 'list_unpaid_multicaixa_orders',
+        status: 'OK',
+        summary: `${pendingOrdersCount} pedido(s) recuperáveis • ${(recoverableMinor / 100).toLocaleString('pt-AO')} Kz em aberto`,
+      });
+
+      contextFacts.push(
+        `RECUPERAÇÃO DE PAGAMENTOS MULTICAIXA / CHECKOUT:
+- Produtos monitorizados: ${prodList.length}
+- Pedidos pendentes / referências não pagas: ${pendingOrdersCount}
+- Receita potencial recuperável imediatamente: ${(recoverableMinor / 100).toLocaleString('pt-AO')} Kz
+${pendingDetails.length > 0 ? `Lista dos pedidos mais recentes:\n${pendingDetails.join('\n')}` : 'Nenhum pedido pendente retido neste instante — prepare scripts preventivos para os seus produtos publicados.'}`
+      );
+
+      if (input.couponAction) {
+        const couponOut = await executeFlashCouponSkill({
+          supabase: input.supabase,
+          userId: input.userId,
+          skillName: 'create_recovery_coupon',
+          couponAction: input.couponAction,
+        });
+        skillsExecuted.push(couponOut.trace);
+        if (couponOut.actionResult) actionResult = couponOut.actionResult;
+        if (couponOut.fact) contextFacts.push(couponOut.fact);
+      }
+    } else if (input.agentId === 'AFFILIATE_SCOUT_AGENT') {
+      const [{ data: programs }, { data: myLinks }] = await Promise.all([
+        input.supabase
+          .from('affiliate_programs')
+          .select(
+            'id, product_id, commission_percentage, cookie_duration_days, is_active, products(id, title, slug, creator_id, offers(prices(amount_minor, currency)))'
+          )
+          .eq('is_active', true)
+          .limit(20),
+        input.supabase
+          .from('affiliate_links')
+          .select('id, code, program_id')
+          .eq('affiliate_id', input.userId)
+          .limit(25),
+      ]);
+
+      const progList = programs || [];
+      const linkList = myLinks || [];
+
+      skillsExecuted.push({
+        skill: 'scan_top_affiliate_programs',
+        status: 'OK',
+        summary: `${progList.length} programa(s) de afiliados ativos analisados no HotPlace`,
+      });
+      skillsExecuted.push({
+        skill: 'read_my_affiliate_links',
+        status: 'OK',
+        summary: `${linkList.length} link(s) de afiliado /r/ já pertencentes à conta`,
+      });
+
+      const progLines = progList.slice(0, 12).map((pg) => {
+        const prod = (Array.isArray(pg.products) ? pg.products[0] : pg.products) as
+          | {
+              id?: string;
+              title?: string;
+              slug?: string;
+              creator_id?: string;
+              offers?: Array<{ prices?: Array<{ amount_minor: number; currency: string }> }>;
+            }
+          | undefined;
+        const aoa = (prod?.offers || [])
+          .flatMap((o) => o.prices || [])
+          .find((pr) => pr.currency === 'AOA');
+        const priceKz = aoa ? Number(aoa.amount_minor) / 100 : 0;
+        const commPct = Number(pg.commission_percentage || 30);
+        const estEarn = Math.round((priceKz * commPct) / 100);
+        const existingLink = linkList.find((l) => l.program_id === pg.id);
+        return `- "${prod?.title || 'Produto HOT-M'}" • Preço: ${priceKz.toLocaleString('pt-AO')} Kz • Comissão: ${commPct}% (~${estEarn.toLocaleString('pt-AO')} Kz/venda) ${
+          existingLink ? `• SEU LINK ATIVO: /r/${existingLink.code}` : prod?.creator_id === input.userId ? '• (Produto próprio: /p/' + (prod?.slug || '') + ')' : '• Disponível para afiliação'
+        }`;
+      });
+
+      contextFacts.push(
+        `PROGRAMAS DE AFILIADOS REAIS NA HOT-M:\n${
+          progLines.length > 0 ? progLines.join('\n') : 'Nenhum programa ativo listado no momento.'
+        }`
+      );
+
+      if (input.affiliateAction?.programId) {
+        try {
+          const affService = new AffiliateService(input.supabase);
+          const joined = await affService.joinProgram(input.userId, input.affiliateAction.programId);
+          skillsExecuted.push({
+            skill: 'auto_join_affiliate_program',
+            status: 'OK',
+            summary: `Afiliação concluída! Link oficial gerado: /r/${joined.code}`,
+          });
+          actionResult = {
+            type: 'AFFILIATE_LINK_READY',
+            detail: `Afiliação concluída com sucesso! Seu link oficial de divulgação: https://hot-m.vercel.app/r/${joined.code}`,
+          };
+          contextFacts.push(
+            `AÇÃO EXECUTADA: Conta afiliada com sucesso! Use obrigatoriamente o link oficial https://hot-m.vercel.app/r/${joined.code} nos textos de divulgação.`
+          );
+        } catch (affErr: unknown) {
+          const errMsg = affErr instanceof Error ? affErr.message : 'Erro ao afiliar-se';
+          skillsExecuted.push({
+            skill: 'auto_join_affiliate_program',
+            status: errMsg.includes('SELF_AFFILIATION') ? 'SKIPPED' : 'ERROR',
+            summary: errMsg.includes('SELF_AFFILIATION')
+              ? 'Produto pertence à própria conta (use o link direto /p/[slug] com 100% da receita de produtor)'
+              : errMsg,
+          });
+        }
+      }
+    } else if (input.agentId === 'TRAFFIC_ADS_AGENT') {
+      const { data: products } = await input.supabase
+        .from('products')
+        .select('id, title, slug, status, offers(prices(amount_minor, currency))')
+        .eq('creator_id', input.userId)
+        .order('created_at', { ascending: false })
+        .limit(20);
+
+      const list = products || [];
+      const productIds = list.map((p) => p.id);
+
+      let pixelRows: Array<{ product_id?: string; provider?: string; is_active?: boolean }> = [];
+      let pageRows: Array<{ product_id?: string; is_published?: boolean }> = [];
+
+      if (productIds.length > 0) {
+        const [pixRes, pgRes] = await Promise.all([
+          input.supabase
+            .from('product_pixels')
+            .select('product_id, provider, is_active')
+            .in('product_id', productIds)
+            .limit(100),
+          input.supabase
+            .from('sales_pages')
+            .select('product_id, is_published')
+            .in('product_id', productIds)
+            .limit(100),
+        ]);
+        pixelRows = (pixRes.data as typeof pixelRows) || [];
+        pageRows = (pgRes.data as typeof pageRows) || [];
+      }
+
+      const activePixelsCount = pixelRows.filter((px) => px.is_active !== false).length;
+      const publishedPagesCount = pageRows.filter((pg) => pg.is_published).length;
+
+      skillsExecuted.push({
+        skill: 'audit_pixels_and_sales_pages',
+        status: 'OK',
+        summary: `${list.length} produtos • ${activePixelsCount} pixel(s) ativo(s) • ${publishedPagesCount} página(s) /p/ publicada(s)`,
+      });
+
+      const cpaLines = list.slice(0, 10).map((p) => {
+        const offers = (p.offers as Array<{ prices?: Array<{ amount_minor: number; currency: string }> }>) || [];
+        const aoa = offers.flatMap((o) => o.prices || []).find((pr) => pr.currency === 'AOA');
+        const ticketKz = aoa ? Number(aoa.amount_minor) / 100 : 0;
+        const maxCpaKz = Math.round(ticketKz * 0.3);
+        const dailyTestKz = Math.max(5000, Math.round(ticketKz * 0.5));
+        const hasPx = pixelRows.some((px) => px.product_id === p.id && px.is_active !== false);
+        const hasPg = pageRows.some((pg) => pg.product_id === p.id && pg.is_published);
+        return `- "${p.title}" • Ticket: ${ticketKz.toLocaleString('pt-AO')} Kz • CPA Máx. Seguro (30%): ${maxCpaKz.toLocaleString('pt-AO')} Kz • Orçamento teste diário: ${dailyTestKz.toLocaleString('pt-AO')} Kz • Pixel: ${
+          hasPx ? '✅ Ativo' : '⚠️ Em falta (/dashboard/products/' + p.id + '/pixels)'
+        } • Página /p/${p.slug}: ${hasPg ? '✅ Publicada' : '⚠️ Em falta'}`;
+      });
+
+      skillsExecuted.push({
+        skill: 'calculate_roas_cpa_targets',
+        status: 'OK',
+        summary: `Metas de CPA máximo (ROAS ≥ 3.3x) calculadas para ${cpaLines.length} produto(s)`,
+      });
+
+      contextFacts.push(
+        `AUDITORIA DE TRÁFEGO PAGO, PIXELS & METAS CPA (ANGOLA / CPLP):\n${
+          cpaLines.length > 0 ? cpaLines.join('\n') : 'Nenhum produto registado ainda.'
+        }`
+      );
+    } else if (input.agentId === 'CFO_PRICING_AGENT') {
+      const ledger = new LedgerService(input.supabase);
+      const aoaBalance = await ledger.getUserBalanceSummary(input.userId, 'AOA').catch(() => null);
+
+      skillsExecuted.push({
+        skill: 'read_wallet_balances',
+        status: 'OK',
+        summary: aoaBalance
+          ? `Disponível: ${aoaBalance.availableAmount} AOA • Pendente: ${aoaBalance.pendingAmount} AOA`
+          : 'Carteira consultada (0.00 AOA)',
+      });
+
+      const { data: products } = await input.supabase
+        .from('products')
+        .select(
+          'id, title, slug, status, offers(prices(amount_minor, currency)), affiliate_programs(commission_percentage, is_active), coupons(code, discount_value, discount_type, is_active)'
+        )
+        .eq('creator_id', input.userId)
+        .order('created_at', { ascending: false })
+        .limit(20);
+
+      const list = products || [];
+      let tightMarginCount = 0;
+
+      const marginLines = list.slice(0, 12).map((p) => {
+        const offers = (p.offers as Array<{ prices?: Array<{ amount_minor: number; currency: string }> }>) || [];
+        const aoa = offers.flatMap((o) => o.prices || []).find((pr) => pr.currency === 'AOA');
+        const grossKz = aoa ? Number(aoa.amount_minor) / 100 : 0;
+
+        const affRaw = p.affiliate_programs as
+          | Array<{ commission_percentage?: number; is_active?: boolean }>
+          | { commission_percentage?: number; is_active?: boolean }
+          | null;
+        const aff = Array.isArray(affRaw) ? affRaw[0] : affRaw;
+        const affPct = aff && aff.is_active ? Number(aff.commission_percentage || 0) : 0;
+
+        const coupons =
+          (p.coupons as Array<{
+            code?: string;
+            discount_value?: number;
+            discount_type?: string;
+            is_active?: boolean;
+          }>) || [];
+        const maxCouponPct = coupons
+          .filter((c) => c.is_active !== false && c.discount_type === 'PERCENTAGE')
+          .reduce((mx, c) => Math.max(mx, Number(c.discount_value || 0)), 0);
+
+        const discountedKz = Math.round(grossKz * (1 - maxCouponPct / 100));
+        const platformFeeKz = Math.round(discountedKz * 0.1);
+        const affiliateCutKz = Math.round((discountedKz * affPct) / 100);
+        const netProducerKz = Math.max(0, discountedKz - platformFeeKz - affiliateCutKz);
+        const netRatio = grossKz > 0 ? Math.round((netProducerKz / grossKz) * 100) : 100;
+        if (grossKz > 0 && netRatio < 45) tightMarginCount += 1;
+
+        return `- "${p.title}" • Bruto: ${grossKz.toLocaleString('pt-AO')} Kz • Afiliado: ${affPct}% • Maior Cupom: ${maxCouponPct}% • Líquido mínimo p/ Produtor: ${netProducerKz.toLocaleString('pt-AO')} Kz (${netRatio}%)${
+          grossKz > 0 && netRatio < 45 ? ' ⚠️ MARGEM APERTADA' : ''
+        }`;
+      });
+
+      skillsExecuted.push({
+        skill: 'audit_net_margins_after_splits',
+        status: 'OK',
+        summary: `${list.length} produto(s) auditados • ${tightMarginCount} alerta(s) de margem apertada`,
+      });
+
+      contextFacts.push(
+        `RELATÓRIO CFO — CARTEIRA & MARGENS LÍQUIDAS REAIS:
+- Saldo disponível p/ saque: ${aoaBalance?.availableAmount || '0.00'} AOA | Ganhos acumulados: ${aoaBalance?.totalEarningsAmount || '0.00'} AOA
+- Simulação de pior cenário (Venda com maior cupom ativo + afiliado + 10% taxa HOT-M):
+${marginLines.length > 0 ? marginLines.join('\n') : 'Nenhum produto registado ainda.'}`
+      );
     } else if (input.agentId === 'GROWTH_AGENT') {
-      // Skill 1: audit_catalog_readiness
       const { data: products } = await input.supabase
         .from('products')
         .select('id, title, slug, status, product_type, asset_file_url')
@@ -209,7 +598,6 @@ export class HotmAgentsService {
         summary: `${published.length} publicados • ${missingAsset.length} e-books sem arquivo vinculado`,
       });
 
-      // Skill 2: read_creator_sales_metrics + scan_pending_orders
       const productIds = list.map((p) => p.id);
       let paidCount = 0;
       let pendingCount = 0;
@@ -310,13 +698,13 @@ export class HotmAgentsService {
     }
 
     // =========================================================================
-    // 2. SÍNTESE ESTRATÉGICA COM GROQ IA (FAILOVER AUTOMÁTICO)
+    // 2. SÍNTESE ESTRATÉGICA COM IA (FAILOVER AUTOMÁTICO)
     // =========================================================================
     const agentMeta = HOTM_AGENTS_CATALOG.find((a) => a.id === input.agentId)!;
 
     const groqRes = await callGroqChatWithFailover({
       temperature: 0.5,
-      maxTokens: 1100,
+      maxTokens: 1300,
       messages: [
         {
           role: 'system',
@@ -341,7 +729,6 @@ Responda em Português claro, direto, executivo e acionável, usando tópicos cu
       };
     }
 
-    // Deterministic fallback grounded strictly in real Skill outputs
     return {
       agentId: input.agentId,
       reply: `**Resumo Direto das Skills Executadas (${agentMeta.name}):**\n\n${contextFacts.join('\n\n')}\n\n> Próximo passo recomendado: utilize os dados reais acima diretamente no seu painel HOT-M.`,
