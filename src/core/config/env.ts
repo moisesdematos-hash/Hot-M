@@ -29,6 +29,9 @@ const serverEnvSchema = clientEnvSchema.extend({
   RESEND_API_KEY: z.string().min(1).optional(),
   GROQ_API_KEY: z.string().min(1).optional(),
   GROQ_MODEL: z.string().default('llama-3.3-70b-versatile'),
+  GEMINI_API_KEY: z.string().min(1).optional(),
+  OPENROUTER_API_KEY: z.string().min(1).optional(),
+  OPENAI_API_KEY: z.string().min(1).optional(),
   HEYGEN_API_KEY: z.string().min(1).optional(),
   DID_API_KEY: z.string().min(1).optional(),
 });
