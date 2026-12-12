@@ -18,6 +18,18 @@ describe('E-book Visuals Engine (Realistic Photos & SVG Charts)', () => {
     expect(food1).not.toBe(finance1);
   });
 
+  it('assigns distinct dish-matched photos for burgers, BBQ, seafood, stews, pasta, and desserts', () => {
+    const dishes = [
+      resolveRealisticEbookImage('Receitas dos EUA', 1, 'Cheeseburger artesanal'),
+      resolveRealisticEbookImage('Receitas dos EUA', 2, 'Costela BBQ churrasco'),
+      resolveRealisticEbookImage('Receitas de Portugal', 3, 'Bacalhau assado peixe'),
+      resolveRealisticEbookImage('Receitas da Rússia', 4, 'Sopa Borscht tradicional'),
+      resolveRealisticEbookImage('Receitas da China', 5, 'Noodles wok dim sum'),
+      resolveRealisticEbookImage('Receitas dos EUA', 6, 'Tarte de maçã sobremesa bolo'),
+    ];
+    expect(new Set(dishes).size).toBe(6);
+  });
+
   it('attaches analytical charts selectively across chapters', () => {
     const ch1 = buildFallbackChapterChart('Tráfego Pago & Vendas', 'Funil de Vendas', 1);
     const ch2 = buildFallbackChapterChart('Tráfego Pago & Vendas', 'Escala de Anúncios', 2);

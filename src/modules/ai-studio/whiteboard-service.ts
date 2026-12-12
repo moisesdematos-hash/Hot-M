@@ -457,6 +457,15 @@ Responda APENAS com JSON válido no formato:
       ? `\nBASE DE CONHECIMENTO EXCLUSIVA DO PRODUTOR (use a metodologia, termos e ideias reais abaixo):\n${input.producerKnowledge.slice(0, 4000)}\n`
       : '';
 
+    const topicDefaults = inferTopicDefaults(input.topic || input.title);
+    const isCulinaryBook = topicDefaults.category === 'CULINARIA';
+    const culinaryOutlineRule = isCulinaryBook
+      ? `\nMODO LIVRO DE RECEITAS (OBRIGATÓRIO):
+- Este é um LIVRO DE RECEITAS REAL. Cada capítulo DEVE ser uma categoria culinária ou conjunto de pratos típicos do tema (ex.: Entradas & Petiscos, Pratos Principais Tradicionais, Grelhados & Churrasco, Sopas & Guisados, Sobremesas Clássicas).
+- NO CAMPO "focus", liste explicitamente os nomes de 2 a 3 RECEITAS REAIS que serão ensinadas passo a passo naquele capítulo.
+- NO CAMPO "imageKeywords", coloque o NOME ESPECÍFICO DO PRATO PRINCIPAL do capítulo (ex.: "hambúrguer artesanal", "costela bbq churrasco", "bacalhau peixe assado", "sopa borscht guisado", "tarte de maçã sobremesa", "panquecas pequeno-almoço") para que o motor de fotografia escolha uma foto diferente e fiel a cada prato!`
+      : '';
+
     const groqRes = await callGroqChatWithFailover({
       apiKey: input.groqApiKey,
       temperature: 0.55,
@@ -468,7 +477,7 @@ Responda APENAS com JSON válido no formato:
           content: `Você é um autor best-seller e arquiteto editorial da plataforma HOT-M.
 Crie a estrutura completa de um E-book / Livro Digital em ${langLabel} com EXATAMENTE ${chaptersCount} capítulos/módulos progressivos e profundos (sem repetição de temas entre capítulos).
 ${marketGuidance}
-${buildThemeFidelityRule(input.topic || input.title)}
+${buildThemeFidelityRule(input.topic || input.title)}${culinaryOutlineRule}
 Responda APENAS JSON válido:
 {
   "title": string,
@@ -507,20 +516,40 @@ Responda APENAS JSON válido:
       try {
         const parsed = JSON.parse(groqRes.content) as Partial<GeneratedEbook>;
         if (parsed.title && Array.isArray(parsed.chapters) && parsed.chapters.length > 0) {
+          const usedImages = new Set<string>();
+          const coverImageUrl = resolveRealisticEbookImage(`${input.title} ${input.topic}`, 0);
+          usedImages.add(coverImageUrl);
+
+          const pickUniqueImage = (label: string, idx: number, extra: string): string => {
+            for (let attempt = 0; attempt < 8; attempt++) {
+              const candidate = resolveRealisticEbookImage(label, idx + attempt, extra);
+              if (!usedImages.has(candidate)) {
+                usedImages.add(candidate);
+                return candidate;
+              }
+            }
+            return resolveRealisticEbookImage(label, idx, extra);
+          };
+
           const normalizedChapters: GeneratedEbookChapter[] = Array.from({ length: chaptersCount }, (_, idx) => {
             const raw = parsed.chapters?.[idx];
             const content = raw?.content || '';
             const chTitle = raw?.title || `Capítulo ${idx + 1}: Aprofundamento em ${input.topic}`;
+            const chFocus =
+              raw?.focus ||
+              (isCulinaryBook
+                ? `Receitas completas e autênticas de ${chTitle} em ${input.topic}.`
+                : `Desenvolvimento prático e estratégico da etapa ${idx + 1} em ${input.topic}.`);
             const chKeywords = typeof raw?.imageKeywords === 'string' ? raw.imageKeywords : '';
             const parsedChart = normalizeChart(raw?.chart);
             return {
               number: idx + 1,
               title: chTitle,
-              focus: raw?.focus || `Desenvolvimento prático e estratégico da etapa ${idx + 1} em ${input.topic}.`,
+              focus: chFocus,
               content,
               keyTakeaways: Array.isArray(raw?.keyTakeaways) ? raw.keyTakeaways : [],
               wordCount: WhiteboardService.countWords(content),
-              imageUrl: resolveRealisticEbookImage(`${input.topic} ${chTitle}`, idx + 1, chKeywords),
+              imageUrl: pickUniqueImage(`${chTitle} ${input.topic}`, idx + 1, `${chKeywords} ${chFocus}`),
               imageCaption:
                 (typeof raw?.imageCaption === 'string' && raw.imageCaption.trim()) ||
                 `Figura ${idx + 1}.1 — ${chTitle}`,
@@ -535,7 +564,7 @@ Responda APENAS JSON válido:
             authorName: input.authorName || 'HOT-M Academy',
             marketPreset,
             coverTheme: input.coverTheme || 'ORANGE',
-            coverImageUrl: resolveRealisticEbookImage(`${input.title} ${input.topic}`, 0),
+            coverImageUrl,
             introduction: parsed.introduction || `Bem-vindo ao livro digital oficial de ${input.title}.`,
             chapters: normalizedChapters,
             quiz: Array.isArray(parsed.quiz) ? parsed.quiz : [],
@@ -548,15 +577,25 @@ Responda APENAS JSON válido:
       }
     }
 
-    const defaultStageTitles = [
-      `Fundamentos Estratégicos de ${input.topic}`,
-      `Diagnóstico, Planeamento e Estrutura em ${input.topic}`,
-      `Ferramentas, Processos e Execução Passo a Passo`,
-      `Estratégias Avançadas de Conversão e Escala`,
-      `Métricas, Otimização Contínua e Estudos de Caso`,
-      `Automação, Gestão de Riscos e Crescimento Sustentável`,
-      `Plano Prático de 30 Dias e Checklists Operacionais`,
-    ];
+    const defaultStageTitles = isCulinaryBook
+      ? [
+          `Entradas, Petiscos & Pequeno-Almoço — ${input.topic}`,
+          `Sopas, Caldos & Guisados Tradicionais`,
+          `Pratos Principais de Carne & Churrasco`,
+          `Peixes, Mariscos & Receitas do Mar`,
+          `Frango, Aves & Pratos de Forno`,
+          `Massas, Saladas & Acompanhamentos Clássicos`,
+          `Sobremesas, Bolos & Doces Tradicionais`,
+        ]
+      : [
+          `Fundamentos Estratégicos de ${input.topic}`,
+          `Diagnóstico, Planeamento e Estrutura em ${input.topic}`,
+          `Ferramentas, Processos e Execução Passo a Passo`,
+          `Estratégias Avançadas de Conversão e Escala`,
+          `Métricas, Otimização Contínua e Estudos de Caso`,
+          `Automação, Gestão de Riscos e Crescimento Sustentável`,
+          `Plano Prático de 30 Dias e Checklists Operacionais`,
+        ];
 
     const baseChapters: GeneratedEbookChapter[] = Array.from({ length: chaptersCount }, (_, idx) => {
       const scene = input.scenes?.[idx];
@@ -665,20 +704,36 @@ Responda APENAS JSON válido:
       ? `\nBASE DE CONHECIMENTO DO PRODUTOR (incorpore os frameworks, termos e ideias exclusivas abaixo):\n${input.producerKnowledge.slice(0, 3500)}\n`
       : '';
 
+    const isCulinaryBook =
+      inferTopicDefaults(`${input.bookTitle} ${input.topic} ${input.chapterTitle}`).category ===
+      'CULINARIA';
+
     let fullContent = (input.existingContent || '').trim();
     let keyTakeaways: string[] = [];
     let usedGroq = false;
 
-    // Pass 1: Write rich, structured long-form chapter with Tables, Callouts & Local Reality
-    if (!fullContent) {
-      const firstPass = await callGroqChatWithFailover({
-        apiKey: input.groqApiKey,
-        temperature: 0.65,
-        maxTokens: 6000,
-        messages: [
-          {
-            role: 'system',
-            content: `Você é um autor best-seller escrevendo o Capítulo ${input.chapterNumber} de ${input.totalChapters} de um livro digital profissional em ${langLabel}.
+    const pass1SystemPrompt = isCulinaryBook
+      ? `Você é um Chef Executivo e autor premiado de livros de gastronomia escrevendo o Capítulo ${input.chapterNumber} de ${input.totalChapters} de um LIVRO DE RECEITAS REAL em ${langLabel}.
+${marketGuidance}
+${buildThemeFidelityRule(input.topic || input.bookTitle)}
+META OBRIGATÓRIA: Escreva NO MÍNIMO ${minWords} palavras de RECEITAS COMPLETAS, AUTÊNTICAS E PRONTAS A COZINHAR.
+PROIBIDO escrever textos genéricos, palestras teóricas ou conteúdo de negócios/marketing. O leitor comprou este livro para COZINHAR os pratos!
+
+ESTRUTURA OBRIGATÓRIA DO CAPÍTULO (inclua 2 a 3 RECEITAS COMPLETAS diferentes neste capítulo):
+- Comece com uma breve introdução gastronómica do capítulo (história, aromas e ingredientes-chave da região — ~180 palavras).
+- Para CADA RECEITA do capítulo, inclua obrigatoriamente:
+  1. \`## Receita X: [Nome Autêntico do Prato]\`
+  2. Uma tabela Markdown de Ficha Técnica:
+     | Tempo de Preparo | Tempo de Cozedura | Rendimento | Dificuldade |
+  3. **Ingredientes (com medidas exatas em gramas, ml, colheres ou chávenas)** em lista com marcadores (\`-\`).
+  4. **Modo de Preparo Passo a Passo** numerado (Etapa 1 -> Etapa 2 -> Etapa 3 -> ... detalhando temperaturas, lume baixo/médio/alto, textura e sinais visuais de ponto).
+  5. \`> 💡 DICA DE OURO:\` (segredo de chef ou substituição inteligente de ingredientes)
+  6. \`> ⚠️ ERRO FATAL:\` (erro comum que estraga o prato e como evitar)
+  7. **Acompanhamentos, Empratamento & Conservação**
+- No final do capítulo, inclua uma Tabela Comparativa de Substituições / Temperos em Markdown e uma caixa \`> ✍️ EXERCÍCIO PRÁTICO:\` propondo preparar uma das receitas e ajustar o tempero ao gosto da família.
+
+Escreva diretamente o texto completo do capítulo (sem JSON, sem meta-comentários).`
+      : `Você é um autor best-seller escrevendo o Capítulo ${input.chapterNumber} de ${input.totalChapters} de um livro digital profissional em ${langLabel}.
 ${marketGuidance}
 ${buildThemeFidelityRule(input.topic || input.bookTitle)}
 META OBRIGATÓRIA DE EXTENSÃO: Escreva NO MÍNIMO ${minWords} palavras de conteúdo rico, profundo, original e prático. PROIBIDO clichês vagos ("no mundo atual...", "é muito importante...").
@@ -697,11 +752,22 @@ Estruture o capítulo cobrindo obrigatoriamente:
 1. Introdução contextualizada e impacto estratégico (mín. 250 palavras)
 2. Fundamentos técnicos aprofundados (mín. 350 palavras)
 3. Metodologia prática passo a passo + Tabela Comparativa (mín. 400 palavras)
-4. Estudo de caso ou exemplo real coerente com o tema (ex: num livro de receitas, uma receita completa com ingredientes e passos; num tema técnico, um caso prático) (mín. 300 palavras)
+4. Estudo de caso ou exemplo real coerente com o tema (mín. 300 palavras)
 5. Erros críticos + Caixa de Erro Fatal e correções (mín. 200 palavras)
 6. Checklist prático de execução e Exercícios Comentados (mín. 200 palavras)
 
-Escreva diretamente o texto editorial completo do capítulo (sem JSON, sem meta-comentários).`,
+Escreva diretamente o texto editorial completo do capítulo (sem JSON, sem meta-comentários).`;
+
+    // Pass 1: Write rich, structured long-form chapter with Tables, Callouts & Local Reality
+    if (!fullContent) {
+      const firstPass = await callGroqChatWithFailover({
+        apiKey: input.groqApiKey,
+        temperature: 0.65,
+        maxTokens: 6000,
+        messages: [
+          {
+            role: 'system',
+            content: pass1SystemPrompt,
           },
           {
             role: 'user',
@@ -712,7 +778,7 @@ Tom: ${input.tone || 'Didático, técnico e prático'}
 Capítulo ${input.chapterNumber}/${input.totalChapters}: ${input.chapterTitle}
 Foco do Capítulo: ${input.chapterFocus || input.chapterTitle}${memoryBlock}${knowledgeBlock}
 
-Escreva o capítulo completo com profundidade de livro publicado (mínimo ${minWords} palavras), incluindo tabela Markdown e caixas visuais.`,
+${isCulinaryBook ? `Escreva o capítulo completo com 2 a 3 RECEITAS REAIS detalhadas (ingredientes exatos, ficha técnica em tabela, preparo passo a passo, dicas de chef), atingindo pelo menos ${minWords} palavras.` : `Escreva o capítulo completo com profundidade de livro publicado (mínimo ${minWords} palavras), incluindo tabela Markdown e caixas visuais.`}`,
           },
         ],
       });
@@ -728,6 +794,26 @@ Escreva o capítulo completo com profundidade de livro publicado (mínimo ${minW
       const currentWords = WhiteboardService.countWords(fullContent);
       const remainingWords = Math.max(600, minWords - currentWords + 250);
 
+      const pass2SystemPrompt = isCulinaryBook
+        ? `Você está continuando o Capítulo ${input.chapterNumber} ("${input.chapterTitle}") de um LIVRO DE RECEITAS em ${langLabel}.
+${marketGuidance}
+${buildThemeFidelityRule(input.topic || input.bookTitle)}
+O capítulo atual tem ${currentWords} palavras e precisa de pelo menos mais ${remainingWords} palavras para atingir ${minWords} palavras.
+NÃO repita receitas já escritas. Acrescente:
+- ## Receita Bónus Completa (com tabela de ficha técnica, ingredientes com medidas exatas e modo de preparo passo a passo)
+- ## Tabela de Substituições Inteligentes e Harmonização de Bebidas
+- ## Perguntas Frequentes na Cozinha (dúvidas sobre ponto, temperos e congelação)
+Inclua caixas \`> 💡 DICA DE OURO:\` e \`> ⚠️ ERRO FATAL:\`.`
+        : `Você está continuando a redação do Capítulo ${input.chapterNumber} ("${input.chapterTitle}") em ${langLabel}.
+${marketGuidance}
+${buildThemeFidelityRule(input.topic || input.bookTitle)}
+O texto atual tem ${currentWords} palavras e precisa de pelo menos mais ${remainingWords} palavras para atingir a meta editorial de ${minWords} palavras.
+NÃO repita o que já foi escrito. Acrescente novas secções ricas com subtítulos (##), tabela Markdown e caixas visuais (> 💡 DICA DE OURO:, > ✍️ EXERCÍCIO PRÁTICO:):
+- ## Cenário Avançado e Aplicação Prática
+- ## Perguntas Frequentes (FAQ)
+- ## Plano Prático de 7 Dias (Dia 1 a Dia 7 em tabela)
+- ## Resumo Executivo e Desafio Prático Final`;
+
       const secondPass = await callGroqChatWithFailover({
         apiKey: input.groqApiKey,
         temperature: 0.65,
@@ -735,14 +821,7 @@ Escreva o capítulo completo com profundidade de livro publicado (mínimo ${minW
         messages: [
           {
             role: 'system',
-            content: `Você está continuando a redação do Capítulo ${input.chapterNumber} ("${input.chapterTitle}") em ${langLabel}.
-${marketGuidance}
-O texto atual tem ${currentWords} palavras e precisa de pelo menos mais ${remainingWords} palavras para atingir a meta editorial de ${minWords} palavras.
-NÃO repita o que já foi escrito. Acrescente novas secções ricas com subtítulos (##), tabela Markdown e caixas visuais (> 💡 DICA DE OURO:, > ✍️ EXERCÍCIO PRÁTICO:):
-- ## Cenário Avançado e Aplicação em Escala
-- ## Perguntas Frequentes (FAQ) e Objeções Reais
-- ## Plano de Implementação Prática de 7 Dias (Dia 1 a Dia 7 em tabela)
-- ## Resumo Executivo e Desafio Prático Final`,
+            content: pass2SystemPrompt,
           },
           {
             role: 'user',

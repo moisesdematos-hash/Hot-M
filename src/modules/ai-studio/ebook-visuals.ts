@@ -331,27 +331,203 @@ function findMatchingPool(text: string): PhotoPool | null {
   return bestPool;
 }
 
+interface DishPhotoGroup {
+  keywords: string[];
+  photos: string[];
+}
+
+/**
+ * Fine-grained culinary dish photography pools (verified Unsplash food photography)
+ * matched against the specific chapter/dish title + keywords so burgers, BBQ, seafood,
+ * stews, pasta/noodles, chicken, breakfast, salads, and desserts each get matching photos.
+ */
+const CULINARY_DISH_POOLS: DishPhotoGroup[] = [
+  {
+    keywords: [
+      'hambúrguer', 'hamburguer', 'burger', 'cheeseburger', 'sanduíche', 'sanduiche',
+      'sandwich', 'hot dog', 'cachorro', 'sliders', 'wrap', 'taco', 'burrito',
+    ],
+    photos: [
+      'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1550547660-d9450f859349?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1553979459-d2229ba7433b?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=1200&auto=format&fit=crop&q=85',
+    ],
+  },
+  {
+    keywords: [
+      'churrasco', 'bbq', 'barbecue', 'costela', 'ribs', 'bife', 'steak', 'picanha',
+      'braai', 'grelhad', 'carne', 'assado', 'roast', 'brisket', 'porco', 'vaca', 'cabrito',
+    ],
+    photos: [
+      'https://images.unsplash.com/photo-1544025162-d76694265947?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1529193591184-b1d58069ecdd?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1558030006-450675393462?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1555939594-58d7cb561ad1?w=1200&auto=format&fit=crop&q=85',
+    ],
+  },
+  {
+    keywords: [
+      'frango', 'galinha', 'muamba', 'piri-piri', 'piripiri', 'wings', 'asas', 'peru',
+      'pato', 'aves', 'chicken', 'strogonoff', 'stroganoff',
+    ],
+    photos: [
+      'https://images.unsplash.com/photo-1598103442097-8b74394b95c6?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1532550907401-a500c9a57435?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1562967914-608f82629710?w=1200&auto=format&fit=crop&q=85',
+    ],
+  },
+  {
+    keywords: [
+      'peixe', 'bacalhau', 'marisco', 'camarão', 'camarao', 'polvo', 'salmão', 'salmao',
+      'fish', 'chips', 'caldeirada', 'moqueca', 'lagosta', 'atum', 'sardinha', 'lula', 'seafood',
+    ],
+    photos: [
+      'https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1534604973900-c43ab4c2e0ab?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1565680018434-b513d5e5fd47?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1579631542720-3a87824fff86?w=1200&auto=format&fit=crop&q=85',
+    ],
+  },
+  {
+    keywords: [
+      'sopa', 'caldo', 'calulu', 'borscht', 'feijoada', 'cachupa', 'ensopado', 'guisado',
+      'stew', 'chili', 'gumbo', 'cozido', 'funge', 'matapa', 'moamba', 'feijão', 'feijao', 'curry',
+    ],
+    photos: [
+      'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1603105037880-880cd4edfb0d?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1534939561126-855b8675edd7?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1547592180-85f173990554?w=1200&auto=format&fit=crop&q=85',
+    ],
+  },
+  {
+    keywords: [
+      'massa', 'mac', 'pasta', 'espaguete', 'lasanha', 'noodle', 'ramen', 'wok',
+      'dim sum', 'dumpling', 'pelmeni', 'gyoza', 'arroz chau', 'frito', 'yakisoba', 'pizza', 'risoto',
+    ],
+    photos: [
+      'https://images.unsplash.com/photo-1621996346565-e3dbc646d9a9?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1563245372-f21724e3856d?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1551183053-bf91a1d81141?w=1200&auto=format&fit=crop&q=85',
+    ],
+  },
+  {
+    keywords: [
+      'sobremesa', 'doce', 'bolo', 'tarte', 'torta', 'pie', 'pastel', 'nata', 'pudim',
+      'brigadeiro', 'brownie', 'cookie', 'cheesecake', 'gelado', 'sorvete', 'chocolate',
+      'scone', 'pavlov', 'mousse', 'doces', 'confeitaria', 'pastelaria', 'apple pie',
+    ],
+    photos: [
+      'https://images.unsplash.com/photo-1551024601-bec78aea704b?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1565958011703-44f9829ba187?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1535920527002-b35e96722eb9?w=1200&auto=format&fit=crop&q=85',
+    ],
+  },
+  {
+    keywords: [
+      'pequeno-almoço', 'pequeno almoco', 'café da manhã', 'cafe da manha', 'brunch',
+      'panqueca', 'pancake', 'waffle', 'blini', 'pão', 'pao', 'ovos', 'omelete',
+      'torrada', 'bacon', 'english breakfast', 'muffin', 'croissant',
+    ],
+    photos: [
+      'https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1525351484163-7529414344d8?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1533089860892-a7c6f0a88666?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=1200&auto=format&fit=crop&q=85',
+    ],
+  },
+  {
+    keywords: [
+      'salada', 'legume', 'vegetal', 'vegetariano', 'acompanhamento', 'batata',
+      'puré', 'pure', 'farofa', 'arroz', 'mandioca', 'entrada', 'petisco', 'tapas',
+    ],
+    photos: [
+      'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1518013431117-eb1465fa5752?w=1200&auto=format&fit=crop&q=85',
+    ],
+  },
+  {
+    keywords: [
+      'bebida', 'sumo', 'suco', 'chá', 'cha', 'café', 'cafe', 'cocktail', 'caipirinha',
+      'kissangua', 'batido', 'smoothie', 'vinho', 'drink',
+    ],
+    photos: [
+      'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1544145945-f90425340c7e?w=1200&auto=format&fit=crop&q=85',
+      'https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=1200&auto=format&fit=crop&q=85',
+    ],
+  },
+];
+
+function simpleStringHash(str: string): number {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = (hash * 31 + str.charCodeAt(i)) | 0;
+  }
+  return Math.abs(hash);
+}
+
+function findMatchingDishPool(text: string): DishPhotoGroup | null {
+  const normalized = text.toLowerCase();
+  let bestGroup: DishPhotoGroup | null = null;
+  let bestScore = 0;
+
+  for (const group of CULINARY_DISH_POOLS) {
+    let score = 0;
+    for (const kw of group.keywords) {
+      if (normalized.includes(kw)) score += 1;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      bestGroup = group;
+    }
+  }
+  return bestGroup;
+}
+
 /**
  * Returns a realistic, subject-matched photographic URL for a book cover or chapter.
- * Uses deterministic rotation across chapter numbers so consecutive chapters never repeat the same photo.
+ * For culinary books, matches the specific dish/category first (burgers, BBQ, seafood,
+ * stews, pasta, desserts, breakfast, salads, drinks) and seeds rotation by title hash
+ * so different dishes and different books never repeat the exact same image.
  */
 export function resolveRealisticEbookImage(
   topicOrTitle: string,
   chapterIndex = 0,
   extraKeywords = ''
 ): string {
+  const chapterSpecificText = `${extraKeywords} ${topicOrTitle}`.trim();
+  const dishGroup = findMatchingDishPool(chapterSpecificText);
+  if (dishGroup) {
+    const seed = simpleStringHash(`${topicOrTitle}:${extraKeywords}`);
+    const idx = (seed + Math.abs(chapterIndex)) % dishGroup.photos.length;
+    return dishGroup.photos[idx]!;
+  }
+
   const combined = `${topicOrTitle} ${extraKeywords}`.trim();
   const pool = findMatchingPool(combined);
   const list = pool ? pool.photos : FALLBACK_PHOTOS;
-  const safeIndex = Math.abs(chapterIndex) % list.length;
+  const seed = simpleStringHash(topicOrTitle || 'hotm');
+  const safeIndex = (seed + Math.abs(chapterIndex)) % list.length;
   return list[safeIndex]!;
 }
 
 /**
- * Returns alternative realistic photos for the same topic so the producer can swap chapter images in 1 click.
+ * Returns alternative realistic photos for the same topic/dish so the producer can swap chapter images in 1 click.
  */
 export function getTopicPhotoAlternatives(topicOrTitle: string): string[] {
+  const dishGroup = findMatchingDishPool(topicOrTitle);
   const pool = findMatchingPool(topicOrTitle);
+  if (dishGroup) {
+    const combined = [...dishGroup.photos, ...(pool?.photos || [])];
+    return Array.from(new Set(combined));
+  }
   return pool ? pool.photos : FALLBACK_PHOTOS;
 }
 
