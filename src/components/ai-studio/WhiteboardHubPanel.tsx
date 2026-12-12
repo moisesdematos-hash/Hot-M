@@ -13,6 +13,7 @@ import type {
   WhiteboardScene,
 } from '@/modules/ai-studio/whiteboard-service';
 import type { WhiteboardProjectRecord } from '@/modules/ai-studio/whiteboard-project-service';
+import { inferTopicDefaults } from '@/modules/ai-studio/topic-defaults';
 
 interface WhiteboardHubPanelProps {
   productId: string;
@@ -36,9 +37,11 @@ export default function WhiteboardHubPanel({
   const [learningObjective, setLearningObjective] = useState(
     'Capacitar o aluno com passo a passo prático e aplicável desde o primeiro dia'
   );
-  const [targetAudience, setTargetAudience] = useState('Empreendedores e alunos em Angola');
+  const [targetAudience, setTargetAudience] = useState(
+    () => inferTopicDefaults(productTitle).targetAudience
+  );
   const [knowledgeLevel, setKnowledgeLevel] = useState('Iniciante ao Avançado');
-  const [tone, setTone] = useState('Didático, claro e motivacional');
+  const [tone, setTone] = useState(() => inferTopicDefaults(productTitle).tone);
   const [targetDurationMinutes, setTargetDurationMinutes] = useState<number>(2);
   const [lessonCount, setLessonCount] = useState<number>(5);
   const [voiceType, setVoiceType] = useState<'AUTO' | 'MALE' | 'FEMALE' | 'NONE'>('AUTO');
@@ -76,6 +79,13 @@ export default function WhiteboardHubPanel({
     if (productTitle) {
       setTitle((prev) => prev || productTitle);
       setTopic((prev) => prev || productTitle);
+      const defaults = inferTopicDefaults(productTitle);
+      setTargetAudience((prev) =>
+        !prev || prev === 'Empreendedores e alunos em Angola' || prev === 'Leitores interessados no tema'
+          ? defaults.targetAudience
+          : prev
+      );
+      setTone((prev) => (prev ? prev : defaults.tone));
     }
   }, [productTitle]);
 
@@ -708,10 +718,10 @@ export default function WhiteboardHubPanel({
                 onChange={(e) => setMarketPreset(e.target.value as MarketPreset)}
                 className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-xs font-bold"
               >
-                <option value="ANGOLA_AOA">🇦🇴 Angola (Kz • Multicaixa • WhatsApp)</option>
-                <option value="PORTUGAL_EUR">🇵🇹 Portugal / Europa (EUR • MB Way)</option>
-                <option value="BRASIL_BRL">🇧🇷 Brasil (R$ • Pix)</option>
-                <option value="GLOBAL_USD">🌍 Internacional (USD $)</option>
+                <option value="ANGOLA_AOA">🇦🇴 Angola (Kz • Realidade Local)</option>
+                <option value="PORTUGAL_EUR">🇵🇹 Portugal / Europa (EUR €)</option>
+                <option value="BRASIL_BRL">🇧🇷 Brasil (BRL R$)</option>
+                <option value="GLOBAL_USD">🌍 Internacional / Global (USD $)</option>
               </select>
             </div>
 
@@ -1041,6 +1051,9 @@ export default function WhiteboardHubPanel({
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-xs font-bold"
                 >
                   <option value="Didático, claro e motivacional">Didático, Claro &amp; Motivacional</option>
+                  <option value="Didático, técnico e prático">Didático, Técnico &amp; Prático</option>
+                  <option value="Conversacional e Motivacional">Conversacional &amp; Motivacional</option>
+                  <option value="Profissional e Executivo">Profissional &amp; Executivo</option>
                   <option value="Profissional e Corporativo">Profissional &amp; Corporativo</option>
                   <option value="Descontraído e Conversacional">Descontraído &amp; Conversacional</option>
                   <option value="Académico e Técnico">Académico &amp; Técnico</option>

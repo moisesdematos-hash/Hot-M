@@ -6,6 +6,7 @@ import {
   resolveRealisticEbookImage,
   type EbookChapterChart,
 } from '@/modules/ai-studio/ebook-visuals';
+import { buildThemeFidelityRule, inferTopicDefaults } from '@/modules/ai-studio/topic-defaults';
 
 export const WhiteboardIllustrationEnum = z.enum([
   'rocket',
@@ -98,16 +99,18 @@ export const MarketPresetEnum = z.enum([
 export type MarketPreset = z.infer<typeof MarketPresetEnum>;
 
 export function getMarketPresetInstructions(preset?: MarketPreset): string {
+  const suffix =
+    ' Moeda e meios de pagamento só devem aparecer se o tema envolver dinheiro, preços ou negócios.';
   switch (preset) {
     case 'PORTUGAL_EUR':
-      return 'Mercado alvo: PORTUGAL / Europa (use Euros €, MB Way, Multibanco, legislação/realidade empresarial portuguesa e Português Europeu).';
+      return `Mercado alvo: PORTUGAL / Europa (Português Europeu, Euros € e realidade portuguesa quando relevante; MB Way/Multibanco apenas em temas financeiros).${suffix}`;
     case 'BRASIL_BRL':
-      return 'Mercado alvo: BRASIL (use Reais R$, Pix, boleto, realidade digital brasileira e Português do Brasil).';
+      return `Mercado alvo: BRASIL (Português do Brasil, Reais R$ e realidade brasileira quando relevante; Pix/boleto apenas em temas financeiros).${suffix}`;
     case 'GLOBAL_USD':
-      return 'Mercado alvo: INTERNACIONAL / GLOBAL (use Dólares USD $, Stripe/PayPal, casos globais escaláveis).';
+      return `Mercado alvo: INTERNACIONAL / GLOBAL (Dólares USD $ e casos globais quando relevante).${suffix}`;
     case 'ANGOLA_AOA':
     default:
-      return 'Mercado alvo: ANGOLA (use Kwanzas Kz / AOA, Multicaixa Express, Referência Multicaixa, PayPay África, WhatsApp Business, realidade de Luanda/províncias e Português de Angola).';
+      return `Mercado alvo: ANGOLA (Português de Angola, realidade de Luanda/províncias e Kwanzas Kz quando houver valores; Multicaixa/PayPay/WhatsApp Business apenas em temas de negócios ou vendas).${suffix}`;
   }
 }
 
@@ -465,6 +468,7 @@ Responda APENAS com JSON válido no formato:
           content: `Você é um autor best-seller e arquiteto editorial da plataforma HOT-M.
 Crie a estrutura completa de um E-book / Livro Digital em ${langLabel} com EXATAMENTE ${chaptersCount} capítulos/módulos progressivos e profundos (sem repetição de temas entre capítulos).
 ${marketGuidance}
+${buildThemeFidelityRule(input.topic || input.title)}
 Responda APENAS JSON válido:
 {
   "title": string,
@@ -494,7 +498,7 @@ Responda APENAS JSON válido:
         },
         {
           role: 'user',
-          content: `Título: ${input.title}\nTema: ${input.topic}\nAutor: ${input.authorName || 'HOT-M Academy'}\nPúblico-alvo: ${input.targetAudience || 'Empreendedores e alunos'}\nTom: ${input.tone || 'Didático, técnico e prático'}\nNúmero exato de capítulos: ${chaptersCount}\nMeta de profundidade: mínimo ${minWords} palavras por capítulo.${knowledgeBlock}\nConteúdo das Cenas:\n${scenesContext || 'Criar livro digital completo e profundo sobre o tema.'}`,
+          content: `Título: ${input.title}\nTema: ${input.topic}\nAutor: ${input.authorName || 'HOT-M Academy'}\nPúblico-alvo: ${input.targetAudience || inferTopicDefaults(input.topic || input.title).targetAudience}\nTom: ${input.tone || 'Didático, técnico e prático'}\nNúmero exato de capítulos: ${chaptersCount}\nMeta de profundidade: mínimo ${minWords} palavras por capítulo.${knowledgeBlock}\nConteúdo das Cenas:\n${scenesContext || 'Criar livro digital completo e profundo sobre o tema.'}`,
         },
       ],
     });
@@ -590,7 +594,7 @@ Responda APENAS JSON válido:
       marketPreset,
       coverTheme: input.coverTheme || 'ORANGE',
       coverImageUrl: resolveRealisticEbookImage(`${input.title} ${input.topic}`, 0),
-      introduction: `Este livro digital completo foi estruturado no HOT-M AI Studio para entregar formação profunda e prática sobre "${input.topic}" para ${input.targetAudience || 'empreendedores e profissionais em Angola'}.`,
+      introduction: `Este livro digital completo foi estruturado no HOT-M AI Studio para entregar formação profunda e prática sobre "${input.topic}" para ${input.targetAudience || inferTopicDefaults(input.topic).targetAudience.toLowerCase()}.`,
       chapters: baseChapters,
       quiz: [
         {
@@ -676,6 +680,7 @@ Responda APENAS JSON válido:
             role: 'system',
             content: `Você é um autor best-seller escrevendo o Capítulo ${input.chapterNumber} de ${input.totalChapters} de um livro digital profissional em ${langLabel}.
 ${marketGuidance}
+${buildThemeFidelityRule(input.topic || input.bookTitle)}
 META OBRIGATÓRIA DE EXTENSÃO: Escreva NO MÍNIMO ${minWords} palavras de conteúdo rico, profundo, original e prático. PROIBIDO clichês vagos ("no mundo atual...", "é muito importante...").
 
 ELEMENTOS VISUAIS OBRIGATÓRIOS NO TEXTO (o motor de PDF transforma estes blocos em caixas visuais e tabelas):
@@ -692,7 +697,7 @@ Estruture o capítulo cobrindo obrigatoriamente:
 1. Introdução contextualizada e impacto estratégico (mín. 250 palavras)
 2. Fundamentos técnicos aprofundados (mín. 350 palavras)
 3. Metodologia prática passo a passo + Tabela Comparativa (mín. 400 palavras)
-4. Estudo de caso realista adaptado ao mercado alvo com números reais (mín. 300 palavras)
+4. Estudo de caso ou exemplo real coerente com o tema (ex: num livro de receitas, uma receita completa com ingredientes e passos; num tema técnico, um caso prático) (mín. 300 palavras)
 5. Erros críticos + Caixa de Erro Fatal e correções (mín. 200 palavras)
 6. Checklist prático de execução e Exercícios Comentados (mín. 200 palavras)
 
@@ -702,7 +707,7 @@ Escreva diretamente o texto editorial completo do capítulo (sem JSON, sem meta-
             role: 'user',
             content: `Livro: ${input.bookTitle}
 Tema Geral: ${input.topic}
-Público-alvo: ${input.targetAudience || 'Empreendedores e profissionais'}
+Público-alvo: ${input.targetAudience || inferTopicDefaults(input.topic || input.bookTitle).targetAudience}
 Tom: ${input.tone || 'Didático, técnico e prático'}
 Capítulo ${input.chapterNumber}/${input.totalChapters}: ${input.chapterTitle}
 Foco do Capítulo: ${input.chapterFocus || input.chapterTitle}${memoryBlock}${knowledgeBlock}
