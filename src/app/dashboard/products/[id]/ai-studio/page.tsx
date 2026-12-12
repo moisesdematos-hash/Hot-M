@@ -5,6 +5,7 @@ import Link from 'next/link';
 import WhiteboardStudioModal from '@/components/ai-studio/WhiteboardStudioModal';
 import WhiteboardHubPanel from '@/components/ai-studio/WhiteboardHubPanel';
 import AiCreditsBanner from '@/components/ai-studio/AiCreditsBanner';
+import TemplateAgentBuilderPanel from '@/components/ai-studio/TemplateAgentBuilderPanel';
 import type { WhiteboardStoryboard } from '@/modules/ai-studio/whiteboard-service';
 
 interface AvatarPreset {
@@ -54,7 +55,9 @@ export default function ProductAiStudioPage({
   const { id: productId } = use(params);
 
   const [productTitle, setProductTitle] = useState('');
-  const [activeStudioTab, setActiveStudioTab] = useState<'WHITEBOARD' | 'AVATAR' | 'HYBRID' | 'EBOOK'>('WHITEBOARD');
+  const [activeStudioTab, setActiveStudioTab] = useState<
+    'WHITEBOARD' | 'AVATAR' | 'HYBRID' | 'EBOOK' | 'TEMPLATES_AGENTS'
+  >('WHITEBOARD');
   const [providers, setProviders] = useState<ProviderStatus | null>(null);
   const [avatars, setAvatars] = useState<AvatarPreset[]>([]);
 
@@ -477,8 +480,8 @@ export default function ProductAiStudioPage({
         </div>
       )}
 
-      {/* Navegação das 4 Modalidades do HOT-M AI Studio */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+      {/* Navegação das 5 Modalidades do HOT-M AI Studio */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5">
         {[
           {
             id: 'WHITEBOARD' as const,
@@ -505,8 +508,15 @@ export default function ProductAiStudioPage({
             id: 'EBOOK' as const,
             emoji: '📘',
             name: 'E-book & Builder',
-            desc: 'Apostila PDF • Glossário • Quiz',
+            desc: 'PDF • Fotos • Gráficos • Quiz',
             featured: false,
+          },
+          {
+            id: 'TEMPLATES_AGENTS' as const,
+            emoji: '🧩',
+            name: 'Templates & Agentes',
+            desc: 'Notion • CSV • SKILL.md • JSON',
+            featured: true,
           },
         ].map((tab) => {
           const active = activeStudioTab === tab.id;
@@ -545,6 +555,11 @@ export default function ProductAiStudioPage({
           productTitle={productTitle}
           mode={activeStudioTab}
         />
+      )}
+
+      {/* Modalidade 5: Gerador de Templates & Agentes de IA + Skills */}
+      {activeStudioTab === 'TEMPLATES_AGENTS' && (
+        <TemplateAgentBuilderPanel productId={productId} productTitle={productTitle} />
       )}
 
       {/* Modalidade Avatar Studio & Hybrid Studio (Curso Completo + LMS) */}
