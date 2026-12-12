@@ -21,6 +21,7 @@ export interface GroqChatOptions {
   apiKey?: string;
   preferredModel?: string;
   timeoutMs?: number;
+  preferLongFormCloud?: boolean;
 }
 
 export interface GroqChatResult {
@@ -32,6 +33,7 @@ export interface GroqChatResult {
 const DEFAULT_FALLBACK_MODELS = [
   'llama-3.3-70b-versatile',
   'meta-llama/llama-4-scout-17b-16e-instruct',
+  'qwen/qwen3-32b',
   'llama-3.1-8b-instant',
   'openai/gpt-oss-120b',
 ];
@@ -407,6 +409,20 @@ export async function callGroqChatWithFailover(
 
   const timeoutMs = options.timeoutMs ?? DEFAULT_ATTEMPT_TIMEOUT_MS;
   const apiKey = options.apiKey ?? process.env.GROQ_API_KEY;
+
+  // For long-form e-books/chapters, prefer high-TPM Gemini / OpenRouter / OpenAI first when configured
+  if (options.preferLongFormCloud && !options.apiKey) {
+    const longFormResult = await callBackupCloudProviders(options, timeoutMs);
+    if (longFormResult) {
+      const elapsed = Date.now() - startedAt;
+      aiTelemetry.successfulRequests += 1;
+      aiTelemetry.totalLatencyMs += elapsed;
+      aiTelemetry.lastLatencyMs = elapsed;
+      aiTelemetry.lastModelUsed = longFormResult.modelUsed;
+      aiTelemetry.lastProviderUsed = longFormResult.providerUsed || 'GEMINI';
+      return longFormResult;
+    }
+  }
 
   if (apiKey && apiKey.trim()) {
     const preferred = options.preferredModel ?? process.env.GROQ_MODEL ?? 'llama-3.3-70b-versatile';

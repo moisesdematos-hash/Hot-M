@@ -484,6 +484,7 @@ Responda APENAS com JSON válido no formato:
       temperature: 0.55,
       maxTokens: 4000,
       jsonMode: true,
+      preferLongFormCloud: true,
       messages: [
         {
           role: 'system',
@@ -697,6 +698,7 @@ Responda APENAS JSON válido:
     producerKnowledge?: string;
     existingContent?: string;
     groqApiKey?: string;
+    strictAi?: boolean;
   }): Promise<{ content: string; keyTakeaways: string[]; wordCount: number; generatedBy: 'GROQ_AI' | 'EBOOK_TEMPLATE_ENGINE' }> {
     const minWords = Math.max(1500, Number(input.minWordsPerChapter) || 1500);
     const language = input.language || 'pt-AO';
@@ -782,7 +784,8 @@ Escreva diretamente o texto editorial completo do capítulo (sem JSON, sem meta-
       const firstPass = await callGroqChatWithFailover({
         apiKey: input.groqApiKey,
         temperature: 0.65,
-        maxTokens: 6000,
+        maxTokens: 4500,
+        preferLongFormCloud: true,
         messages: [
           {
             role: 'system',
@@ -850,7 +853,8 @@ NÃO repita o que já foi escrito. Acrescente novas secções ricas com subtítu
       const secondPass = await callGroqChatWithFailover({
         apiKey: input.groqApiKey,
         temperature: 0.65,
-        maxTokens: 4500,
+        maxTokens: 4000,
+        preferLongFormCloud: true,
         messages: [
           {
             role: 'system',
@@ -884,6 +888,15 @@ NÃO repita o que já foi escrito. Acrescente novas secções ricas com subtítu
         'Evitar os erros críticos documentados neste capítulo',
         'Executar o plano prático de implementação de 7 dias',
       ];
+    }
+
+    if (!usedGroq && input.strictAi) {
+      return {
+        content: '',
+        keyTakeaways: [],
+        wordCount: 0,
+        generatedBy: 'EBOOK_TEMPLATE_ENGINE',
+      };
     }
 
     if (!fullContent) {
@@ -921,7 +934,8 @@ NÃO repita o que já foi escrito. Acrescente novas secções ricas com subtítu
     const groqRes = await callGroqChatWithFailover({
       apiKey: input.groqApiKey,
       temperature: 0.45,
-      maxTokens: 6000,
+      maxTokens: 5000,
+      preferLongFormCloud: true,
       messages: [
         {
           role: 'system',

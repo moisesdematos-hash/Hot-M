@@ -59,7 +59,22 @@ export async function POST(request: Request) {
       );
     }
 
-    const result = await WhiteboardService.generateEbookChapter(parsed.data);
+    const result = await WhiteboardService.generateEbookChapter({
+      ...parsed.data,
+      strictAi: true,
+    });
+
+    if (result.generatedBy !== 'GROQ_AI' || !result.content.trim()) {
+      return NextResponse.json(
+        {
+          error:
+            'AI_RATE_LIMITED: A IA atingiu o limite temporário por minuto. A aguardar renovação automática da cota...',
+          retryAfterSeconds: 15,
+        },
+        { status: 503 }
+      );
+    }
+
     return NextResponse.json({ success: true, remainingCredits: creditCheck.remainingCredits, ...result });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Erro ao escrever capítulo do e-book';

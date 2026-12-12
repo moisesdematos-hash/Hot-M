@@ -311,7 +311,7 @@ export default function WhiteboardHubPanel({
       };
       setEbook(draftBook);
 
-      // Step 2: Write each chapter deeply (>= 1500 words) with Anti-Repetition Memory + Automatic Retry
+      // Step 2: Write each chapter deeply (>= 1500 words) with Anti-Repetition Memory + Smart Anti-429 Pacing
       const completedChapters = [...draftBook.chapters];
       const memoryLog: string[] = [];
       const failedChapterNums: number[] = [];
@@ -321,10 +321,18 @@ export default function WhiteboardHubPanel({
         let chData: { content?: string; keyTakeaways?: string[]; wordCount?: number } | null = null;
         let lastChErr = '';
 
-        for (let attempt = 1; attempt <= 2; attempt++) {
+        // Smart pacing between chapters so Groq/free-tier TPM windows do not saturate on Ch. 2
+        if (i > 0) {
+          setEbookProgress(
+            `⏳ Pausa inteligente anti-limite (4s) antes de iniciar o Capítulo ${ch.number} de ${completedChapters.length}...`
+          );
+          await new Promise((resolve) => setTimeout(resolve, 4000));
+        }
+
+        for (let attempt = 1; attempt <= 3; attempt++) {
           setEbookProgress(
             `2/2 — A redigir Capítulo ${ch.number} de ${completedChapters.length}: "${ch.title}"${
-              attempt > 1 ? ' (nova tentativa automática...)' : ''
+              attempt > 1 ? ` (tentativa ${attempt}/3...)` : ''
             } (meta: ≥ ${safeMinWords.toLocaleString('pt-AO')} palavras)...`
           );
 
@@ -355,8 +363,27 @@ export default function WhiteboardHubPanel({
             }
             lastChErr = parsedCh?.error || `HTTP ${chRes.status}`;
             if (chRes.status === 402) break; // Stop retrying if out of credits
+
+            const isRateLimited =
+              chRes.status === 503 ||
+              chRes.status === 429 ||
+              lastChErr.includes('AI_RATE_LIMITED');
+            if (attempt < 3) {
+              const waitSec = isRateLimited
+                ? Math.min(25, Math.max(10, Number(parsedCh?.retryAfterSeconds || 15)))
+                : 5;
+              setEbookProgress(
+                `⏳ Cota da IA em renovação — a aguardar ${waitSec}s para redigir o Capítulo ${ch.number} automaticamente (tentativa ${
+                  attempt + 1
+                }/3)...`
+              );
+              await new Promise((resolve) => setTimeout(resolve, waitSec * 1000));
+            }
           } catch (chErr: unknown) {
             lastChErr = chErr instanceof Error ? chErr.message : 'Falha de rede';
+            if (attempt < 3) {
+              await new Promise((resolve) => setTimeout(resolve, 5000));
+            }
           }
         }
 
