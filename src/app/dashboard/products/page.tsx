@@ -21,6 +21,7 @@ export default function CreatorProductsPage() {
   const [viewMode, setViewMode] = useState<'MOSAIC' | 'DETAILS'>('MOSAIC');
   const [chartProduct, setChartProduct] = useState<{ id: string; title: string } | null>(null);
   const [preparingId, setPreparingId] = useState<string | null>(null);
+  const [busyActionId, setBusyActionId] = useState<string | null>(null);
   const [prepareNotice, setPrepareNotice] = useState<string | null>(null);
   const [batchProgress, setBatchProgress] = useState<{
     running: boolean;
@@ -68,6 +69,79 @@ export default function CreatorProductsPage() {
       setError(err instanceof Error ? err.message : 'Erro ao preparar produto');
     } finally {
       setPreparingId(null);
+    }
+  }
+
+  async function handleToggleStoreVisibility(
+    productId: string,
+    productTitle: string,
+    currentStatus: string
+  ) {
+    const removing = currentStatus === 'PUBLISHED';
+    if (
+      removing &&
+      !confirm(
+        `Remover "${productTitle}" da loja pública?\n\nEle deixará de aparecer no HotPlace para novos clientes, mas os compradores atuais mantêm o acesso e você poderá republicá-lo quando quiser.`
+      )
+    ) {
+      return;
+    }
+
+    setBusyActionId(productId);
+    setError(null);
+    setPrepareNotice(null);
+    const nextStatus = removing ? 'SUSPENDED' : 'PUBLISHED';
+
+    try {
+      const res = await fetch(`/api/v1/products/${productId}/status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Erro ao atualizar estado na loja');
+
+      setProducts((prev) =>
+        prev.map((item) => (item.id === productId ? { ...item, status: nextStatus } : item))
+      );
+      setPrepareNotice(
+        removing
+          ? `📦 "${productTitle}" foi removido da loja pública (pausado).`
+          : `🚀 "${productTitle}" foi publicado novamente na loja!`
+      );
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao alterar visibilidade na loja');
+    } finally {
+      setBusyActionId(null);
+    }
+  }
+
+  async function handleDeleteProduct(productId: string, productTitle: string) {
+    if (
+      !confirm(
+        `Tem a certeza que deseja APAGAR DEFINITIVAMENTE "${productTitle}"?\n\nEsta ação elimina o produto e não pode ser desfeita. (Produtos com vendas ativas não podem ser apagados, apenas removidos da loja.)`
+      )
+    ) {
+      return;
+    }
+
+    setBusyActionId(productId);
+    setError(null);
+    setPrepareNotice(null);
+
+    try {
+      const res = await fetch(`/api/v1/products/${productId}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Não foi possível apagar o produto');
+
+      setProducts((prev) => prev.filter((item) => item.id !== productId));
+      setPrepareNotice(data.message || `🗑️ "${productTitle}" apagado definitivamente.`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao apagar produto');
+    } finally {
+      setBusyActionId(null);
     }
   }
 
@@ -374,6 +448,40 @@ export default function CreatorProductsPage() {
                     </Link>
                   </div>
 
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {p.status === 'PUBLISHED' ? (
+                      <button
+                        type="button"
+                        disabled={busyActionId === p.id}
+                        onClick={() => handleToggleStoreVisibility(p.id, safeTitle, p.status)}
+                        className="w-full py-1.5 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-800 dark:text-amber-300 text-[11px] font-bold transition disabled:opacity-50"
+                      >
+                        {busyActionId === p.id ? '...' : '📦 Remover da Loja'}
+                      </button>
+                    ) : p.status !== 'ARCHIVED' ? (
+                      <button
+                        type="button"
+                        disabled={busyActionId === p.id}
+                        onClick={() => handleToggleStoreVisibility(p.id, safeTitle, p.status)}
+                        className="w-full py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold transition disabled:opacity-50"
+                      >
+                        {busyActionId === p.id ? '...' : '🚀 Publicar na Loja'}
+                      </button>
+                    ) : (
+                      <span className="w-full py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 text-center text-[11px] font-bold text-slate-400">
+                        📦 Arquivado
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      disabled={busyActionId === p.id}
+                      onClick={() => handleDeleteProduct(p.id, safeTitle)}
+                      className="w-full py-1.5 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-600 hover:text-white text-rose-700 dark:text-rose-300 text-[11px] font-bold transition disabled:opacity-50"
+                    >
+                      {busyActionId === p.id ? '...' : '🗑️ Apagar'}
+                    </button>
+                  </div>
+
                   <div className="flex items-center justify-between text-[11px] font-semibold gap-1.5 flex-wrap pt-1">
                     <Link href={`/dashboard/products/${p.id}/ai-studio`} className="text-indigo-600 hover:underline">
                       🤖 Estúdio IA
@@ -497,6 +605,33 @@ export default function CreatorProductsPage() {
                           >
                             🌐 Página
                           </Link>
+                          {p.status === 'PUBLISHED' ? (
+                            <button
+                              type="button"
+                              disabled={busyActionId === p.id}
+                              onClick={() => handleToggleStoreVisibility(p.id, safeTitle, p.status)}
+                              className="px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 font-bold hover:bg-amber-100 disabled:opacity-50"
+                            >
+                              📦 Remover da Loja
+                            </button>
+                          ) : p.status !== 'ARCHIVED' ? (
+                            <button
+                              type="button"
+                              disabled={busyActionId === p.id}
+                              onClick={() => handleToggleStoreVisibility(p.id, safeTitle, p.status)}
+                              className="px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 font-bold hover:bg-emerald-100 disabled:opacity-50"
+                            >
+                              🚀 Publicar
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            disabled={busyActionId === p.id}
+                            onClick={() => handleDeleteProduct(p.id, safeTitle)}
+                            className="px-2.5 py-1.5 rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 font-bold hover:bg-rose-600 hover:text-white disabled:opacity-50"
+                          >
+                            🗑️ Apagar
+                          </button>
                         </div>
                       </td>
                     </tr>

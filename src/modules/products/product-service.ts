@@ -147,14 +147,25 @@ export class ProductService {
     // Verify valid state machine transition
     ProductStateMachine.transition(existing.status, nextStatus);
 
+    // Ownership defense: only owner or admin/compliance can transition product status
+    if (
+      existing.creator_id !== actorId &&
+      !roles.includes('ADMIN') &&
+      !roles.includes('SUPER_ADMIN') &&
+      !roles.includes('COMPLIANCE')
+    ) {
+      throw new Error('ACCESS_DENIED: Não tem permissão para alterar o estado deste produto');
+    }
+
     // Permission enforcement:
     // Publishing requires 'product:publish'
     if (nextStatus === 'PUBLISHED') {
       RBACManager.assertPermission(roles, 'product:publish');
     }
 
-    // Suspending requires 'product:suspend_any'
-    if (nextStatus === 'SUSPENDED') {
+    // Suspending another creator's product requires 'product:suspend_any';
+    // owners may pause/remove their own published product from the store.
+    if (nextStatus === 'SUSPENDED' && existing.creator_id !== actorId) {
       RBACManager.assertPermission(roles, 'product:suspend_any');
     }
 

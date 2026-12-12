@@ -32,14 +32,37 @@ export async function POST(
     const productService = new ProductService(supabase);
     const requestId = crypto.randomUUID();
 
-    const updated = await productService.transitionStatus({
-      actorId: session.id,
-      roles: session.roles,
-      productId: id,
-      nextStatus: parsed.data.status,
-      reason: parsed.data.reason,
-      requestId,
-    });
+    let updated;
+    if (parsed.data.status === 'PUBLISHED') {
+      const current = await productService.getProductById(id);
+      if (current?.status === 'DRAFT') {
+        await productService.transitionStatus({
+          actorId: session.id,
+          roles: session.roles,
+          productId: id,
+          nextStatus: 'UNDER_REVIEW',
+          reason: parsed.data.reason,
+          requestId,
+        });
+      }
+      updated = await productService.transitionStatus({
+        actorId: session.id,
+        roles: session.roles,
+        productId: id,
+        nextStatus: 'PUBLISHED',
+        reason: parsed.data.reason,
+        requestId,
+      });
+    } else {
+      updated = await productService.transitionStatus({
+        actorId: session.id,
+        roles: session.roles,
+        productId: id,
+        nextStatus: parsed.data.status,
+        reason: parsed.data.reason,
+        requestId,
+      });
+    }
 
     return NextResponse.json({ success: true, product: updated });
   } catch (err: unknown) {

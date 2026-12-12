@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import FileDropzone from '@/components/storage/FileDropzone';
 
 interface ProductData {
@@ -33,6 +33,7 @@ interface OfferItem {
 
 export default function EditProductPage() {
   const params = useParams();
+  const router = useRouter();
   const productId = String(params?.id || '');
 
   const [product, setProduct] = useState<ProductData | null>(null);
@@ -55,6 +56,7 @@ export default function EditProductPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [isCreatingOffer, setIsCreatingOffer] = useState(false);
   const [isChangingStatus, setIsChangingStatus] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -165,14 +167,18 @@ export default function EditProductPage() {
     }
   }
 
-  async function handleTransitionStatus(nextStatus: 'PUBLISHED' | 'UNDER_REVIEW' | 'ARCHIVED' | 'DRAFT') {
+  async function handleTransitionStatus(
+    nextStatus: 'PUBLISHED' | 'UNDER_REVIEW' | 'SUSPENDED' | 'ARCHIVED' | 'DRAFT'
+  ) {
     const label =
       nextStatus === 'PUBLISHED'
         ? 'PUBLICAR este produto no Marketplace'
         : nextStatus === 'UNDER_REVIEW'
         ? 'ENVIAR este produto para revisão'
+        : nextStatus === 'SUSPENDED'
+        ? 'REMOVER este produto da loja pública (pausar vendas, reversível)'
         : nextStatus === 'ARCHIVED'
-        ? 'ARQUIVAR este produto'
+        ? 'ARQUIVAR definitivamente este produto'
         : 'voltar para RASCUNHO';
 
     if (!confirm(`Confirmar: deseja ${label}?`)) return;
@@ -191,11 +197,42 @@ export default function EditProductPage() {
       if (!res.ok) throw new Error(data.error || 'Falha ao alterar estado do produto');
 
       setProduct(data.product);
-      setSuccess(`🚀 Estado do produto atualizado para ${nextStatus}!`);
+      setSuccess(
+        nextStatus === 'SUSPENDED'
+          ? '📦 Produto removido da loja pública! Pode republicá-lo quando quiser.'
+          : `🚀 Estado do produto atualizado para ${nextStatus}!`
+      );
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erro ao alterar estado');
     } finally {
       setIsChangingStatus(false);
+    }
+  }
+
+  async function handleDeleteProduct() {
+    if (
+      !confirm(
+        `Tem a certeza que deseja APAGAR DEFINITIVAMENTE "${product?.title || 'este produto'}"?\n\nEsta ação não pode ser desfeita.`
+      )
+    ) {
+      return;
+    }
+
+    setIsDeleting(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const res = await fetch(`/api/v1/products/${productId}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Não foi possível apagar o produto');
+
+      router.push('/dashboard/products');
+      router.refresh();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao apagar produto');
+      setIsDeleting(false);
     }
   }
 
@@ -268,10 +305,10 @@ export default function EditProductPage() {
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          {product.status !== 'PUBLISHED' && (
+          {product.status !== 'PUBLISHED' && product.status !== 'ARCHIVED' && (
             <button
               type="button"
-              disabled={isChangingStatus}
+              disabled={isChangingStatus || isDeleting}
               onClick={() => handleTransitionStatus('PUBLISHED')}
               className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow transition disabled:opacity-50"
             >
@@ -281,7 +318,7 @@ export default function EditProductPage() {
           {product.status === 'DRAFT' && (
             <button
               type="button"
-              disabled={isChangingStatus}
+              disabled={isChangingStatus || isDeleting}
               onClick={() => handleTransitionStatus('UNDER_REVIEW')}
               className="px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition disabled:opacity-50"
             >
@@ -289,15 +326,33 @@ export default function EditProductPage() {
             </button>
           )}
           {product.status === 'PUBLISHED' && (
-            <button
-              type="button"
-              disabled={isChangingStatus}
-              onClick={() => handleTransitionStatus('ARCHIVED')}
-              className="px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50"
-            >
-              📦 Arquivar
-            </button>
+            <>
+              <button
+                type="button"
+                disabled={isChangingStatus || isDeleting}
+                onClick={() => handleTransitionStatus('SUSPENDED')}
+                className="px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition disabled:opacity-50"
+              >
+                📦 Remover da Loja
+              </button>
+              <button
+                type="button"
+                disabled={isChangingStatus || isDeleting}
+                onClick={() => handleTransitionStatus('ARCHIVED')}
+                className="px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition disabled:opacity-50"
+              >
+                🗃️ Arquivar
+              </button>
+            </>
           )}
+          <button
+            type="button"
+            disabled={isChangingStatus || isDeleting}
+            onClick={handleDeleteProduct}
+            className="px-3.5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow transition disabled:opacity-50"
+          >
+            {isDeleting ? 'Apagando...' : '🗑️ Apagar Produto'}
+          </button>
         </div>
       </div>
 

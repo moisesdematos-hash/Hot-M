@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
+import { createAdminSupabaseClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import { ProductService } from '@/modules/products/product-service';
 import { updateProductSchema } from '@/modules/products/schemas';
@@ -64,6 +65,89 @@ export async function PUT(
     return NextResponse.json({ success: true, product: updated });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Falha ao atualizar produto';
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await context.params;
+    const supabase = await createServerSupabaseClient();
+    const authService = new AuthService(supabase);
+    const session = await authService.getCurrentSession();
+
+    if (!session) {
+      return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
+    }
+
+    const admin = createAdminSupabaseClient();
+    const { data: product, error: prodErr } = await admin
+      .from('products')
+      .select('id, title, creator_id, status')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (prodErr || !product) {
+      return NextResponse.json({ error: 'Produto não encontrado' }, { status: 404 });
+    }
+
+    const isAdmin = session.roles.some((r) => r === 'ADMIN' || r === 'SUPER_ADMIN');
+    if (product.creator_id !== session.id && !isAdmin) {
+      return NextResponse.json(
+        { error: 'Acesso negado: não tem permissão para apagar este produto.' },
+        { status: 403 }
+      );
+    }
+
+    // Safety check: block deletion if buyers already purchased or hold entitlements
+    const [{ data: entRows }, { data: itemRows }] = await Promise.all([
+      admin.from('entitlements').select('id').eq('product_id', id).limit(1),
+      admin.from('order_items').select('id').eq('product_id', id).limit(1),
+    ]);
+
+    if ((entRows && entRows.length > 0) || (itemRows && itemRows.length > 0)) {
+      return NextResponse.json(
+        {
+          error:
+            'Este produto já possui vendas ou alunos ativos e não pode ser apagado definitivamente. Use "Remover da Loja" para ocultá-lo da vitrine.',
+        },
+        { status: 409 }
+      );
+    }
+
+    let { error: delErr } = await admin.from('products').delete().eq('id', id);
+
+    if (delErr) {
+      // Clean non-financial child tables that may not have ON DELETE CASCADE and retry
+      const childTables = ['sales_pages', 'affiliate_programs', 'coupons', 'offers', 'courses'];
+      for (const table of childTables) {
+        try {
+          await admin.from(table).delete().eq('product_id', id);
+        } catch {
+          // ignore if table/column does not apply
+        }
+      }
+      const retry = await admin.from('products').delete().eq('id', id);
+      delErr = retry.error;
+    }
+
+    if (delErr) {
+      return NextResponse.json(
+        { error: `Não foi possível apagar o produto: ${delErr.message}` },
+        { status: 400 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      deletedId: id,
+      message: `Produto "${product.title}" apagado definitivamente.`,
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Erro ao apagar produto';
     return NextResponse.json({ error: message }, { status: 400 });
   }
 }
