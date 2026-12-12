@@ -30,7 +30,16 @@ export default function LoginPage() {
         throw new Error(data.error || 'Falha ao autenticar');
       }
 
-      router.push('/dashboard');
+      const nextParam =
+        typeof window !== 'undefined'
+          ? new URLSearchParams(window.location.search).get('next')
+          : null;
+      const safeNext =
+        nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')
+          ? nextParam
+          : '/dashboard';
+
+      router.push(safeNext);
       router.refresh();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erro inesperado');
