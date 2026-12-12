@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+
+export const maxDuration = 60;
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
 import { createAdminSupabaseClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';

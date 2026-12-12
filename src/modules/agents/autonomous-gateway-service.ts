@@ -489,11 +489,37 @@ export async function executeAutonomousTool(params: {
         authorName: principal.fullName,
         chaptersCount,
         minWordsPerChapter: 1500,
-        outlineOnly: false,
+        outlineOnly: true,
       });
+
+      const deepChapters = await Promise.all(
+        ebook.chapters.map(async (ch) => {
+          try {
+            const written = await WhiteboardService.generateEbookChapter({
+              bookTitle: ebook.title,
+              topic,
+              targetAudience,
+              chapterNumber: ch.number,
+              totalChapters: ebook.chapters.length,
+              chapterTitle: ch.title,
+              chapterFocus: ch.focus || ch.title,
+              minWordsPerChapter: 1500,
+            });
+            return {
+              ...ch,
+              content: written.content || ch.content,
+              keyTakeaways: written.keyTakeaways.length > 0 ? written.keyTakeaways : ch.keyTakeaways,
+              wordCount: written.wordCount,
+            };
+          } catch {
+            return ch;
+          }
+        })
+      );
 
       const htmlDoc = renderPublishedEbookHtml({
         ...ebook,
+        chapters: deepChapters,
         coverImageUrl: created.product.cover_image_url || ebook.coverImageUrl,
       });
 

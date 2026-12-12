@@ -30,11 +30,41 @@ interface EbookEditorialReaderProps {
   marketingKit: Marketing360Kit | null;
   onExpandChapter: (chapterNumber: number) => void;
   onReviewChapter: (chapterNumber: number) => void;
+  onRegenerateChapter?: (chapterNumber: number) => void;
   onUpdateChapterContent: (chapterNumber: number, newContent: string) => void;
+  onUpdateChapterImage?: (chapterNumber: number, newImageUrl: string) => void;
   onSaveEbook: () => void;
   onPublishAssetToProduct: () => void;
   onGenerateMarketingKit: () => void;
   onApplyKitToSalesPage: () => void;
+}
+
+function renderInlineMarkdown(text: string): React.ReactNode {
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*\n]+\*|`[^`\n]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-bold text-slate-900">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return (
+        <em key={idx} className="italic">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code key={idx} className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 text-xs font-mono">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
 }
 
 function renderRichEditorialContent(content: string): React.ReactNode[] {
@@ -120,18 +150,70 @@ function renderRichEditorialContent(content: string): React.ReactNode[] {
           key={`call-${i}`}
           className={`my-3 p-4 rounded-r-xl border-l-4 text-xs sm:text-sm leading-relaxed font-medium ${boxStyle}`}
         >
-          {clean}
+          {renderInlineMarkdown(clean)}
         </div>
       );
       i++;
       continue;
     }
 
+    // Horizontal rule
+    if (/^[-*_]{3,}$/.test(line)) {
+      blocks.push(<hr key={`hr-${i}`} className="my-4 border-slate-200" />);
+      i++;
+      continue;
+    }
+
+    // Unordered bullet list (- / * / •)
+    if (/^([-*•])\s+/.test(line)) {
+      const items: string[] = [];
+      const startIdx = i;
+      while (i < lines.length && /^([-*•])\s+/.test(lines[i]!.trim())) {
+        items.push(lines[i]!.trim().replace(/^([-*•])\s+/, ''));
+        i++;
+      }
+      blocks.push(
+        <ul key={`ul-${startIdx}`} className="list-disc pl-6 space-y-1.5 text-sm text-slate-700 leading-relaxed my-2">
+          {items.map((item, idx) => (
+            <li key={idx}>{renderInlineMarkdown(item)}</li>
+          ))}
+        </ul>
+      );
+      continue;
+    }
+
+    // Ordered numbered list (1. / 2) )
+    if (/^\d+[.)]\s+/.test(line)) {
+      const items: string[] = [];
+      const startIdx = i;
+      while (i < lines.length && /^\d+[.)]\s+/.test(lines[i]!.trim())) {
+        items.push(lines[i]!.trim().replace(/^\d+[.)]\s+/, ''));
+        i++;
+      }
+      blocks.push(
+        <ol key={`ol-${startIdx}`} className="list-decimal pl-6 space-y-2 text-sm text-slate-700 leading-relaxed my-2">
+          {items.map((item, idx) => (
+            <li key={idx}>{renderInlineMarkdown(item)}</li>
+          ))}
+        </ol>
+      );
+      continue;
+    }
+
     // Headings
+    if (line.startsWith('#### ')) {
+      blocks.push(
+        <h6 key={`h4-${i}`} className="text-xs font-extrabold uppercase tracking-wide text-slate-700 pt-2">
+          {renderInlineMarkdown(line.replace(/^####\s+/, ''))}
+        </h6>
+      );
+      i++;
+      continue;
+    }
     if (line.startsWith('### ')) {
       blocks.push(
         <h5 key={`h3-${i}`} className="text-sm font-extrabold text-slate-800 pt-3">
-          {line.replace(/^###\s+/, '')}
+          {renderInlineMarkdown(line.replace(/^###\s+/, ''))}
         </h5>
       );
       i++;
@@ -143,7 +225,7 @@ function renderRichEditorialContent(content: string): React.ReactNode[] {
           key={`h2-${i}`}
           className="text-base font-black text-slate-900 pt-4 pb-1 border-b border-slate-200"
         >
-          {line.replace(/^##\s+/, '')}
+          {renderInlineMarkdown(line.replace(/^##\s+/, ''))}
         </h4>
       );
       i++;
@@ -153,7 +235,7 @@ function renderRichEditorialContent(content: string): React.ReactNode[] {
     // Regular paragraph
     blocks.push(
       <p key={`p-${i}`} className="text-sm text-slate-700 leading-relaxed">
-        {line}
+        {renderInlineMarkdown(line)}
       </p>
     );
     i++;
@@ -186,7 +268,9 @@ export default function EbookEditorialReader({
   marketingKit,
   onExpandChapter,
   onReviewChapter,
+  onRegenerateChapter,
   onUpdateChapterContent,
+  onUpdateChapterImage,
   onSaveEbook,
   onPublishAssetToProduct,
   onGenerateMarketingKit,
@@ -206,7 +290,6 @@ export default function EbookEditorialReader({
 
   const coverGradient = COVER_GRADIENTS[ebook.coverTheme || 'ORANGE'] || COVER_GRADIENTS.ORANGE;
   const coverPhotoUrl = ebook.coverImageUrl || resolveRealisticEbookImage(ebook.title, 0);
-  const topicPhotoAlts = getTopicPhotoAlternatives(ebook.title);
 
   function copyText(id: string, text: string) {
     void navigator.clipboard.writeText(text);
@@ -546,6 +629,18 @@ export default function EbookEditorialReader({
                         </button>
                       </>
                     )}
+
+                    {onRegenerateChapter && (
+                      <button
+                        type="button"
+                        disabled={expandingChapterNum === ch.number || isGenerating}
+                        onClick={() => onRegenerateChapter(ch.number)}
+                        className="px-2.5 py-1 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 text-[11px] font-bold disabled:opacity-50"
+                        title="Reescrever apenas este capítulo do zero"
+                      >
+                        🔄 Reescrever Cap.
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -554,7 +649,7 @@ export default function EbookEditorialReader({
                   <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2.5 print:hidden">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-black text-amber-900">
-                        🖼️ Escolher outra fotografia realista ou colar URL própria
+                        🖼️ Escolher outra fotografia realista ou colar URL própria (guardada na publicação)
                       </span>
                       <button
                         type="button"
@@ -565,27 +660,34 @@ export default function EbookEditorialReader({
                       </button>
                     </div>
                     <div className="flex gap-2 overflow-x-auto pb-1">
-                      {topicPhotoAlts.map((url, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => setCustomImages((prev) => ({ ...prev, [ch.number]: url }))}
-                          className={`shrink-0 w-24 h-16 rounded-lg overflow-hidden border-2 transition ${
-                            chapterPhoto === url ? 'border-orange-600 ring-2 ring-orange-400/40' : 'border-slate-200'
-                          }`}
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={url} alt="" className="w-full h-full object-cover" />
-                        </button>
-                      ))}
+                      {getTopicPhotoAlternatives(`${ch.title} ${ch.imageKeywords || ''} ${ebook.title}`).map(
+                        (url, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => {
+                              setCustomImages((prev) => ({ ...prev, [ch.number]: url }));
+                              onUpdateChapterImage?.(ch.number, url);
+                            }}
+                            className={`shrink-0 w-24 h-16 rounded-lg overflow-hidden border-2 transition ${
+                              chapterPhoto === url ? 'border-orange-600 ring-2 ring-orange-400/40' : 'border-slate-200'
+                            }`}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={url} alt="" className="w-full h-full object-cover" />
+                          </button>
+                        )
+                      )}
                     </div>
                     <input
                       type="url"
                       placeholder="Ou cole o link de uma foto própria (https://...)"
-                      value={customImages[ch.number] || ''}
-                      onChange={(e) =>
-                        setCustomImages((prev) => ({ ...prev, [ch.number]: e.target.value }))
-                      }
+                      value={customImages[ch.number] ?? ch.imageUrl ?? ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setCustomImages((prev) => ({ ...prev, [ch.number]: val }));
+                        onUpdateChapterImage?.(ch.number, val);
+                      }}
                       className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
                     />
                   </div>
@@ -597,7 +699,7 @@ export default function EbookEditorialReader({
                   <img
                     src={chapterPhoto}
                     alt={ch.title}
-                    loading="lazy"
+                    loading="eager"
                     onError={(e) => {
                       e.currentTarget.style.display = 'none';
                     }}

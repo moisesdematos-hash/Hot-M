@@ -306,51 +306,78 @@ export default function WhiteboardHubPanel({
       };
       setEbook(draftBook);
 
-      // Step 2: Write each chapter deeply (>= 1500 words) with Anti-Repetition Memory
+      // Step 2: Write each chapter deeply (>= 1500 words) with Anti-Repetition Memory + Automatic Retry
       const completedChapters = [...draftBook.chapters];
       const memoryLog: string[] = [];
+      const failedChapterNums: number[] = [];
 
       for (let i = 0; i < completedChapters.length; i++) {
         const ch = completedChapters[i]!;
-        setEbookProgress(
-          `2/2 — A redigir Capítulo ${ch.number} de ${completedChapters.length}: "${ch.title}" (meta: ≥ ${safeMinWords.toLocaleString('pt-AO')} palavras • Memória Anti-Repetição ativa)...`
-        );
+        let chData: { content?: string; keyTakeaways?: string[]; wordCount?: number } | null = null;
+        let lastChErr = '';
 
-        const chRes = await fetch('/api/v1/ai-studio/ebook/chapter', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            bookTitle: draftBook.title,
-            topic: topic.trim() || productTitle,
-            targetAudience,
-            chapterNumber: ch.number,
-            totalChapters: completedChapters.length,
-            chapterTitle: ch.title,
-            chapterFocus: ch.focus || ch.title,
-            minWordsPerChapter: safeMinWords,
-            language,
-            tone,
-            marketPreset,
-            previousChaptersSummary: memoryLog.join('\n'),
-            producerKnowledge: producerKnowledge.trim() || undefined,
-          }),
-        });
-        const chData = await chRes.json();
-        if (!chRes.ok) throw new Error(chData.error || `Erro ao redigir Capítulo ${ch.number}`);
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          setEbookProgress(
+            `2/2 — A redigir Capítulo ${ch.number} de ${completedChapters.length}: "${ch.title}"${
+              attempt > 1 ? ' (nova tentativa automática...)' : ''
+            } (meta: ≥ ${safeMinWords.toLocaleString('pt-AO')} palavras)...`
+          );
 
-        const updatedChapter = {
-          ...ch,
-          content: chData.content || ch.content,
-          keyTakeaways:
-            Array.isArray(chData.keyTakeaways) && chData.keyTakeaways.length > 0
-              ? chData.keyTakeaways
-              : ch.keyTakeaways,
-          wordCount: chData.wordCount || 0,
-        };
-        completedChapters[i] = updatedChapter;
-        memoryLog.push(
-          `Cap. ${ch.number} (${ch.title}): ${(updatedChapter.keyTakeaways || []).join('; ')}`
-        );
+          try {
+            const chRes = await fetch('/api/v1/ai-studio/ebook/chapter', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                bookTitle: draftBook.title,
+                topic: topic.trim() || productTitle,
+                targetAudience,
+                chapterNumber: ch.number,
+                totalChapters: completedChapters.length,
+                chapterTitle: ch.title,
+                chapterFocus: ch.focus || ch.title,
+                minWordsPerChapter: safeMinWords,
+                language,
+                tone,
+                marketPreset,
+                previousChaptersSummary: memoryLog.join('\n'),
+                producerKnowledge: producerKnowledge.trim() || undefined,
+              }),
+            });
+            const parsedCh = await chRes.json().catch(() => ({}));
+            if (chRes.ok && parsedCh?.content) {
+              chData = parsedCh;
+              break;
+            }
+            lastChErr = parsedCh?.error || `HTTP ${chRes.status}`;
+            if (chRes.status === 402) break; // Stop retrying if out of credits
+          } catch (chErr: unknown) {
+            lastChErr = chErr instanceof Error ? chErr.message : 'Falha de rede';
+          }
+        }
+
+        if (!chData) {
+          failedChapterNums.push(ch.number);
+          completedChapters[i] = {
+            ...ch,
+            content:
+              ch.content ||
+              `> ⚠️ O Capítulo ${ch.number} encontrou uma falha temporária (${lastChErr}). Clique em "🔄 Reescrever Cap." acima para gerar apenas este capítulo sem perder os restantes.`,
+          };
+        } else {
+          const updatedChapter = {
+            ...ch,
+            content: chData.content || ch.content,
+            keyTakeaways:
+              Array.isArray(chData.keyTakeaways) && chData.keyTakeaways.length > 0
+                ? chData.keyTakeaways
+                : ch.keyTakeaways,
+            wordCount: chData.wordCount || 0,
+          };
+          completedChapters[i] = updatedChapter;
+          memoryLog.push(
+            `Cap. ${ch.number} (${ch.title}): ${(updatedChapter.keyTakeaways || []).join('; ')}`
+          );
+        }
 
         setEbook({
           ...draftBook,
@@ -363,6 +390,11 @@ export default function WhiteboardHubPanel({
         chapters: [...completedChapters],
       };
       await saveEbookToSupabase(finalBook, null);
+      if (failedChapterNums.length > 0) {
+        setError(
+          `Livro guardado com sucesso, mas o(s) capítulo(s) ${failedChapterNums.join(', ')} falharam temporariamente. Use o botão "🔄 Reescrever Cap." em cada um deles.`
+        );
+      }
 
       const totalWords = completedChapters.reduce((acc, c) => acc + (c.wordCount || 0), 0);
       setSuccess(
@@ -850,7 +882,64 @@ export default function WhiteboardHubPanel({
             marketingKit={marketingKit}
             onExpandChapter={handleExpandEbookChapter}
             onReviewChapter={handleReviewEbookChapter}
+            onRegenerateChapter={async (chapterNumber) => {
+              if (!ebook) return;
+              const target = ebook.chapters.find((c) => c.number === chapterNumber);
+              if (!target) return;
+              setExpandingChapterNum(chapterNumber);
+              setError(null);
+              try {
+                const res = await fetch('/api/v1/ai-studio/ebook/chapter', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    bookTitle: ebook.title,
+                    topic: topic.trim() || productTitle,
+                    targetAudience,
+                    chapterNumber: target.number,
+                    totalChapters: ebook.chapters.length,
+                    chapterTitle: target.title,
+                    chapterFocus: target.focus || target.title,
+                    minWordsPerChapter: Math.max(1500, Number(ebookMinWords) || 1500),
+                    language,
+                    tone,
+                    marketPreset,
+                    producerKnowledge: producerKnowledge.trim() || undefined,
+                  }),
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Erro ao reescrever capítulo');
+                const nextChapters = ebook.chapters.map((c) =>
+                  c.number === chapterNumber
+                    ? {
+                        ...c,
+                        content: data.content || c.content,
+                        keyTakeaways:
+                          Array.isArray(data.keyTakeaways) && data.keyTakeaways.length > 0
+                            ? data.keyTakeaways
+                            : c.keyTakeaways,
+                        wordCount: data.wordCount || c.wordCount,
+                      }
+                    : c
+                );
+                const updatedBook = { ...ebook, chapters: nextChapters };
+                setEbook(updatedBook);
+                await saveEbookToSupabase(updatedBook, savedEbookProjectId);
+                setSuccess(`🔄 Capítulo ${chapterNumber} reescrito e guardado com sucesso!`);
+              } catch (err: unknown) {
+                setError(err instanceof Error ? err.message : 'Erro ao reescrever capítulo');
+              } finally {
+                setExpandingChapterNum(null);
+              }
+            }}
             onUpdateChapterContent={handleUpdateChapterContent}
+            onUpdateChapterImage={(chapterNumber, newImageUrl) => {
+              if (!ebook) return;
+              const nextChapters = ebook.chapters.map((c) =>
+                c.number === chapterNumber ? { ...c, imageUrl: newImageUrl } : c
+              );
+              setEbook({ ...ebook, chapters: nextChapters });
+            }}
             onSaveEbook={() => {
               if (ebook) void saveEbookToSupabase(ebook, savedEbookProjectId);
             }}

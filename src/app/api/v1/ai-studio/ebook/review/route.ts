@@ -1,11 +1,15 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
+import { createAdminSupabaseClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import {
   MarketPresetEnum,
   WhiteboardService,
 } from '@/modules/ai-studio/whiteboard-service';
+import { AiCreditsService } from '@/modules/ai-studio/ai-credits-service';
+
+export const maxDuration = 60;
 
 const reviewSchema = z.object({
   bookTitle: z.string().min(2).max(200),
@@ -31,8 +35,30 @@ export async function POST(request: Request) {
       );
     }
 
+    const adminClient = createAdminSupabaseClient();
+    const creditCheck = await AiCreditsService.consumeCredits({
+      supabase: adminClient,
+      userId: session.id,
+      roles: session.roles,
+      operation: 'REVIEW_OR_EXPAND',
+      metadata: { bookTitle: parsed.data.bookTitle, chapterTitle: parsed.data.chapterTitle },
+    });
+    if (!creditCheck.allowed) {
+      return NextResponse.json(
+        {
+          error: creditCheck.error || 'Créditos IA insuficientes para revisão editorial',
+          remainingCredits: creditCheck.remainingCredits,
+        },
+        { status: 402 }
+      );
+    }
+
     const result = await WhiteboardService.reviewAndPolishChapter(parsed.data);
-    return NextResponse.json({ success: true, ...result });
+    return NextResponse.json({
+      success: true,
+      remainingCredits: creditCheck.remainingCredits,
+      ...result,
+    });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Erro na revisão editorial';
     return NextResponse.json({ error: message }, { status: 400 });

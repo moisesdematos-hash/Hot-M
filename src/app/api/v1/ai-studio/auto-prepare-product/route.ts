@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { inferTopicDefaults } from '@/modules/ai-studio/topic-defaults';
+
+export const maxDuration = 60;
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
 import { createAdminSupabaseClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
@@ -145,18 +148,49 @@ export async function POST(request: Request) {
       });
       htmlDoc = TemplateAgentBuilderService.renderBuilderDeliverableHtml(tplPkg);
     } else {
-      const ebook = await WhiteboardService.generateEbookFromContent({
+      const defaults = inferTopicDefaults(product.title);
+      const draftEbook = await WhiteboardService.generateEbookFromContent({
         title: product.title,
         topic: product.title,
-        targetAudience: 'Clientes e alunos HOT-M em Angola e CPLP',
+        targetAudience: defaults.targetAudience,
+        tone: defaults.tone,
         authorName: session.fullName || 'HOT-M Academy',
         chaptersCount: 4,
         minWordsPerChapter: 1500,
-        outlineOnly: false,
+        outlineOnly: true,
       });
+
+      // Write all chapters deeply in parallel so 1-Click e-books match E-book Builder quality within timeout
+      const enrichedChapters = await Promise.all(
+        draftEbook.chapters.map(async (ch) => {
+          try {
+            const written = await WhiteboardService.generateEbookChapter({
+              bookTitle: draftEbook.title,
+              topic: product.title,
+              targetAudience: defaults.targetAudience,
+              tone: defaults.tone,
+              chapterNumber: ch.number,
+              totalChapters: draftEbook.chapters.length,
+              chapterTitle: ch.title,
+              chapterFocus: ch.focus || ch.title,
+              minWordsPerChapter: 1500,
+            });
+            return {
+              ...ch,
+              content: written.content || ch.content,
+              keyTakeaways: written.keyTakeaways.length > 0 ? written.keyTakeaways : ch.keyTakeaways,
+              wordCount: written.wordCount,
+            };
+          } catch {
+            return ch;
+          }
+        })
+      );
+
       htmlDoc = renderPublishedEbookHtml({
-        ...ebook,
-        coverImageUrl: product.cover_image_url || ebook.coverImageUrl,
+        ...draftEbook,
+        chapters: enrichedChapters,
+        coverImageUrl: product.cover_image_url || draftEbook.coverImageUrl,
       });
     }
 

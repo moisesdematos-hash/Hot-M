@@ -87,4 +87,38 @@ describe('E-book Visuals Engine (Realistic Photos & SVG Charts)', () => {
     expect(html).toContain('<figure class="chart-box">');
     expect(html).toContain('<svg');
   });
+
+  it('renders bold, italic, bullet ingredients, numbered steps, and eager PDF images cleanly', () => {
+    const html = renderPublishedEbookHtml({
+      title: 'Receitas Clássicas',
+      subtitle: 'Livro Completo',
+      authorName: 'Chef Moisés',
+      coverTheme: 'ORANGE',
+      introduction: 'Introdução.',
+      chapters: [
+        {
+          number: 1,
+          title: 'Hambúrguer Artesanal',
+          content: [
+            '## Ingredientes',
+            '- **500g de carne bovina** moída',
+            '- *1 colher* de sal fino',
+            '### Modo de Preparo',
+            '1. **Aqueça a chapa** em lume alto.',
+            '2. Grelhe por 3 minutos de cada lado.',
+          ].join('\n'),
+          keyTakeaways: ['Não esmagar a carne'],
+        },
+      ],
+      quiz: [],
+      glossary: [],
+    });
+
+    expect(html).toContain('<strong>500g de carne bovina</strong>');
+    expect(html).toContain('<em>1 colher</em>');
+    expect(html).toContain('<ul ');
+    expect(html).toContain('<ol ');
+    expect(html).toContain('loading="eager"');
+    expect(html).not.toContain('**500g');
+  });
 });

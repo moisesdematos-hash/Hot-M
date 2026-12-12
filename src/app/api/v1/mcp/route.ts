@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+
+export const maxDuration = 60;
 import { authenticateAgentApiKeyRequest } from '@/core/security/agent-api-keys';
 import {
   executeAutonomousTool,

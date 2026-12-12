@@ -745,6 +745,15 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
+function renderInlineMarkdownHtml(text: string): string {
+  const escaped = escapeHtml(text);
+  return escaped
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/__(.+?)__/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\n]+?)\*(?!\*)/g, '$1<em>$2</em>')
+    .replace(/`([^`\n]+?)`/g, '<code style="background:#f1f5f9;padding:1px 5px;border-radius:4px;font-size:0.9em;">$1</code>');
+}
+
 function renderChapterMarkdownHtml(content: string): string {
   const lines = content.split('\n');
   const out: string[] = [];
@@ -753,6 +762,13 @@ function renderChapterMarkdownHtml(content: string): string {
   while (i < lines.length) {
     const line = lines[i]!.trim();
     if (!line) {
+      i++;
+      continue;
+    }
+
+    // Horizontal rule
+    if (/^[-*_]{3,}$/.test(line)) {
+      out.push('<hr style="border:none;border-top:1px solid #e2e8f0;margin:18px 0;" />');
       i++;
       continue;
     }
@@ -773,31 +789,71 @@ function renderChapterMarkdownHtml(content: string): string {
         const body = rows.slice(1);
         out.push(
           `<div class="table-wrap"><table><thead><tr>${header
-            .map((c) => `<th>${escapeHtml(c)}</th>`)
+            .map((c) => `<th>${renderInlineMarkdownHtml(c)}</th>`)
             .join('')}</tr></thead><tbody>${body
-            .map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(c)}</td>`).join('')}</tr>`)
+            .map((r) => `<tr>${r.map((c) => `<td>${renderInlineMarkdownHtml(c)}</td>`).join('')}</tr>`)
             .join('')}</tbody></table></div>`
         );
       }
       continue;
     }
 
-    if (line.startsWith('## ')) {
-      out.push(`<h3>${escapeHtml(line.slice(3))}</h3>`);
+    // Unordered bullet list (- item, * item, • item)
+    if (/^([-*•])\s+/.test(line)) {
+      const items: string[] = [];
+      while (i < lines.length && /^([-*•])\s+/.test(lines[i]!.trim())) {
+        items.push(lines[i]!.trim().replace(/^([-*•])\s+/, ''));
+        i++;
+      }
+      out.push(
+        `<ul style="margin:10px 0 14px 20px;padding:0;line-height:1.7;">${items
+          .map((item) => `<li style="margin:4px 0;">${renderInlineMarkdownHtml(item)}</li>`)
+          .join('')}</ul>`
+      );
+      continue;
+    }
+
+    // Ordered numbered list (1. step, 2) step)
+    if (/^\d+[.)]\s+/.test(line)) {
+      const items: string[] = [];
+      while (i < lines.length && /^\d+[.)]\s+/.test(lines[i]!.trim())) {
+        items.push(lines[i]!.trim().replace(/^\d+[.)]\s+/, ''));
+        i++;
+      }
+      out.push(
+        `<ol style="margin:10px 0 14px 22px;padding:0;line-height:1.75;">${items
+          .map((item) => `<li style="margin:6px 0;">${renderInlineMarkdownHtml(item)}</li>`)
+          .join('')}</ol>`
+      );
+      continue;
+    }
+
+    if (line.startsWith('#### ')) {
+      out.push(`<h4 style="margin-top:16px;font-size:14px;">${renderInlineMarkdownHtml(line.slice(5))}</h4>`);
       i++;
       continue;
     }
     if (line.startsWith('### ')) {
-      out.push(`<h4>${escapeHtml(line.slice(4))}</h4>`);
+      out.push(`<h4>${renderInlineMarkdownHtml(line.slice(4))}</h4>`);
+      i++;
+      continue;
+    }
+    if (line.startsWith('## ')) {
+      out.push(`<h3>${renderInlineMarkdownHtml(line.slice(3))}</h3>`);
+      i++;
+      continue;
+    }
+    if (line.startsWith('# ')) {
+      out.push(`<h3>${renderInlineMarkdownHtml(line.slice(2))}</h3>`);
       i++;
       continue;
     }
     if (line.startsWith('>')) {
-      out.push(`<div class="callout">${escapeHtml(line.replace(/^>\s*/, ''))}</div>`);
+      out.push(`<div class="callout">${renderInlineMarkdownHtml(line.replace(/^>\s*/, ''))}</div>`);
       i++;
       continue;
     }
-    out.push(`<p>${escapeHtml(line)}</p>`);
+    out.push(`<p>${renderInlineMarkdownHtml(line)}</p>`);
     i++;
   }
 
@@ -840,7 +896,7 @@ export function renderPublishedEbookHtml(ebook: EbookVisualBook): string {
         <span class="badge">CAPÍTULO ${ch.number}</span>
         <h2>${escapeHtml(ch.title)}</h2>
         <figure class="chapter-photo">
-          <img src="${escapeHtml(chImage)}" alt="${escapeHtml(ch.title)}" loading="lazy" />
+          <img src="${escapeHtml(chImage)}" alt="${escapeHtml(ch.title)}" loading="eager" decoding="sync" />
           <figcaption>${escapeHtml(chCaption)}</figcaption>
         </figure>
         ${chartHtml}
