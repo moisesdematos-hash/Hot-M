@@ -13,6 +13,8 @@ export interface MarketplaceProduct {
   isSaas?: boolean;
   isBundle?: boolean;
   isFree?: boolean;
+  isTemplate?: boolean;
+  isAiAgent?: boolean;
   coverImageUrl: string;
   creatorName: string;
   creatorAvatar?: string;
@@ -330,6 +332,16 @@ export async function GET(request: Request) {
           const isSponsored = activeSponsoredIds.has(p.id);
           const isSaas =
             p.title.toLowerCase().includes('saas') || p.slug.toLowerCase().includes('saas');
+          const isTemplate =
+            p.title.toLowerCase().includes('[template') ||
+            p.slug.toLowerCase().startsWith('template-') ||
+            p.title.toLowerCase().includes('template') ||
+            p.title.toLowerCase().includes('planilha');
+          const isAiAgent =
+            p.title.toLowerCase().includes('[agente') ||
+            p.slug.toLowerCase().startsWith('agente-') ||
+            p.title.toLowerCase().includes('agente ia') ||
+            p.title.toLowerCase().includes('skills');
 
           const salesCount = salesAllMap.get(p.id) || 0;
           const sales30d = sales30dMap.get(p.id) || 0;
@@ -378,6 +390,8 @@ export async function GET(request: Request) {
             isSaas,
             isBundle,
             isFree,
+            isTemplate,
+            isAiAgent,
             coverImageUrl: p.cover_image_url || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=80',
             creatorName: profile?.full_name || 'Produtor HOT-M',
             temperature: computedTemp,
@@ -394,6 +408,10 @@ export async function GET(request: Request) {
               ? '🎁 GRÁTIS (0 KZ)'
               : isBundle
               ? '📦 COMBO ECONOMIA'
+              : isAiAgent
+              ? '🤖 AGENTE IA & SKILLS'
+              : isTemplate
+              ? '🧩 TEMPLATE PRONTO'
               : isSaas
               ? '🚀 SAAS ASSINATURA'
               : salesCount >= 5
@@ -442,7 +460,7 @@ export async function GET(request: Request) {
       allProducts = allProducts.filter((p) => p.category === category);
     }
 
-    // 3. Filtrar por tipo (suporta SAAS, BUNDLE e FREE!)
+    // 3. Filtrar por tipo (suporta SAAS, BUNDLE, FREE, TEMPLATE e AI_AGENT!)
     if (productType && productType !== 'ALL') {
       if (productType === 'SAAS') {
         allProducts = allProducts.filter((p) => Boolean(p.isSaas));
@@ -450,6 +468,10 @@ export async function GET(request: Request) {
         allProducts = allProducts.filter((p) => Boolean(p.isBundle));
       } else if (productType === 'FREE') {
         allProducts = allProducts.filter((p) => Boolean(p.isFree));
+      } else if (productType === 'TEMPLATE') {
+        allProducts = allProducts.filter((p) => Boolean(p.isTemplate));
+      } else if (productType === 'AI_AGENT') {
+        allProducts = allProducts.filter((p) => Boolean(p.isAiAgent));
       } else {
         allProducts = allProducts.filter((p) => p.productType === productType);
       }

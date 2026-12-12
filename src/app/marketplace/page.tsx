@@ -338,6 +338,8 @@ export default function HotplaceMarketplacePage() {
                 <option value="ALL">Todos os Formatos</option>
                 <option value="BUNDLE">📦 Combos / Pacotes (Economia)</option>
                 <option value="FREE">🎁 Grátis (0 Kz • Iscas)</option>
+                <option value="AI_AGENT">🤖 Agentes de IA &amp; Skills</option>
+                <option value="TEMPLATE">🧩 Templates &amp; Kits Prontos</option>
                 <option value="COURSE">🎓 Cursos em Vídeo (LMS)</option>
                 <option value="DIGITAL_DOWNLOAD">📘 E-books &amp; Arquivos</option>
                 <option value="SAAS">🚀 Softwares SaaS</option>

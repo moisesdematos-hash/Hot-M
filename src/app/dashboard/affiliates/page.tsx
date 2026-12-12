@@ -428,6 +428,8 @@ export default function AffiliateDashboardPage() {
                     <option value="ALL">Todos</option>
                     <option value="BUNDLE">📦 Combos</option>
                     <option value="FREE">🎁 Grátis (0 Kz)</option>
+                    <option value="AI_AGENT">🤖 Agentes IA &amp; Skills</option>
+                    <option value="TEMPLATE">🧩 Templates &amp; Kits</option>
                     <option value="COURSE">🎓 Cursos</option>
                     <option value="DIGITAL_DOWNLOAD">📘 E-books</option>
                     <option value="SAAS">🚀 SaaS</option>
