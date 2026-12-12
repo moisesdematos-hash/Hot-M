@@ -5,13 +5,17 @@ import {
   extractCleanJsonString,
   callGroqChatWithFailover,
   clearDiscoveredModelCache,
+  getAiHealthSnapshot,
+  resetAiTelemetry,
 } from '@/core/ai/groq-client';
 
 describe('Self-Healing & Multi-Cloud AI Client Unit Tests', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     clearDiscoveredModelCache();
+    resetAiTelemetry();
     delete process.env.GEMINI_API_KEY;
+    delete process.env.GROQ_API_KEY;
   });
 
   it('detects decommissioned/deprecated and retryable (429/5xx) errors accurately', () => {
@@ -143,5 +147,9 @@ describe('Self-Healing & Multi-Cloud AI Client Unit Tests', () => {
 
     expect(res?.content).toBe('Respondido pela nuvem de reserva Gemini!');
     expect(res?.providerUsed).toBe('GEMINI');
+
+    const snapshot = getAiHealthSnapshot();
+    expect(snapshot.status).toBe('YELLOW');
+    expect(snapshot.metrics.backupCloudCount).toBe(1);
   });
 });

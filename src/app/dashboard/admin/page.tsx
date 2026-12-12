@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
+import AiHealthAdminPanel from '@/components/admin/AiHealthAdminPanel';
 
 interface PlatformMetrics {
   totalOrders: number;
@@ -355,6 +356,9 @@ export default function AdminOperationsPage() {
                 <p className="text-[11px] text-slate-400">Suporte &amp; disputas ativas</p>
               </div>
             </div>
+
+            {/* Monitor de Saúde & Sobrecarga da IA em Tempo Real */}
+            <AiHealthAdminPanel />
 
             {/* Operational Community & Conversion Panel */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
