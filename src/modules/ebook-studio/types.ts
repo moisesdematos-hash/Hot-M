@@ -47,7 +47,7 @@ export const EditorialSectionTypeEnum = z.enum([
 ]);
 export type EditorialSectionType = z.infer<typeof EditorialSectionTypeEnum>;
 
-export const EditorialCreationModeEnum = z.enum(['AI', 'IMPORT', 'MANUAL']);
+export const EditorialCreationModeEnum = z.enum(['AI', 'IMPORT', 'MANUAL', 'YOUTUBE']);
 export type EditorialCreationMode = z.infer<typeof EditorialCreationModeEnum>;
 
 export const PageSizeEnum = z.enum(['A4', 'LETTER', 'BOOK_6X9']);

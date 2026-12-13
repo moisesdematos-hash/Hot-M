@@ -25,6 +25,7 @@ import {
   ArrowLeft,
   RefreshCw,
   Clock,
+  Youtube,
 } from 'lucide-react';
 import type { WhiteboardProjectRecord } from '@/modules/ai-studio/whiteboard-project-service';
 import type { MarketPreset, Marketing360Kit } from '@/modules/ai-studio/whiteboard-service';
@@ -67,6 +68,7 @@ import {
 import { renderChartSvgString } from '@/modules/ai-studio/ebook-visuals';
 import EditorialVisualEditor from './EditorialVisualEditor';
 import CoverStudioPanel from './CoverStudioPanel';
+import YouTubeStudioPanel from './YouTubeStudioPanel';
 
 interface EbookStudioWorkspaceProps {
   productId: string;
@@ -886,11 +888,11 @@ export default function EbookStudioWorkspace({
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <button
                 type="button"
                 onClick={() => handleSelectMode('AI')}
-                className={`group p-6 rounded-2xl border-2 text-left transition hover:border-orange-500 hover:shadow-md ${cardClass}`}
+                className={`group p-5 rounded-2xl border-2 text-left transition hover:border-orange-500 hover:shadow-md ${cardClass}`}
               >
                 <div className="w-11 h-11 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center mb-4 group-hover:scale-105 transition">
                   <Sparkles className="w-5 h-5" />
@@ -906,15 +908,32 @@ export default function EbookStudioWorkspace({
 
               <button
                 type="button"
+                onClick={() => handleSelectMode('YOUTUBE')}
+                className={`group p-5 rounded-2xl border-2 text-left transition hover:border-rose-500 hover:shadow-md ${cardClass}`}
+              >
+                <div className="w-11 h-11 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mb-4 group-hover:scale-105 transition">
+                  <Youtube className="w-5 h-5" />
+                </div>
+                <h4 className="font-black text-base">YouTube to eBook AI</h4>
+                <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
+                  <strong>Modo 1 (100% Original):</strong> recolhe só a ideia para criar obra nova. <strong>Modo 2:</strong> converte os seus vídeos autorizados.
+                </p>
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-rose-600 mt-4">
+                  Escolher modo YouTube <ArrowRight className="w-3.5 h-3.5" />
+                </span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => handleSelectMode('IMPORT')}
-                className={`group p-6 rounded-2xl border-2 text-left transition hover:border-indigo-500 hover:shadow-md ${cardClass}`}
+                className={`group p-5 rounded-2xl border-2 text-left transition hover:border-indigo-500 hover:shadow-md ${cardClass}`}
               >
                 <div className="w-11 h-11 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center mb-4 group-hover:scale-105 transition">
                   <FileUp className="w-5 h-5" />
                 </div>
                 <h4 className="font-black text-base">Criar a partir de um Documento</h4>
                 <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
-                  Importe os seus textos, apostilas ou manuscritos (.TXT, .MD, e DOCX/PDF) e transforme-os num eBook diagramado e pronto a publicar.
+                  Importe os seus textos, apostilas ou manuscritos (.DOCX, .PDF, .MD, .TXT) e transforme-os num eBook diagramado e pronto a publicar.
                 </p>
                 <span className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 mt-4">
                   Importar ficheiro <ArrowRight className="w-3.5 h-3.5" />
@@ -924,7 +943,7 @@ export default function EbookStudioWorkspace({
               <button
                 type="button"
                 onClick={() => handleSelectMode('MANUAL')}
-                className={`group p-6 rounded-2xl border-2 text-left transition hover:border-emerald-500 hover:shadow-md ${cardClass}`}
+                className={`group p-5 rounded-2xl border-2 text-left transition hover:border-emerald-500 hover:shadow-md ${cardClass}`}
               >
                 <div className="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mb-4 group-hover:scale-105 transition">
                   <PenTool className="w-5 h-5" />
@@ -997,11 +1016,15 @@ export default function EbookStudioWorkspace({
                 <h3 className="text-xl font-black">
                   {creationMode === 'IMPORT'
                     ? 'Importar Documento para o Estúdio'
+                    : creationMode === 'YOUTUBE'
+                    ? 'YouTube to eBook AI — Escolha o Modo de Criação'
                     : 'Definir Conceito, Objetivo e Público'}
                 </h3>
                 <p className="text-xs text-slate-500">
                   {creationMode === 'IMPORT'
                     ? 'Carregue o seu ficheiro para estruturar automaticamente os capítulos.'
+                    : creationMode === 'YOUTUBE'
+                    ? 'Modo 1: o vídeo inspira uma nova obra 100% original. Modo 2: o vídeo autorizado fornece o conteúdo organizado.'
                     : 'Quanto mais claro for o conceito, mais profundo e coerente será o eBook.'}
                 </p>
               </div>
@@ -1014,7 +1037,39 @@ export default function EbookStudioWorkspace({
               </button>
             </div>
 
-            {creationMode === 'IMPORT' ? (
+            {creationMode === 'YOUTUBE' ? (
+              <YouTubeStudioPanel
+                defaultAuthorName={briefAuthor}
+                language={briefLanguage}
+                studioDark={studioDark}
+                onApproveOriginalDocument={(approvedDoc) => {
+                  loadDocument(approvedDoc);
+                  setSavedProjectId(null);
+                  setBriefTitle(approvedDoc.title);
+                  setBriefTopic(approvedDoc.topic);
+                  setBriefObjective(approvedDoc.objective);
+                  setBriefAudience(approvedDoc.targetAudience);
+                  setProducerNotes('');
+                  setActiveSectionId(approvedDoc.sections[0]?.id || null);
+                  setSuccess(
+                    `✅ Conceito e índice original aprovados! Clique em "Redigir Capítulos com IA" abaixo para escrever o eBook 100% do zero.`
+                  );
+                  setStep(4);
+                }}
+                onConvertedDocumentReady={(convertedDoc) => {
+                  const { document: composed } = composeEditorialVisualsForDocument(convertedDoc);
+                  loadDocument(composed);
+                  setSavedProjectId(null);
+                  setBriefTitle(composed.title);
+                  setBriefTopic(composed.topic);
+                  setActiveSectionId(composed.sections[0]?.id || null);
+                  setSuccess(
+                    `🎬 Conteúdo autorizado organizado em ${composed.sections.length} secções com referências temporais! Escolha agora o Estilo Editorial.`
+                  );
+                  setStep(5);
+                }}
+              />
+            ) : creationMode === 'IMPORT' ? (
               <div className={`p-8 rounded-2xl border-2 border-dashed space-y-4 text-center ${cardClass}`}>
                 <FileUp className="w-10 h-10 text-indigo-500 mx-auto" />
                 <div>
