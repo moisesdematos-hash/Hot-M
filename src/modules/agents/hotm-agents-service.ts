@@ -4,6 +4,7 @@ import { AffiliateService } from '@/modules/affiliates/affiliate-service';
 import { LedgerService } from '@/modules/ledger/ledger-service';
 
 export type HotmAgentId =
+  | 'SUPER_CEO_AGENT'
   | 'CLOSER_AGENT'
   | 'RECOVERY_AGENT'
   | 'AFFILIATE_SCOUT_AGENT'
@@ -31,6 +32,24 @@ export interface HotmAgentDefinition {
 }
 
 export const HOTM_AGENTS_CATALOG: HotmAgentDefinition[] = [
+  {
+    id: 'SUPER_CEO_AGENT',
+    name: 'Super Agente CEO (Orquestrador Geral)',
+    emoji: '👑',
+    role: 'Comando Geral • Coordena os 8 Agentes Especialistas',
+    description:
+      'Recebe o seu objetivo de negócio, mobiliza automaticamente os agentes especialistas certos (CFO, Tráfego, Recuperação, Closer, Growth, Afiliados e Tutor), cruza os dados reais do Supabase e entrega um Plano Executivo 360° pronto a executar.',
+    skills: [
+      'orchestrate_specialist_fleet',
+      'cross_audit_revenue_and_margins',
+      'synthesize_executive_war_plan',
+    ],
+    samplePrompts: [
+      'Quero faturar 500.000 Kz esta semana — mobilize os agentes e monte o plano de guerra completo.',
+      'Faça uma auditoria 360° da minha operação HOT-M: catálogo, margens, carrinhos pendentes e tráfego.',
+      'Prepare um plano de lançamento relâmpago combinando Closer, Recuperação Multicaixa, Afiliados e Tráfego Pago.',
+    ],
+  },
   {
     id: 'CLOSER_AGENT',
     name: 'Agente Closer de Vendas 24/7',
@@ -162,15 +181,71 @@ export interface RunAgentInput {
   };
 }
 
+export interface MobilizedSubAgent {
+  id: HotmAgentId;
+  name: string;
+  emoji: string;
+  role: string;
+}
+
 export interface RunAgentOutput {
   agentId: HotmAgentId;
   reply: string;
   mode: 'GROQ_AI' | 'SKILL_SUMMARY_FALLBACK';
   skillsExecuted: AgentSkillTrace[];
+  subAgentsMobilized?: MobilizedSubAgent[];
   actionResult?: {
     type: string;
     detail: string;
   };
+}
+
+/**
+ * Seleciona automaticamente de 3 a 5 agentes especialistas para o Super Agente CEO
+ * com base na intenção do pedido. Nunca mobiliza ADMIN_OPS_AGENT para não-admins.
+ */
+export function selectCeoSubAgents(prompt: string, isAdmin: boolean): HotmAgentId[] {
+  const lower = prompt.toLowerCase();
+  const selected: HotmAgentId[] = ['GROWTH_AGENT', 'CFO_PRICING_AGENT'];
+
+  const addIf = (id: HotmAgentId, condition: boolean) => {
+    if (condition && !selected.includes(id)) {
+      selected.push(id);
+    }
+  };
+
+  const isBroadMission =
+    /360|auditoria|completo|guerra|fatur|lançament|lancament|escalar|crescer|plano/.test(lower);
+
+  if (isAdmin) {
+    addIf(
+      'ADMIN_OPS_AGENT',
+      /admin|plataforma|saque|reembols|ticket|suporte|operaç|operac|saúde|saude|360|auditoria/.test(
+        lower
+      )
+    );
+  }
+
+  addIf(
+    'RECOVERY_AGENT',
+    isBroadMission || /recuper|multicaixa|pendent|aband|resgat|carrinho/.test(lower)
+  );
+  addIf(
+    'TRAFFIC_ADS_AGENT',
+    isBroadMission || /tráfego|trafego|ads|meta|tiktok|pixel|roas|cpa|anúncio|anuncio/.test(lower)
+  );
+  addIf(
+    'CLOSER_AGENT',
+    isBroadMission || /vend|closer|whatsapp|cupom|objeç|objec|combo|upsell|oferta/.test(lower)
+  );
+  addIf('AFFILIATE_SCOUT_AGENT', /afiliad|comiss|parceir|indica/.test(lower));
+  addIf('TUTOR_AGENT', /curso|aula|aluno|lms|tutor|módulo|modulo|retenç|retenc/.test(lower));
+
+  // Garante sempre uma equipa mínima de 3 especialistas
+  if (selected.length < 3) addIf('CLOSER_AGENT', true);
+  if (selected.length < 4) addIf('RECOVERY_AGENT', true);
+
+  return selected.slice(0, 5);
 }
 
 async function executeFlashCouponSkill(params: {
@@ -246,6 +321,176 @@ export class HotmAgentsService {
       throw new Error('FORBIDDEN: O Agente Operacional é exclusivo para Administradores HOT-M.');
     }
 
+    if (input.agentId === 'SUPER_CEO_AGENT') {
+      return HotmAgentsService.runSuperCeoAgent(input, isAdmin);
+    }
+
+    const { skillsExecuted, contextFacts, actionResult } =
+      await HotmAgentsService.executeSpecialistSkills(input);
+
+    // =========================================================================
+    // 2. SÍNTESE ESTRATÉGICA COM IA (FAILOVER AUTOMÁTICO)
+    // =========================================================================
+    const agentMeta = HOTM_AGENTS_CATALOG.find((a) => a.id === input.agentId)!;
+
+    const groqRes = await callGroqChatWithFailover({
+      temperature: 0.5,
+      maxTokens: 1300,
+      messages: [
+        {
+          role: 'system',
+          content: `Você é o **${agentMeta.name}** (${agentMeta.role}) dentro da plataforma **HOT-M** (Angola & CPLP).
+Você acabou de executar as suas Skills reais no banco de dados Supabase. Baseie TODA a sua resposta estritamente nos DADOS REAIS fornecidos abaixo (nunca invente números fictícios).
+Responda em Português claro, direto, executivo e acionável, usando tópicos curtos e indicando os botões/rotas reais da HOT-M quando útil.`,
+        },
+        {
+          role: 'user',
+          content: `DADOS REAIS OBTIDOS PELAS SKILLS:\n${contextFacts.join('\n\n')}\n\nPEDIDO DO UTILIZADOR:\n${input.prompt}`,
+        },
+      ],
+    });
+
+    if (groqRes?.content?.trim()) {
+      return {
+        agentId: input.agentId,
+        reply: groqRes.content.trim(),
+        mode: 'GROQ_AI',
+        skillsExecuted,
+        actionResult,
+      };
+    }
+
+    return {
+      agentId: input.agentId,
+      reply: `**Resumo Direto das Skills Executadas (${agentMeta.name}):**\n\n${contextFacts.join('\n\n')}\n\n> Próximo passo recomendado: utilize os dados reais acima diretamente no seu painel HOT-M.`,
+      mode: 'SKILL_SUMMARY_FALLBACK',
+      skillsExecuted,
+      actionResult,
+    };
+  }
+
+  private static async runSuperCeoAgent(
+    input: RunAgentInput,
+    isAdmin: boolean
+  ): Promise<RunAgentOutput> {
+    const targetIds = selectCeoSubAgents(input.prompt, isAdmin);
+    const subAgentsMobilized: MobilizedSubAgent[] = targetIds
+      .map((id) => HOTM_AGENTS_CATALOG.find((a) => a.id === id))
+      .filter((a): a is HotmAgentDefinition => Boolean(a))
+      .map((a) => ({
+        id: a.id,
+        name: a.name,
+        emoji: a.emoji,
+        role: a.role,
+      }));
+
+    const skillsExecuted: AgentSkillTrace[] = [
+      {
+        skill: 'orchestrate_specialist_fleet',
+        status: 'OK',
+        summary: `${subAgentsMobilized.length} especialistas mobilizados: ${subAgentsMobilized
+          .map((s) => `${s.emoji} ${s.name.replace(/^Agente\s+/i, '')}`)
+          .join(', ')}`,
+      },
+    ];
+
+    const settled = await Promise.allSettled(
+      targetIds.map(async (subId) => {
+        const subMeta = HOTM_AGENTS_CATALOG.find((a) => a.id === subId)!;
+        const collected = await HotmAgentsService.executeSpecialistSkills({
+          ...input,
+          agentId: subId,
+          // Evita ações mutáveis duplicadas sem confirmação explícita na orquestração
+          couponAction: undefined,
+          affiliateAction: undefined,
+        });
+        return { subMeta, collected };
+      })
+    );
+
+    const dossiers: string[] = [];
+    for (const outcome of settled) {
+      if (outcome.status === 'fulfilled') {
+        const { subMeta, collected } = outcome.value;
+        for (const trace of collected.skillsExecuted) {
+          skillsExecuted.push({
+            skill: `${subMeta.emoji} ${trace.skill}`,
+            status: trace.status,
+            summary: trace.summary,
+          });
+        }
+        dossiers.push(
+          `=== DOSSIÊ ${subMeta.emoji} ${subMeta.name.toUpperCase()} (${subMeta.role}) ===\n${collected.contextFacts.join('\n')}`
+        );
+      } else {
+        skillsExecuted.push({
+          skill: 'specialist_dispatch',
+          status: 'ERROR',
+          summary:
+            outcome.reason instanceof Error
+              ? outcome.reason.message
+              : 'Falha ao consultar agente especialista',
+        });
+      }
+    }
+
+    skillsExecuted.push({
+      skill: 'synthesize_executive_war_plan',
+      status: 'OK',
+      summary: `Consolidação executiva de ${dossiers.length} dossiê(s) reais do Supabase`,
+    });
+
+    const groqRes = await callGroqChatWithFailover({
+      temperature: 0.45,
+      maxTokens: 1800,
+      messages: [
+        {
+          role: 'system',
+          content: `Você é o **👑 Super Agente CEO (Orquestrador Geral)** da plataforma **HOT-M** (Angola & CPLP).
+Você acabou de mobilizar automaticamente uma força-tarefa de agentes especialistas reais que consultaram o banco de dados Supabase do produtor.
+Sua missão é entregar um **Plano Executivo 360°** estruturado em 4 blocos objetivos:
+1. **Diagnóstico Executivo (Números Reais)** — o que os agentes encontraram no catálogo, carteira, margens, pedidos pendentes e tráfego.
+2. **Gargalos Críticos & Dinheiro na Mesa** — oportunidades imediatas de faturamento (ex: carrinhos Multicaixa pendentes, e-books sem arquivo, margens apertadas, falta de pixel ou boost no Hotplace).
+3. **Plano de Ação 72 Horas (Passo a Passo)** — ações concretas ordenadas por impacto financeiro, indicando os botões/rotas reais da HOT-M (/dashboard/products, /dashboard/agents, /dashboard/finance/withdraw, /dashboard/billing, /dashboard/products/[id]/sponsor).
+4. **Delegação por Especialista** — 1 comando direto para cada agente mobilizado executar a seguir.
+
+REGRAS: Baseie-se estritamente nos DADOS REAIS dos dossiês abaixo. Nunca invente valores ou vendas fictícias. Responda em Português claro, executivo e focado em Kwanzas (Kz).`,
+        },
+        {
+          role: 'user',
+          content: `DOSSIÊS REAIS DOS AGENTES MOBILIZADOS:\n\n${dossiers.join('\n\n')}\n\nOBJETIVO DO PRODUTOR:\n${input.prompt}`,
+        },
+      ],
+    });
+
+    if (groqRes?.content?.trim()) {
+      return {
+        agentId: 'SUPER_CEO_AGENT',
+        reply: groqRes.content.trim(),
+        mode: 'GROQ_AI',
+        skillsExecuted,
+        subAgentsMobilized,
+      };
+    }
+
+    return {
+      agentId: 'SUPER_CEO_AGENT',
+      reply: `**👑 Plano Executivo 360° — Super Agente CEO (Resumo Consolidado das Skills)**\n\n**Equipa Mobilizada:** ${subAgentsMobilized
+        .map((s) => `${s.emoji} ${s.name}`)
+        .join(' • ')}\n\n${dossiers.join(
+        '\n\n'
+      )}\n\n> **Próximo Passo CEO:** Execute primeiro a recuperação de pedidos pendentes no **Agente Recuperador**, proteja as margens sinalizadas pelo **CFO** e ative tráfego/boost no **Hotplace** para os produtos publicados.`,
+      mode: 'SKILL_SUMMARY_FALLBACK',
+      skillsExecuted,
+      subAgentsMobilized,
+    };
+  }
+
+  private static async executeSpecialistSkills(input: RunAgentInput): Promise<{
+    skillsExecuted: AgentSkillTrace[];
+    contextFacts: string[];
+    actionResult?: RunAgentOutput['actionResult'];
+  }> {
     const skillsExecuted: AgentSkillTrace[] = [];
     const contextFacts: string[] = [];
     let actionResult: RunAgentOutput['actionResult'];
@@ -697,44 +942,6 @@ ${marginLines.length > 0 ? marginLines.join('\n') : 'Nenhum produto registado ai
       );
     }
 
-    // =========================================================================
-    // 2. SÍNTESE ESTRATÉGICA COM IA (FAILOVER AUTOMÁTICO)
-    // =========================================================================
-    const agentMeta = HOTM_AGENTS_CATALOG.find((a) => a.id === input.agentId)!;
-
-    const groqRes = await callGroqChatWithFailover({
-      temperature: 0.5,
-      maxTokens: 1300,
-      messages: [
-        {
-          role: 'system',
-          content: `Você é o **${agentMeta.name}** (${agentMeta.role}) dentro da plataforma **HOT-M** (Angola & CPLP).
-Você acabou de executar as suas Skills reais no banco de dados Supabase. Baseie TODA a sua resposta estritamente nos DADOS REAIS fornecidos abaixo (nunca invente números fictícios).
-Responda em Português claro, direto, executivo e acionável, usando tópicos curtos e indicando os botões/rotas reais da HOT-M quando útil.`,
-        },
-        {
-          role: 'user',
-          content: `DADOS REAIS OBTIDOS PELAS SKILLS:\n${contextFacts.join('\n\n')}\n\nPEDIDO DO UTILIZADOR:\n${input.prompt}`,
-        },
-      ],
-    });
-
-    if (groqRes?.content?.trim()) {
-      return {
-        agentId: input.agentId,
-        reply: groqRes.content.trim(),
-        mode: 'GROQ_AI',
-        skillsExecuted,
-        actionResult,
-      };
-    }
-
-    return {
-      agentId: input.agentId,
-      reply: `**Resumo Direto das Skills Executadas (${agentMeta.name}):**\n\n${contextFacts.join('\n\n')}\n\n> Próximo passo recomendado: utilize os dados reais acima diretamente no seu painel HOT-M.`,
-      mode: 'SKILL_SUMMARY_FALLBACK',
-      skillsExecuted,
-      actionResult,
-    };
+    return { skillsExecuted, contextFacts, actionResult };
   }
 }

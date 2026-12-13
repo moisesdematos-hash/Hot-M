@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 
 type AgentId =
+  | 'SUPER_CEO_AGENT'
   | 'CLOSER_AGENT'
   | 'RECOVERY_AGENT'
   | 'AFFILIATE_SCOUT_AGENT'
@@ -37,10 +38,18 @@ interface SkillTrace {
   summary: string;
 }
 
+interface MobilizedSubAgent {
+  id: AgentId;
+  name: string;
+  emoji: string;
+  role: string;
+}
+
 interface AgentRunResult {
   reply: string;
   mode: string;
   skillsExecuted: SkillTrace[];
+  subAgentsMobilized?: MobilizedSubAgent[];
   actionResult?: { type: string; detail: string };
 }
 
@@ -48,7 +57,7 @@ export default function HotmAgentsHubPage() {
   const [agents, setAgents] = useState<AgentDefinition[]>([]);
   const [creatorProducts, setCreatorProducts] = useState<Array<{ id: string; title: string }>>([]);
   const [affiliatePrograms, setAffiliatePrograms] = useState<AffiliateProgramOption[]>([]);
-  const [selectedAgentId, setSelectedAgentId] = useState<AgentId>('CLOSER_AGENT');
+  const [selectedAgentId, setSelectedAgentId] = useState<AgentId>('SUPER_CEO_AGENT');
   const [prompt, setPrompt] = useState('');
   const [isRunning, setIsRunning] = useState(false);
   const [result, setResult] = useState<AgentRunResult | null>(null);
@@ -170,9 +179,62 @@ export default function HotmAgentsHubPage() {
         </div>
       </div>
 
-      {/* Agent Selector Cards */}
+      {/* Featured Super Agente CEO Banner */}
+      {(() => {
+        const ceoAgent = agents.find((a) => a.id === 'SUPER_CEO_AGENT');
+        if (!ceoAgent) return null;
+        const isCeoSelected = activeAgent?.id === 'SUPER_CEO_AGENT';
+        return (
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedAgentId('SUPER_CEO_AGENT');
+              setResult(null);
+              setError(null);
+            }}
+            className={`w-full text-left p-6 rounded-3xl border transition-all relative overflow-hidden ${
+              isCeoSelected
+                ? 'border-amber-400 ring-2 ring-amber-400/40 bg-gradient-to-br from-slate-900 via-slate-900 to-amber-950/80 text-white shadow-xl'
+                : 'border-amber-300/70 dark:border-amber-800/60 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 text-white hover:border-amber-400 shadow-md'
+            }`}
+          >
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="space-y-2 max-w-3xl">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-3xl">{ceoAgent.emoji}</span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 text-[10px] font-black uppercase tracking-wider">
+                    Super Agente • Orquestrador Multi-Agente
+                  </span>
+                  {isCeoSelected && (
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[10px] font-black uppercase">
+                      ● Ativo no Comando
+                    </span>
+                  )}
+                </div>
+                <h2 className="text-xl font-black tracking-tight text-white">{ceoAgent.name}</h2>
+                <p className="text-xs font-bold text-amber-300">{ceoAgent.role}</p>
+                <p className="text-xs text-slate-300 leading-relaxed">{ceoAgent.description}</p>
+              </div>
+              <div className="flex flex-wrap lg:flex-col items-start lg:items-end gap-1.5 shrink-0">
+                {ceoAgent.skills.map((sk) => (
+                  <span
+                    key={sk}
+                    className="px-2.5 py-1 rounded-lg bg-white/10 border border-white/10 text-[10px] font-mono text-amber-200"
+                  >
+                    ⚡ {sk}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </button>
+        );
+      })()}
+
+      {/* Specialist Agent Selector Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {agents.map((agent) => {
+        {agents
+          .filter((a) => a.id !== 'SUPER_CEO_AGENT')
+          .map((agent) => {
           const isSelected = activeAgent?.id === agent.id;
           return (
             <button
@@ -370,6 +432,25 @@ export default function HotmAgentsHubPage() {
           {/* Real Skills Trace & AI Output */}
           {result && (
             <div className="space-y-4 pt-2 border-t border-slate-200 dark:border-slate-800">
+              {result.subAgentsMobilized && result.subAgentsMobilized.length > 0 && (
+                <div className="space-y-1.5">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                    👑 Equipa de Especialistas Mobilizada pelo Super Agente CEO:
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {result.subAgentsMobilized.map((sub) => (
+                      <div
+                        key={sub.id}
+                        className="px-3 py-1.5 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 text-xs flex items-center gap-1.5 text-amber-950 dark:text-amber-200"
+                      >
+                        <span>{sub.emoji}</span>
+                        <span className="font-bold">{sub.name}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-1.5">
                 <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
                   ⚡ Skills Reais Executadas nesta Missão:

@@ -10,6 +10,7 @@ import {
 
 const runAgentSchema = z.object({
   agentId: z.enum([
+    'SUPER_CEO_AGENT',
     'CLOSER_AGENT',
     'RECOVERY_AGENT',
     'AFFILIATE_SCOUT_AGENT',

@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   HOTM_AGENTS_CATALOG,
   HotmAgentsService,
+  selectCeoSubAgents,
 } from '@/modules/agents/hotm-agents-service';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -56,16 +57,46 @@ function createMockSupabase() {
   } as unknown as SupabaseClient;
 }
 
-describe('HotmAgentsService (8 Agentes + Skills Reais)', () => {
-  it('exposes 8 specialized HOT-M agents with executable skills', () => {
-    expect(HOTM_AGENTS_CATALOG.length).toBe(8);
+describe('HotmAgentsService (Super Agente CEO + 8 Especialistas + Skills Reais)', () => {
+  it('exposes 9 HOT-M agents led by SUPER_CEO_AGENT with executable skills', () => {
+    expect(HOTM_AGENTS_CATALOG.length).toBe(9);
+    expect(HOTM_AGENTS_CATALOG[0]?.id).toBe('SUPER_CEO_AGENT');
     const ids = HOTM_AGENTS_CATALOG.map((a) => a.id);
+    expect(ids).toContain('SUPER_CEO_AGENT');
     expect(ids).toContain('CLOSER_AGENT');
     expect(ids).toContain('RECOVERY_AGENT');
     expect(ids).toContain('AFFILIATE_SCOUT_AGENT');
     expect(ids).toContain('TRAFFIC_ADS_AGENT');
     expect(ids).toContain('CFO_PRICING_AGENT');
     expect(ids).toContain('ADMIN_OPS_AGENT');
+  });
+
+  it('orchestrates multiple specialist agents for SUPER_CEO_AGENT and isolates ADMIN_OPS_AGENT', async () => {
+    const nonAdminTargets = selectCeoSubAgents(
+      'Faça auditoria 360° da plataforma, saques, suporte e faturamento',
+      false
+    );
+    expect(nonAdminTargets.length).toBeGreaterThanOrEqual(3);
+    expect(nonAdminTargets).not.toContain('ADMIN_OPS_AGENT');
+    expect(nonAdminTargets).not.toContain('SUPER_CEO_AGENT');
+
+    const adminTargets = selectCeoSubAgents('Auditoria de saques e suporte da plataforma', true);
+    expect(adminTargets).toContain('ADMIN_OPS_AGENT');
+
+    const ceoRes = await HotmAgentsService.runAgent({
+      supabase: createMockSupabase(),
+      userId: 'creator-1',
+      roles: ['CREATOR'],
+      agentId: 'SUPER_CEO_AGENT',
+      prompt: 'Quero faturar 500.000 Kz esta semana com tráfego e recuperação Multicaixa',
+    });
+
+    expect(ceoRes.agentId).toBe('SUPER_CEO_AGENT');
+    expect(ceoRes.subAgentsMobilized?.length).toBeGreaterThanOrEqual(3);
+    expect(ceoRes.subAgentsMobilized?.map((a) => a.id)).not.toContain('ADMIN_OPS_AGENT');
+    expect(ceoRes.skillsExecuted.map((s) => s.skill)).toContain('orchestrate_specialist_fleet');
+    expect(ceoRes.skillsExecuted.map((s) => s.skill)).toContain('synthesize_executive_war_plan');
+    expect(ceoRes.reply).toContain('Super Agente CEO');
   });
 
   it('blocks non-admin users from running ADMIN_OPS_AGENT', async () => {
