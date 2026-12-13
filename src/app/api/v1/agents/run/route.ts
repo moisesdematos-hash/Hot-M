@@ -48,7 +48,7 @@ export async function GET() {
     const isAdmin = session.roles.some((r) => r === 'ADMIN' || r === 'SUPER_ADMIN');
     const agents = HOTM_AGENTS_CATALOG.filter((a) => !a.adminOnly || isAdmin);
 
-    const [{ data: products }, { data: programs }] = await Promise.all([
+    const [{ data: products }, { data: programs }, historyRes] = await Promise.all([
       supabase
         .from('products')
         .select('id, title')
@@ -60,6 +60,14 @@ export async function GET() {
         .select('id, commission_percentage, products(id, title, creator_id)')
         .eq('is_active', true)
         .limit(30),
+      supabase
+        .from('agent_mission_history')
+        .select(
+          'id, agent_id, agent_name, agent_emoji, prompt, reply, mode, skills_executed, sub_agents_mobilized, action_result, created_at'
+        )
+        .eq('user_id', session.id)
+        .order('created_at', { ascending: false })
+        .limit(15),
     ]);
 
     const affiliatePrograms = (programs || []).map((pg) => {
@@ -80,6 +88,7 @@ export async function GET() {
       agents,
       creatorProducts: products || [],
       affiliatePrograms,
+      missionHistory: historyRes.error ? [] : historyRes.data || [],
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Erro ao listar agentes HOT-M';
@@ -113,10 +122,66 @@ export async function POST(request: Request) {
       affiliateAction: parsed.data.affiliateAction,
     });
 
-    return NextResponse.json({ success: true, ...result });
+    const agentMeta = HOTM_AGENTS_CATALOG.find((a) => a.id === parsed.data.agentId);
+    let savedMission: Record<string, unknown> | null = null;
+    try {
+      const { data: inserted } = await supabase
+        .from('agent_mission_history')
+        .insert({
+          user_id: session.id,
+          agent_id: parsed.data.agentId,
+          agent_name: agentMeta?.name || parsed.data.agentId,
+          agent_emoji: agentMeta?.emoji || '🤖',
+          prompt: parsed.data.prompt,
+          reply: result.reply,
+          mode: result.mode,
+          skills_executed: result.skillsExecuted,
+          sub_agents_mobilized: result.subAgentsMobilized || [],
+          action_result: result.actionResult || null,
+        })
+        .select(
+          'id, agent_id, agent_name, agent_emoji, prompt, reply, mode, skills_executed, sub_agents_mobilized, action_result, created_at'
+        )
+        .maybeSingle();
+      if (inserted) savedMission = inserted as Record<string, unknown>;
+    } catch {
+      // Non-blocking if migration is not yet applied
+    }
+
+    return NextResponse.json({ success: true, ...result, savedMission });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Erro ao executar agente';
     const status = message.startsWith('FORBIDDEN:') ? 403 : 400;
     return NextResponse.json({ error: message }, { status });
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const supabase = await createServerSupabaseClient();
+    const authService = new AuthService(supabase);
+    const session = await authService.getCurrentSession();
+    if (!session) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
+
+    const { searchParams } = new URL(request.url);
+    const missionId = searchParams.get('missionId');
+    if (!missionId || !/^[0-9a-f-]{36}$/i.test(missionId)) {
+      return NextResponse.json({ error: 'missionId inválido' }, { status: 400 });
+    }
+
+    const { error } = await supabase
+      .from('agent_mission_history')
+      .delete()
+      .eq('id', missionId)
+      .eq('user_id', session.id);
+
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+
+    return NextResponse.json({ success: true, deletedId: missionId });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Erro ao remover missão';
+    return NextResponse.json({ error: message }, { status: 400 });
   }
 }

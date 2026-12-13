@@ -48,18 +48,35 @@ interface MobilizedSubAgent {
   role: string;
 }
 
+interface MissionHistoryItem {
+  id: string;
+  agent_id: AgentId;
+  agent_name: string;
+  agent_emoji: string;
+  prompt: string;
+  reply: string;
+  mode: string;
+  skills_executed: SkillTrace[];
+  sub_agents_mobilized?: MobilizedSubAgent[];
+  action_result?: { type: string; detail: string } | null;
+  created_at: string;
+}
+
 interface AgentRunResult {
   reply: string;
   mode: string;
   skillsExecuted: SkillTrace[];
   subAgentsMobilized?: MobilizedSubAgent[];
   actionResult?: { type: string; detail: string };
+  savedMission?: MissionHistoryItem | null;
 }
 
 export default function HotmAgentsHubPage() {
   const [agents, setAgents] = useState<AgentDefinition[]>([]);
   const [creatorProducts, setCreatorProducts] = useState<Array<{ id: string; title: string }>>([]);
   const [affiliatePrograms, setAffiliatePrograms] = useState<AffiliateProgramOption[]>([]);
+  const [missionHistory, setMissionHistory] = useState<MissionHistoryItem[]>([]);
+  const [copiedReply, setCopiedReply] = useState(false);
   const [selectedAgentId, setSelectedAgentId] = useState<AgentId>('SUPER_CEO_AGENT');
   const [prompt, setPrompt] = useState('');
   const [isRunning, setIsRunning] = useState(false);
@@ -94,6 +111,9 @@ export default function HotmAgentsHubPage() {
             data.affiliatePrograms.find((p: AffiliateProgramOption) => !p.isOwnProduct) ||
             data.affiliatePrograms[0];
           if (firstJoinable) setSelectedProgramId(firstJoinable.id);
+        }
+        if (Array.isArray(data?.missionHistory)) {
+          setMissionHistory(data.missionHistory);
         }
       })
       .catch(() => {});
@@ -143,11 +163,53 @@ export default function HotmAgentsHubPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Erro ao executar agente');
       setResult(data);
+      if (data.savedMission) {
+        setMissionHistory((prev) => [
+          data.savedMission as MissionHistoryItem,
+          ...prev.filter((m) => m.id !== data.savedMission.id),
+        ].slice(0, 15));
+      }
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erro ao executar agente');
     } finally {
       setIsRunning(false);
     }
+  }
+
+  async function handleDeleteMission(missionId: string) {
+    try {
+      const res = await fetch(`/api/v1/agents/run?missionId=${encodeURIComponent(missionId)}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        setMissionHistory((prev) => prev.filter((m) => m.id !== missionId));
+      }
+    } catch {
+      // ignore transient network errors
+    }
+  }
+
+  function handleLoadMission(mission: MissionHistoryItem) {
+    setSelectedAgentId(mission.agent_id);
+    setPrompt(mission.prompt);
+    setError(null);
+    setResult({
+      reply: mission.reply,
+      mode: mission.mode,
+      skillsExecuted: Array.isArray(mission.skills_executed) ? mission.skills_executed : [],
+      subAgentsMobilized: Array.isArray(mission.sub_agents_mobilized)
+        ? mission.sub_agents_mobilized
+        : [],
+      actionResult: mission.action_result || undefined,
+    });
+    window.scrollTo({ top: 320, behavior: 'smooth' });
+  }
+
+  function handleCopyReply() {
+    if (!result?.reply) return;
+    void navigator.clipboard?.writeText(result.reply);
+    setCopiedReply(true);
+    setTimeout(() => setCopiedReply(false), 2000);
   }
 
   return (
@@ -481,13 +543,90 @@ export default function HotmAgentsHubPage() {
                 </div>
               )}
 
-              <div className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm leading-relaxed whitespace-pre-line text-slate-800 dark:text-slate-200">
-                {result.reply}
+              <div className="relative p-5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm leading-relaxed whitespace-pre-line text-slate-800 dark:text-slate-200">
+                <button
+                  type="button"
+                  onClick={handleCopyReply}
+                  className="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-orange-400 text-[11px] font-bold text-slate-600 dark:text-slate-300 transition"
+                >
+                  {copiedReply ? '✅ Copiado' : '📋 Copiar'}
+                </button>
+                <div className="pr-20">{result.reply}</div>
               </div>
             </div>
           )}
         </div>
       )}
+
+      {/* Persistent Mission History Panel */}
+      <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-sm">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+              <span>🗂️</span>
+              <span>Histórico de Missões &amp; Planos Executivos Salvos</span>
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Todas as execuções do Super Agente CEO e especialistas ficam guardadas automaticamente na sua conta.
+            </p>
+          </div>
+          <span className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+            {missionHistory.length} missão(ões) salva(s)
+          </span>
+        </div>
+
+        {missionHistory.length === 0 ? (
+          <div className="p-5 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500">
+            Nenhuma missão guardada ainda. Execute o <strong>👑 Super Agente CEO</strong> ou qualquer especialista acima para arquivar o plano automaticamente.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {missionHistory.map((m) => (
+              <div
+                key={m.id}
+                className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex flex-col justify-between gap-3 hover:border-orange-300 dark:hover:border-orange-700 transition"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-black text-slate-900 dark:text-white truncate">
+                      {m.agent_emoji} {m.agent_name}
+                    </span>
+                    <span className="text-[10px] font-mono text-slate-400 shrink-0">
+                      {new Date(m.created_at).toLocaleDateString('pt-AO', {
+                        day: '2-digit',
+                        month: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </span>
+                  </div>
+                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-300 line-clamp-2">
+                    &ldquo;{m.prompt}&rdquo;
+                  </p>
+                  <p className="text-[11px] text-slate-500 line-clamp-2">{m.reply}</p>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => handleLoadMission(m)}
+                    className="px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-500 text-white text-[11px] font-bold transition"
+                  >
+                    Abrir Plano →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteMission(m.id)}
+                    className="px-2.5 py-1.5 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-rose-100 dark:hover:bg-rose-950/60 text-slate-600 dark:text-slate-300 hover:text-rose-700 text-[11px] font-semibold transition"
+                  >
+                    🗑️ Apagar
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
