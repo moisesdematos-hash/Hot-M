@@ -57,18 +57,61 @@ function createMockSupabase() {
   } as unknown as SupabaseClient;
 }
 
-describe('HotmAgentsService (Super Agente CEO + 8 Especialistas + Skills Reais)', () => {
-  it('exposes 9 HOT-M agents led by SUPER_CEO_AGENT with executable skills', () => {
-    expect(HOTM_AGENTS_CATALOG.length).toBe(9);
+describe('HotmAgentsService (Super Agente CEO + 11 Especialistas + Skills Reais)', () => {
+  it('exposes 12 HOT-M agents led by SUPER_CEO_AGENT with executable skills', () => {
+    expect(HOTM_AGENTS_CATALOG.length).toBe(12);
     expect(HOTM_AGENTS_CATALOG[0]?.id).toBe('SUPER_CEO_AGENT');
     const ids = HOTM_AGENTS_CATALOG.map((a) => a.id);
     expect(ids).toContain('SUPER_CEO_AGENT');
+    expect(ids).toContain('COPYWRITER_OFFER_AGENT');
+    expect(ids).toContain('MARKET_RADAR_AGENT');
+    expect(ids).toContain('RETENTION_LTV_AGENT');
     expect(ids).toContain('CLOSER_AGENT');
     expect(ids).toContain('RECOVERY_AGENT');
     expect(ids).toContain('AFFILIATE_SCOUT_AGENT');
     expect(ids).toContain('TRAFFIC_ADS_AGENT');
     expect(ids).toContain('CFO_PRICING_AGENT');
     expect(ids).toContain('ADMIN_OPS_AGENT');
+  });
+
+  it('executes real skills for Copywriter/Offer, Market Radar and Retention/LTV agents', async () => {
+    const sb = createMockSupabase();
+
+    const copy = await HotmAgentsService.runAgent({
+      supabase: sb,
+      userId: 'creator-1',
+      roles: ['CREATOR'],
+      agentId: 'COPYWRITER_OFFER_AGENT',
+      prompt: 'Escreva a página de vendas e roteiro do vídeo de 8s',
+    });
+    expect(copy.skillsExecuted.map((s) => s.skill)).toContain('audit_sales_pages_and_media');
+    expect(copy.skillsExecuted.map((s) => s.skill)).toContain('architect_offer_and_copy');
+
+    const radar = await HotmAgentsService.runAgent({
+      supabase: sb,
+      userId: 'creator-1',
+      roles: ['CREATOR'],
+      agentId: 'MARKET_RADAR_AGENT',
+      prompt: 'Quais nichos e formatos têm menos concorrência no Hotplace?',
+    });
+    expect(radar.skillsExecuted.map((s) => s.skill)).toContain('scan_hotplace_market_catalog');
+    expect(radar.skillsExecuted.map((s) => s.skill)).toContain('detect_price_gaps_and_opportunities');
+
+    const ltv = await HotmAgentsService.runAgent({
+      supabase: sb,
+      userId: 'creator-1',
+      roles: ['CREATOR'],
+      agentId: 'RETENTION_LTV_AGENT',
+      prompt: 'Monte a esteira de 2ª venda e onboarding de 7 dias para zerar reembolsos',
+    });
+    expect(ltv.skillsExecuted.map((s) => s.skill)).toContain('audit_buyers_and_refund_risk');
+    expect(ltv.skillsExecuted.map((s) => s.skill)).toContain('build_post_purchase_ltv_ladder');
+
+    expect(
+      selectCeoSubAgents('Preciso de copy da página, ideia de nicho no Hotplace e reduzir reembolsos LTV', false)
+    ).toEqual(
+      expect.arrayContaining(['COPYWRITER_OFFER_AGENT', 'MARKET_RADAR_AGENT', 'RETENTION_LTV_AGENT'])
+    );
   });
 
   it('orchestrates multiple specialist agents for SUPER_CEO_AGENT and isolates ADMIN_OPS_AGENT', async () => {

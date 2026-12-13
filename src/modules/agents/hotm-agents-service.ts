@@ -5,6 +5,9 @@ import { LedgerService } from '@/modules/ledger/ledger-service';
 
 export type HotmAgentId =
   | 'SUPER_CEO_AGENT'
+  | 'COPYWRITER_OFFER_AGENT'
+  | 'MARKET_RADAR_AGENT'
+  | 'RETENTION_LTV_AGENT'
   | 'CLOSER_AGENT'
   | 'RECOVERY_AGENT'
   | 'AFFILIATE_SCOUT_AGENT'
@@ -36,9 +39,9 @@ export const HOTM_AGENTS_CATALOG: HotmAgentDefinition[] = [
     id: 'SUPER_CEO_AGENT',
     name: 'Super Agente CEO (Orquestrador Geral)',
     emoji: '👑',
-    role: 'Comando Geral • Coordena os 8 Agentes Especialistas',
+    role: 'Comando Geral • Coordena os 11 Agentes Especialistas',
     description:
-      'Recebe o seu objetivo de negócio, mobiliza automaticamente os agentes especialistas certos (CFO, Tráfego, Recuperação, Closer, Growth, Afiliados e Tutor), cruza os dados reais do Supabase e entrega um Plano Executivo 360° pronto a executar.',
+      'Recebe o seu objetivo de negócio, mobiliza automaticamente os agentes especialistas certos (Copywriter, Radar de Nichos, Retenção & LTV, CFO, Tráfego, Recuperação, Closer, Growth, Afiliados e Tutor), cruza os dados reais do Supabase e entrega um Plano Executivo 360° pronto a executar.',
     skills: [
       'orchestrate_specialist_fleet',
       'cross_audit_revenue_and_margins',
@@ -46,8 +49,50 @@ export const HOTM_AGENTS_CATALOG: HotmAgentDefinition[] = [
     ],
     samplePrompts: [
       'Quero faturar 500.000 Kz esta semana — mobilize os agentes e monte o plano de guerra completo.',
-      'Faça uma auditoria 360° da minha operação HOT-M: catálogo, margens, carrinhos pendentes e tráfego.',
-      'Prepare um plano de lançamento relâmpago combinando Closer, Recuperação Multicaixa, Afiliados e Tráfego Pago.',
+      'Faça uma auditoria 360° da minha operação HOT-M: catálogo, copy, margens, carrinhos pendentes e tráfego.',
+      'Que novo produto devo criar no Estúdio IA e qual copy/funil usar para lançar com lucro máximo?',
+    ],
+  },
+  {
+    id: 'COPYWRITER_OFFER_AGENT',
+    name: 'Agente Copywriter & Arquiteto de Ofertas',
+    emoji: '✍️',
+    role: 'Páginas de Vendas, Vídeos 8s, Order Bump & Reels',
+    description:
+      'Audita as suas páginas de vendas e capas reais (inclusive vídeo autoplay de 8s no Hotplace), desenha ofertas irresistíveis (Order Bump + Upsell) e escreve copy de alta conversão pronta a publicar.',
+    skills: ['audit_sales_pages_and_media', 'architect_offer_and_copy'],
+    samplePrompts: [
+      'Escreva a copy completa da Página de Vendas (Headline, Promessa, Bullets, Garantia e CTA) para o meu produto principal.',
+      'Crie o roteiro do Vídeo Autoplay de 8 segundos para o Hotplace + 3 roteiros de Reels/TikTok de alta conversão.',
+      'Desenhe uma oferta com Order Bump e Upsell para aumentar o ticket médio dos meus produtos em Kwanzas.',
+    ],
+  },
+  {
+    id: 'MARKET_RADAR_AGENT',
+    name: 'Agente Radar de Nichos & Mercado',
+    emoji: '🔎',
+    role: 'Tendências do Hotplace, Lacunas de Preço & Próximo Produto',
+    description:
+      'Analisa o catálogo público real do Hotplace, identifica formatos subexplorados (SaaS, Sites, Agentes IA, Cursos, E-books) e lacunas de preço em Kz para indicar o próximo produto campeão no Estúdio IA.',
+    skills: ['scan_hotplace_market_catalog', 'detect_price_gaps_and_opportunities'],
+    samplePrompts: [
+      'Analise o catálogo atual do Hotplace e diga-me quais os 3 melhores nichos/formatos com menos concorrência para criar hoje.',
+      'Qual a faixa de preço ideal em Kwanzas para lançar um novo E-book Premium, Curso Whiteboard ou SaaS na HOT-M?',
+      'Sugira 3 ideias de produtos de alto valor que posso criar agora mesmo no Estúdio Editorial ou Whiteboard Studio 2.0.',
+    ],
+  },
+  {
+    id: 'RETENTION_LTV_AGENT',
+    name: 'Agente de Retenção, Reembolso Zero & LTV',
+    emoji: '🛡️',
+    role: 'Pós-Venda, Proteção de Reembolso, Depoimentos & 2.ª Venda',
+    description:
+      'Monitoriza vendas pagas vs reembolsos reais e mapeia a sua esteira de produtos para criar onboarding de 7 dias, recolha de prova social e campanhas de 2.ª venda para clientes existentes.',
+    skills: ['audit_buyers_and_refund_risk', 'build_post_purchase_ltv_ladder'],
+    samplePrompts: [
+      'Crie uma sequência de onboarding pós-compra de 7 dias no WhatsApp para zerar reembolsos e recolher depoimentos.',
+      'Analise a minha esteira de produtos e monte a oferta da 2.ª venda (LTV) para quem já comprou comigo.',
+      'Escreva 3 mensagens para transformar alunos/compradores satisfeitos em promotores e afiliados da minha marca.',
     ],
   },
   {
@@ -227,6 +272,23 @@ export function selectCeoSubAgents(prompt: string, isAdmin: boolean): HotmAgentI
   }
 
   addIf(
+    'COPYWRITER_OFFER_AGENT',
+    /copy|página|pagina|oferta|headline|roteiro|reel|vídeo|video|bump|upsell|lançament|lancament/.test(
+      lower
+    )
+  );
+  addIf(
+    'MARKET_RADAR_AGENT',
+    /nicho|mercado|tendência|tendencia|hotplace|concorr|ideia|próximo produto|proximo produto|criar produto|radar/.test(
+      lower
+    )
+  );
+  addIf(
+    'RETENTION_LTV_AGENT',
+    /retenç|retenc|reembols|ltv|pós-venda|pos-venda|depoimento|fideliz|sucesso|esteira/.test(lower)
+  );
+
+  addIf(
     'RECOVERY_AGENT',
     isBroadMission || /recuper|multicaixa|pendent|aband|resgat|carrinho/.test(lower)
   );
@@ -239,11 +301,11 @@ export function selectCeoSubAgents(prompt: string, isAdmin: boolean): HotmAgentI
     isBroadMission || /vend|closer|whatsapp|cupom|objeç|objec|combo|upsell|oferta/.test(lower)
   );
   addIf('AFFILIATE_SCOUT_AGENT', /afiliad|comiss|parceir|indica/.test(lower));
-  addIf('TUTOR_AGENT', /curso|aula|aluno|lms|tutor|módulo|modulo|retenç|retenc/.test(lower));
+  addIf('TUTOR_AGENT', /curso|aula|aluno|lms|tutor|módulo|modulo/.test(lower));
 
   // Garante sempre uma equipa mínima de 3 especialistas
-  if (selected.length < 3) addIf('CLOSER_AGENT', true);
-  if (selected.length < 4) addIf('RECOVERY_AGENT', true);
+  if (selected.length < 3) addIf('COPYWRITER_OFFER_AGENT', true);
+  if (selected.length < 4) addIf('CLOSER_AGENT', true);
 
   return selected.slice(0, 5);
 }
@@ -498,7 +560,202 @@ REGRAS: Baseie-se estritamente nos DADOS REAIS dos dossiês abaixo. Nunca invent
     // =========================================================================
     // 1. EXECUTAR SKILLS REAIS DE ACORDO COM O AGENTE SELECIONADO
     // =========================================================================
-    if (input.agentId === 'CLOSER_AGENT') {
+    if (input.agentId === 'COPYWRITER_OFFER_AGENT') {
+      const { data: products } = await input.supabase
+        .from('products')
+        .select('id, title, slug, status, product_type, cover_image_url, offers(prices(amount_minor, currency))')
+        .eq('creator_id', input.userId)
+        .order('created_at', { ascending: false })
+        .limit(15);
+
+      const list = products || [];
+      const productIds = list.map((p) => p.id);
+      let pageRows: Array<{ product_id?: string; is_published?: boolean }> = [];
+
+      if (productIds.length > 0) {
+        const { data: pages } = await input.supabase
+          .from('sales_pages')
+          .select('product_id, is_published')
+          .in('product_id', productIds)
+          .limit(50);
+        pageRows = (pages as typeof pageRows) || [];
+      }
+
+      const publishedPagesCount = pageRows.filter((pg) => pg.is_published).length;
+      const videoCoversCount = list.filter((p) => {
+        const url = String((p as { cover_image_url?: string | null }).cover_image_url || '').toLowerCase();
+        return url.endsWith('.mp4') || url.endsWith('.webm') || url.includes('.mp4?') || url.includes('.webm?');
+      }).length;
+
+      skillsExecuted.push({
+        skill: 'audit_sales_pages_and_media',
+        status: 'OK',
+        summary: `${list.length} produto(s) • ${publishedPagesCount} páginas de vendas ativas • ${videoCoversCount} capa(s) em vídeo 8s`,
+      });
+
+      const lines = list.map((p) => {
+        const offers = (p.offers as Array<{ prices?: Array<{ amount_minor: number; currency: string }> }>) || [];
+        const aoa = offers.flatMap((o) => o.prices || []).find((pr) => pr.currency === 'AOA');
+        const priceKz = aoa ? `${(Number(aoa.amount_minor) / 100).toLocaleString('pt-AO')} Kz` : 'Preço n/d';
+        const hasPage = pageRows.some((pg) => pg.product_id === p.id && pg.is_published);
+        const url = String((p as { cover_image_url?: string | null }).cover_image_url || '').toLowerCase();
+        const hasVideo = url.endsWith('.mp4') || url.endsWith('.webm') || url.includes('.mp4?') || url.includes('.webm?');
+        return `- "${p.title}" (${p.product_type}, ${priceKz}) • Página de Vendas: ${
+          hasPage ? 'PUBLICADA' : 'SEM PÁGINA PUBLICADA'
+        } • Capa Hotplace: ${hasVideo ? 'Vídeo Autoplay 8s' : 'Imagem estática (pronto para vídeo 8s)'} • Link: /p/${p.slug}`;
+      });
+
+      skillsExecuted.push({
+        skill: 'architect_offer_and_copy',
+        status: 'OK',
+        summary: `Briefing de oferta, copy de conversão, Order Bump/Upsell e roteiro 8s preparado`,
+      });
+
+      contextFacts.push(
+        `AUDITORIA DE OFERTAS, COPY & MÍDIA (HOT-M):
+- Total de produtos analisados: ${list.length}
+- Páginas de vendas publicadas: ${publishedPagesCount}
+- Produtos com Vídeo Autoplay 8s no Hotplace: ${videoCoversCount}
+${lines.length > 0 ? lines.join('\n') : 'Nenhum produto registado ainda — proponha uma oferta inaugural completa para criar no Estúdio IA.'}`
+      );
+    } else if (input.agentId === 'MARKET_RADAR_AGENT') {
+      const { data: marketProducts } = await input.supabase
+        .from('products')
+        .select('id, title, product_type, offers(prices(amount_minor, currency))')
+        .eq('status', 'PUBLISHED')
+        .limit(60);
+
+      const list = marketProducts || [];
+      const formatCounts: Record<string, number> = {};
+      const aoaPrices: number[] = [];
+
+      for (const p of list) {
+        const fmt = String(p.product_type || 'DIGITAL_DOWNLOAD');
+        formatCounts[fmt] = (formatCounts[fmt] || 0) + 1;
+        const offers = (p.offers as Array<{ prices?: Array<{ amount_minor: number; currency: string }> }>) || [];
+        const aoa = offers.flatMap((o) => o.prices || []).find((pr) => pr.currency === 'AOA');
+        if (aoa && Number(aoa.amount_minor) > 0) {
+          aoaPrices.push(Math.round(Number(aoa.amount_minor) / 100));
+        }
+      }
+
+      const avgTicketKz =
+        aoaPrices.length > 0
+          ? Math.round(aoaPrices.reduce((acc, v) => acc + v, 0) / aoaPrices.length)
+          : 0;
+      const highTicketCount = aoaPrices.filter((v) => v >= 25000).length;
+      const lowTicketCount = aoaPrices.filter((v) => v > 0 && v < 10000).length;
+
+      const allFormats = ['DIGITAL_DOWNLOAD', 'COURSE', 'SAAS', 'WEBSITE', 'AI_AGENT', 'SUBSCRIPTION'];
+      const underServedFormats = allFormats.filter((f) => (formatCounts[f] || 0) <= 1);
+
+      skillsExecuted.push({
+        skill: 'scan_hotplace_market_catalog',
+        status: 'OK',
+        summary: `${list.length} produto(s) publicados analisados no Hotplace`,
+      });
+      skillsExecuted.push({
+        skill: 'detect_price_gaps_and_opportunities',
+        status: 'OK',
+        summary: `Ticket médio ${avgTicketKz.toLocaleString('pt-AO')} Kz • ${underServedFormats.length} formato(s) com baixa concorrência`,
+      });
+
+      const formatSummary = Object.entries(formatCounts)
+        .map(([fmt, count]) => `${fmt}: ${count}`)
+        .join(' | ');
+
+      contextFacts.push(
+        `RADAR DE MERCADO REAL DO HOTPLACE:
+- Produtos publicados analisados: ${list.length}
+- Distribuição por formato: ${formatSummary || 'Catálogo inicial'}
+- Formatos com baixíssima concorrência (Oceano Azul): ${underServedFormats.join(', ') || 'Todos ativos'}
+- Ticket médio atual no Hotplace: ${avgTicketKz.toLocaleString('pt-AO')} Kz (Low-ticket <10.000 Kz: ${lowTicketCount} • High-ticket ≥25.000 Kz: ${highTicketCount})
+- Amostra de títulos em destaque no mercado: ${list
+          .slice(0, 8)
+          .map((p) => `"${p.title}"`)
+          .join(', ') || 'Sem títulos publicados ainda'}`
+      );
+    } else if (input.agentId === 'RETENTION_LTV_AGENT') {
+      const { data: products } = await input.supabase
+        .from('products')
+        .select('id, title, slug, status, product_type, offers(prices(amount_minor, currency))')
+        .eq('creator_id', input.userId)
+        .order('created_at', { ascending: false })
+        .limit(20);
+
+      const list = products || [];
+      const productIds = list.map((p) => p.id);
+      let paidOrders = 0;
+      let refundedOrders = 0;
+
+      if (productIds.length > 0) {
+        const { data: items } = await input.supabase
+          .from('order_items')
+          .select('quantity, orders!inner(id, status)')
+          .in('product_id', productIds)
+          .limit(300);
+
+        for (const row of items || []) {
+          const ord = (Array.isArray(row.orders) ? row.orders[0] : row.orders) as
+            | { id?: string; status?: string }
+            | undefined;
+          if (!ord) continue;
+          const st = String(ord.status || '');
+          if (st === 'PAID') paidOrders += Number(row.quantity || 1);
+          if (['REFUNDED', 'DISPUTED', 'CHARGEBACK'].includes(st)) {
+            refundedOrders += 1;
+          }
+        }
+      }
+
+      const refundRatePct =
+        paidOrders + refundedOrders > 0
+          ? Number(((refundedOrders / (paidOrders + refundedOrders)) * 100).toFixed(1))
+          : 0;
+
+      skillsExecuted.push({
+        skill: 'audit_buyers_and_refund_risk',
+        status: 'OK',
+        summary: `${paidOrders} vendas pagas • ${refundedOrders} reembolso(s) (${refundRatePct}%)`,
+      });
+
+      const sortedLadder = list
+        .map((p) => {
+          const offers = (p.offers as Array<{ prices?: Array<{ amount_minor: number; currency: string }> }>) || [];
+          const aoa = offers.flatMap((o) => o.prices || []).find((pr) => pr.currency === 'AOA');
+          return {
+            title: p.title,
+            type: p.product_type,
+            priceKz: aoa ? Math.round(Number(aoa.amount_minor) / 100) : 0,
+          };
+        })
+        .sort((a, b) => a.priceKz - b.priceKz);
+
+      skillsExecuted.push({
+        skill: 'build_post_purchase_ltv_ladder',
+        status: 'OK',
+        summary:
+          sortedLadder.length >= 2
+            ? `Esteira LTV mapeada com ${sortedLadder.length} degraus de preço`
+            : `Catálogo com ${sortedLadder.length} produto(s) — oportunidade de criar 2.º produto de LTV`,
+      });
+
+      contextFacts.push(
+        `AUDITORIA DE RETENÇÃO, REEMBOLSO ZERO & ESTEIRA LTV:
+- Vendas pagas registadas: ${paidOrders} | Reembolsos/Disputas: ${refundedOrders} (Taxa: ${refundRatePct}%)
+- Esteira de produtos ordenada do menor ao maior preço (para 2.ª venda / Cross-sell):
+${
+  sortedLadder.length > 0
+    ? sortedLadder
+        .map(
+          (item, i) =>
+            `  Degrau ${i + 1}: "${item.title}" (${item.type}) — ${item.priceKz.toLocaleString('pt-AO')} Kz`
+        )
+        .join('\n')
+    : '  Nenhum produto registado ainda.'
+}`
+      );
+    } else if (input.agentId === 'CLOSER_AGENT') {
       const { data: products } = await input.supabase
         .from('products')
         .select('id, title, slug, status, product_type, offers(prices(amount_minor, currency))')

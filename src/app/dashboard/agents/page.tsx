@@ -5,6 +5,9 @@ import Link from 'next/link';
 
 type AgentId =
   | 'SUPER_CEO_AGENT'
+  | 'COPYWRITER_OFFER_AGENT'
+  | 'MARKET_RADAR_AGENT'
+  | 'RETENTION_LTV_AGENT'
   | 'CLOSER_AGENT'
   | 'RECOVERY_AGENT'
   | 'AFFILIATE_SCOUT_AGENT'
