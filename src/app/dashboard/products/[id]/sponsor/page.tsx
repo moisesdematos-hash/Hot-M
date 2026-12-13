@@ -40,6 +40,16 @@ interface CreatorBalance {
   currency: string;
 }
 
+interface SlotAvailability {
+  activeTotal: number;
+  activePermanent: number;
+  maxPermanentSlots: number;
+  permanentRemaining: number;
+  maxFirstPageVisible: number;
+  isHighDemand: boolean;
+  rotationActive: boolean;
+}
+
 export default function ProductSponsorPage({
   params,
 }: {
@@ -49,6 +59,7 @@ export default function ProductSponsorPage({
 
   const [productTitle, setProductTitle] = useState('');
   const [activeSponsorship, setActiveSponsorship] = useState<ActiveSponsorship | null>(null);
+  const [slotAvailability, setSlotAvailability] = useState<SlotAvailability | null>(null);
   const [plans, setPlans] = useState<PlanItem[]>([]);
   const [balance, setBalance] = useState<CreatorBalance | null>(null);
   const [selectedPlanId, setSelectedPlanId] = useState<string>('7_DAYS');
@@ -76,6 +87,7 @@ export default function ProductSponsorPage({
 
       if (res.ok) {
         setActiveSponsorship(data.activeSponsorship);
+        setSlotAvailability(data.slotAvailability || null);
         setPlans(data.plans || []);
         setBalance(data.creatorBalance);
       } else {
@@ -250,6 +262,34 @@ export default function ProductSponsorPage({
           </div>
         )}
       </div>
+
+      {/* 2B. Gestão de Vagas & Rotação Justa na 1.ª Página */}
+      {slotAvailability && (
+        <div className="p-4 rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/50 dark:bg-amber-950/20 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div>
+            <span className="text-slate-500 font-semibold block">👑 Vagas Permanentes (1.ª Página)</span>
+            <span className="font-black text-sm text-slate-900 dark:text-white">
+              {slotAvailability.permanentRemaining > 0
+                ? `${slotAvailability.permanentRemaining} de ${slotAvailability.maxPermanentSlots} livres`
+                : `ESGOTADO (${slotAvailability.activePermanent}/${slotAvailability.maxPermanentSlots})`}
+            </span>
+          </div>
+          <div>
+            <span className="text-slate-500 font-semibold block">⚡ Vagas Visíveis por Vista</span>
+            <span className="font-black text-sm text-slate-900 dark:text-white">
+              Máx. {slotAvailability.maxFirstPageVisible} produtos no topo
+            </span>
+          </div>
+          <div>
+            <span className="text-slate-500 font-semibold block">🔄 Rotação Justa (Fair Rotation)</span>
+            <span className="font-black text-sm text-emerald-700 dark:text-emerald-400">
+              {slotAvailability.rotationActive
+                ? `Ativa (${slotAvailability.activeTotal} campanhas em rotação)`
+                : `Disponibilidade Imediata (${slotAvailability.activeTotal} ativas)`}
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* 3. Saldo do Criador & Planos */}
       <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-6">

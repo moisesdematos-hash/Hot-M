@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { SupabaseClient } from '@supabase/supabase-js';
-import { SponsorshipService, SPONSORSHIP_PLANS } from '@/modules/marketing/sponsorship-service';
+import {
+  SponsorshipService,
+  SPONSORSHIP_PLANS,
+  selectFairFirstPageSponsoredIds,
+} from '@/modules/marketing/sponsorship-service';
 
 describe('SponsorshipService Unit Tests (Phase 22 - Hotplace Ads & Boost)', () => {
   const mockSupabase = {
@@ -36,6 +40,33 @@ describe('SponsorshipService Unit Tests (Phase 22 - Hotplace Ads & Boost)', () =
 
     const expPerm = SponsorshipService.computeExpirationDate(SPONSORSHIP_PLANS['PERMANENT']!, base);
     expect(expPerm.getUTCFullYear()).toBe(2099);
+  });
+
+  it('caps Page-1 visible sponsored slots to 6 and fairly rotates competing campaigns across minutes', () => {
+    const tiers = new Map<string, { planType: string; isPermanent: boolean; priority: number }>();
+    // 3 Permanent + 7 Timed = 10 competing active sponsorships
+    tiers.set('perm-1', { planType: 'PERMANENT', isPermanent: true, priority: 100 });
+    tiers.set('perm-2', { planType: 'PERMANENT', isPermanent: true, priority: 100 });
+    tiers.set('perm-3', { planType: 'PERMANENT', isPermanent: true, priority: 100 });
+    for (let i = 1; i <= 7; i++) {
+      tiers.set(`timed-${i}`, { planType: '7_DAYS', isPermanent: false, priority: 40 });
+    }
+
+    const viewMinute0 = selectFairFirstPageSponsoredIds(tiers, 6, 0);
+    const viewMinute1 = selectFairFirstPageSponsoredIds(tiers, 6, 1);
+    const viewMinute2 = selectFairFirstPageSponsoredIds(tiers, 6, 2);
+
+    expect(viewMinute0.size).toBe(6);
+    expect(viewMinute1.size).toBe(6);
+    expect(viewMinute2.size).toBe(6);
+
+    // Every permanent product must appear across the 3 rotation windows
+    const union = new Set([...viewMinute0, ...viewMinute1, ...viewMinute2]);
+    expect(union.has('perm-1')).toBe(true);
+    expect(union.has('perm-2')).toBe(true);
+    expect(union.has('perm-3')).toBe(true);
+    // Rotation actually shifts which campaigns are visible
+    expect([...viewMinute0].join(',')).not.toBe([...viewMinute1].join(','));
   });
 
   it('rejects invalid plan type', async () => {

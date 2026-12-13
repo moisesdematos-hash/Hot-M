@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
-import { SponsorshipService } from '@/modules/marketing/sponsorship-service';
+import {
+  MAX_FIRST_PAGE_SPONSORED_SLOTS,
+  selectFairFirstPageSponsoredIds,
+  SponsorshipService,
+} from '@/modules/marketing/sponsorship-service';
 
 export interface MarketplaceProduct {
   id: string;
@@ -235,6 +239,10 @@ export async function GET(request: Request) {
     const activeSponsoredTiers = await sponsorshipService
       .listActiveSponsoredProductTiers()
       .catch(() => new Map<string, { planType: string; isPermanent: boolean; priority: number }>());
+    const fairPage1SponsoredIds = selectFairFirstPageSponsoredIds(
+      activeSponsoredTiers,
+      MAX_FIRST_PAGE_SPONSORED_SLOTS
+    );
 
     try {
       const { data, error } = await supabase
@@ -331,7 +339,9 @@ export async function GET(request: Request) {
             ? 'GRÁTIS'
             : `${major.toLocaleString('pt-AO')} ${currency === 'AOA' ? 'Kz' : currency}`;
           const profile = p.user_profiles as unknown as { full_name?: string } | null;
-          const sponsorTier = activeSponsoredTiers.get(p.id);
+          const sponsorTier = fairPage1SponsoredIds.has(p.id)
+            ? activeSponsoredTiers.get(p.id)
+            : undefined;
           const isSponsored = Boolean(sponsorTier);
           const isPermanentSponsored = Boolean(sponsorTier?.isPermanent);
           const sponsorshipPriority = sponsorTier?.priority ?? 0;

@@ -19,7 +19,10 @@ export async function GET(
     }
 
     const sponsorshipService = new SponsorshipService(supabase);
-    const activeSponsorship = await sponsorshipService.getActiveSponsorship(productId);
+    const [activeSponsorship, slotAvailability] = await Promise.all([
+      sponsorshipService.getActiveSponsorship(productId),
+      sponsorshipService.getSlotAvailability(),
+    ]);
 
     const ledgerService = new LedgerService(supabase);
     const balance = await ledgerService.getUserBalanceSummary(session.id, 'AOA');
@@ -32,6 +35,7 @@ export async function GET(
     return NextResponse.json({
       success: true,
       activeSponsorship,
+      slotAvailability,
       plans: formattedPlans,
       creatorBalance: {
         availableAmount: balance.availableAmount,

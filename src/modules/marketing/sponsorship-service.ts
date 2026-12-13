@@ -30,6 +30,85 @@ export interface SponsorshipPlan {
 }
 
 export const PERMANENT_EXPIRES_ISO = '2099-12-31T23:59:59.000Z';
+export const MAX_PERMANENT_SLOTS = 5;
+export const MAX_FIRST_PAGE_SPONSORED_SLOTS = 6;
+export const MAX_PERMANENT_VISIBLE_PER_VIEW = 2;
+
+export interface SlotAvailabilityInfo {
+  activeTotal: number;
+  activePermanent: number;
+  maxPermanentSlots: number;
+  permanentRemaining: number;
+  maxFirstPageVisible: number;
+  isHighDemand: boolean;
+  rotationActive: boolean;
+}
+
+export interface SponsoredTierEntry {
+  productId: string;
+  planType: string;
+  isPermanent: boolean;
+  priority: number;
+}
+
+/**
+ * Fair Rotation Engine for Hotplace Page 1:
+ * Caps visible sponsored slots to `maxSlots` (default 6) so Page 1 always mixes
+ * sponsored and organic products, reserving up to 2 slots for PERMANENT plans
+ * and fairly rotating remaining slots every minute when demand exceeds capacity.
+ */
+export function selectFairFirstPageSponsoredIds(
+  tiers: Map<string, { planType: string; isPermanent: boolean; priority: number }>,
+  maxSlots = MAX_FIRST_PAGE_SPONSORED_SLOTS,
+  rotationSeed = Math.floor(Date.now() / 60_000)
+): Set<string> {
+  const entries: SponsoredTierEntry[] = Array.from(tiers.entries()).map(([productId, info]) => ({
+    productId,
+    ...info,
+  }));
+
+  if (entries.length <= maxSlots) {
+    return new Set(entries.map((e) => e.productId));
+  }
+
+  const permanent = entries
+    .filter((e) => e.isPermanent)
+    .sort((a, b) => a.productId.localeCompare(b.productId));
+  const timed = entries
+    .filter((e) => !e.isPermanent)
+    .sort((a, b) => b.priority - a.priority || a.productId.localeCompare(b.productId));
+
+  const selected = new Set<string>();
+
+  // 1. Fairly rotate up to MAX_PERMANENT_VISIBLE_PER_VIEW permanent slots
+  if (permanent.length > 0) {
+    const permLimit = Math.min(MAX_PERMANENT_VISIBLE_PER_VIEW, permanent.length, maxSlots);
+    const offset = Math.abs(rotationSeed) % permanent.length;
+    for (let i = 0; i < permLimit; i++) {
+      selected.add(permanent[(offset + i) % permanent.length]!.productId);
+    }
+  }
+
+  // 2. Fill remaining slots by rotating timed (Hours / Days / Weeks) sponsorships fairly
+  const remainingSlots = maxSlots - selected.size;
+  if (timed.length > 0 && remainingSlots > 0) {
+    const offset = Math.abs(rotationSeed) % timed.length;
+    const take = Math.min(remainingSlots, timed.length);
+    for (let i = 0; i < take; i++) {
+      selected.add(timed[(offset + i) % timed.length]!.productId);
+    }
+  }
+
+  // 3. If still under maxSlots (e.g. only permanent products exist), add more permanent
+  if (selected.size < maxSlots) {
+    for (const p of permanent) {
+      if (selected.size >= maxSlots) break;
+      selected.add(p.productId);
+    }
+  }
+
+  return selected;
+}
 
 export const SPONSORSHIP_PLANS: Record<string, SponsorshipPlan> = {
   '6_HOURS': {
@@ -271,6 +350,27 @@ export class SponsorshipService {
   }
 
   /**
+   * Returns live Page-1 slot occupancy and scarcity status for Hotplace Ads.
+   */
+  async getSlotAvailability(): Promise<SlotAvailabilityInfo> {
+    const tiers = await this.listActiveSponsoredProductTiers();
+    let activePermanent = 0;
+    for (const t of tiers.values()) {
+      if (t.isPermanent) activePermanent += 1;
+    }
+    const activeTotal = tiers.size;
+    return {
+      activeTotal,
+      activePermanent,
+      maxPermanentSlots: MAX_PERMANENT_SLOTS,
+      permanentRemaining: Math.max(0, MAX_PERMANENT_SLOTS - activePermanent),
+      maxFirstPageVisible: MAX_FIRST_PAGE_SPONSORED_SLOTS,
+      isHighDemand: activeTotal >= MAX_FIRST_PAGE_SPONSORED_SLOTS,
+      rotationActive: activeTotal > MAX_FIRST_PAGE_SPONSORED_SLOTS,
+    };
+  }
+
+  /**
    * Pure helper to compute exact expiration timestamp for Hours, Days, Weeks, or Permanent plans.
    */
   static computeExpirationDate(plan: SponsorshipPlan, startDate: Date = new Date()): Date {
@@ -298,6 +398,19 @@ export class SponsorshipService {
 
     // 1. Verify product ownership
     const product = await this.assertProductOwnership(productId, creatorId);
+
+    // 1b. Enforce Permanent scarcity cap (MAX_PERMANENT_SLOTS)
+    if (plan.isPermanent) {
+      const existingOwn = await this.getActiveSponsorship(productId);
+      if (!existingOwn?.isPermanent) {
+        const availability = await this.getSlotAvailability();
+        if (availability.permanentRemaining <= 0) {
+          throw new Error(
+            `VAGAS_ESGOTADAS: Todas as ${MAX_PERMANENT_SLOTS} vagas do Destaque Permanente na 1.ª página estão ocupadas no momento. Escolha um plano de Semanas, Dias ou Horas.`
+          );
+        }
+      }
+    }
 
     // 2. Verify creator available balance
     const balance = await this.ledgerService.getUserBalanceSummary(creatorId, 'AOA');
