@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { HotplaceMediaPreview } from '@/components/marketplace/HotplaceMediaPreview';
 
 interface MarketplaceProduct {
   id: string;
@@ -11,11 +12,12 @@ interface MarketplaceProduct {
   slug: string;
   description: string;
   category: string;
-  productType: 'COURSE' | 'DIGITAL_DOWNLOAD';
+  productType: 'COURSE' | 'DIGITAL_DOWNLOAD' | 'SAAS' | 'WEBSITE' | 'AI_AGENT' | 'SUBSCRIPTION';
   isSaas?: boolean;
   isBundle?: boolean;
   isFree?: boolean;
   coverImageUrl: string;
+  previewVideoUrl?: string;
   creatorName: string;
   temperature: number;
   blueprintScore?: number;
@@ -427,18 +429,13 @@ export default function HotplaceMarketplacePage() {
                   <span className="text-4xl opacity-80 select-none">
                     {item.isSaas ? '🚀' : item.productType === 'COURSE' ? '🎓' : '📘'}
                   </span>
-                  {item.coverImageUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={item.coverImageUrl}
-                      alt=""
-                      loading="lazy"
-                      onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-                      }}
-                      className="absolute inset-0 w-full h-full object-cover"
-                    />
-                  )}
+                  <HotplaceMediaPreview
+                    coverImageUrl={item.coverImageUrl}
+                    previewVideoUrl={item.previewVideoUrl}
+                    alt={item.title}
+                    maxPreviewSeconds={8}
+                    className="absolute inset-0 w-full h-full object-cover"
+                  />
                   <div className="absolute top-2 left-2 flex items-center gap-1">
                     {item.rank && (
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950">
@@ -514,19 +511,13 @@ export default function HotplaceMarketplacePage() {
                     <span className="text-5xl opacity-80 select-none">
                       {item.isSaas ? '🚀' : item.productType === 'COURSE' ? '🎓' : '📘'}
                     </span>
-                    {item.coverImageUrl && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={item.coverImageUrl}
-                        alt=""
-                        loading="lazy"
-                        decoding="async"
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                        }}
-                        className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition duration-500"
-                      />
-                    )}
+                    <HotplaceMediaPreview
+                      coverImageUrl={item.coverImageUrl}
+                      previewVideoUrl={item.previewVideoUrl}
+                      alt={item.title}
+                      maxPreviewSeconds={8}
+                      className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                    />
 
                     {/* Posição no Ranking + Temperatura Hotmart */}
                     <div className="absolute top-3 left-3 flex items-center gap-1.5 z-10">

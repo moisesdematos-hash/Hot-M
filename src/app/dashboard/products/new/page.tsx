@@ -133,13 +133,13 @@ export default function NewProductPage() {
 
         <div className="space-y-2">
           <label className="block text-sm font-medium" htmlFor="coverImage">
-            Imagem de Capa (Upload Direto ou URL)
+            Capa do Produto — Imagem ou Vídeo Curto Automático (MP4/WebM no Hotplace)
           </label>
           <FileDropzone
             bucket="product_covers"
-            label="Arraste a imagem de capa aqui ou clique para selecionar"
-            helperText="JPG, PNG ou WebP até 5 MB"
-            accept="image/*"
+            label="Arraste uma imagem (JPG/PNG/WebP) ou vídeo curto (MP4/WebM)"
+            helperText="Imagem até 5 MB • Vídeo curto até 20 MB (corre automaticamente 8s em loop no Hotplace!)"
+            accept="image/*,video/mp4,video/webm"
             onUploaded={(res) => {
               if (res.publicUrl) setCoverImageUrl(res.publicUrl);
             }}
@@ -150,7 +150,7 @@ export default function NewProductPage() {
             value={coverImageUrl}
             onChange={(e) => setCoverImageUrl(e.target.value)}
             className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
-            placeholder="Ou cole a URL da imagem: https://exemplo.com/capa.jpg"
+            placeholder="Ou cole a URL da imagem ou vídeo MP4/WebM: https://exemplo.com/preview.mp4"
           />
         </div>
 

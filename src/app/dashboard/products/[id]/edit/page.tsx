@@ -386,12 +386,14 @@ export default function EditProductPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div className="space-y-2">
-            <label className="block text-xs font-bold text-slate-500">Imagem de Capa</label>
+            <label className="block text-xs font-bold text-slate-500">
+              Capa (Imagem ou Vídeo Curto Automático MP4/WebM no Hotplace)
+            </label>
             <FileDropzone
               bucket="product_covers"
-              accept="image/*"
-              label="Arraste a imagem de capa (JPG/PNG/WebP)"
-              helperText="Máximo 5 MB • JPG, PNG ou WebP"
+              accept="image/*,video/mp4,video/webm"
+              label="Arraste imagem (JPG/PNG/WebP) ou vídeo curto (MP4/WebM)"
+              helperText="Imagem até 5 MB • Vídeo curto até 20 MB (loop automático de 8s no Hotplace)"
               onUploaded={(res) => {
                 if (res.publicUrl) setCoverImageUrl(res.publicUrl);
               }}
@@ -400,7 +402,7 @@ export default function EditProductPage() {
               type="url"
               value={coverImageUrl}
               onChange={(e) => setCoverImageUrl(e.target.value)}
-              placeholder="Ou cole a URL da imagem de capa..."
+              placeholder="Ou cole a URL da imagem ou vídeo MP4/WebM..."
               className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3.5 py-2 text-xs"
             />
           </div>

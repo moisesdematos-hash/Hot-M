@@ -7,7 +7,8 @@ import { AuthService } from '@/modules/auth/auth-service';
 const ALLOWED_BUCKETS = ['product_covers', 'digital_assets', 'course_videos'] as const;
 type AllowedBucket = (typeof ALLOWED_BUCKETS)[number];
 
-const MAX_COVER_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_COVER_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_COVER_VIDEO_BYTES = 20 * 1024 * 1024; // 20 MB (short Hotplace preview reel)
 const MAX_ASSET_BYTES = 50 * 1024 * 1024; // 50 MB
 
 function sanitizeFilename(name: string): string {
@@ -43,7 +44,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Nenhum arquivo enviado.' }, { status: 400 });
     }
 
-    const maxSize = rawBucket === 'product_covers' ? MAX_COVER_BYTES : MAX_ASSET_BYTES;
+    const isCoverVideo = rawBucket === 'product_covers' && file.type.startsWith('video/');
+    const maxSize =
+      rawBucket === 'product_covers'
+        ? isCoverVideo
+          ? MAX_COVER_VIDEO_BYTES
+          : MAX_COVER_IMAGE_BYTES
+        : MAX_ASSET_BYTES;
     if (file.size > maxSize) {
       const maxMb = Math.round(maxSize / (1024 * 1024));
       return NextResponse.json(
@@ -52,9 +59,13 @@ export async function POST(request: Request) {
       );
     }
 
-    if (rawBucket === 'product_covers' && !file.type.startsWith('image/')) {
+    if (
+      rawBucket === 'product_covers' &&
+      !file.type.startsWith('image/') &&
+      !file.type.startsWith('video/')
+    ) {
       return NextResponse.json(
-        { error: 'A capa do produto deve ser uma imagem (JPG, PNG ou WebP).' },
+        { error: 'A capa do produto deve ser uma imagem (JPG, PNG, WebP) ou vídeo curto (MP4, WebM).' },
         { status: 400 }
       );
     }
