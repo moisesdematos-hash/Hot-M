@@ -15,8 +15,7 @@ export default function NewProductPage() {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const createProduct = async (openAiStudioAfter: boolean) => {
     setError(null);
     setIsLoading(true);
 
@@ -39,13 +38,23 @@ export default function NewProductPage() {
         throw new Error(data.error || 'Falha ao criar produto');
       }
 
-      router.push('/dashboard/products');
+      if (openAiStudioAfter && data.product?.id) {
+        const defaultTab = productType === 'COURSE' ? 'WHITEBOARD' : 'EBOOK';
+        router.push(`/dashboard/products/${data.product.id}/ai-studio?tab=${defaultTab}`);
+      } else {
+        router.push('/dashboard/products');
+      }
       router.refresh();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erro inesperado ao criar produto');
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await createProduct(false);
   };
 
   return (
@@ -157,7 +166,15 @@ export default function NewProductPage() {
           </div>
         )}
 
-        <div className="pt-2">
+        <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button
+            type="button"
+            disabled={isLoading || !title.trim()}
+            onClick={() => void createProduct(true)}
+            className="w-full rounded-lg bg-slate-950 hover:bg-slate-900 px-4 py-2.5 text-sm font-black text-white focus:outline-none focus:ring-2 focus:ring-orange-500 disabled:opacity-50 transition"
+          >
+            {isLoading ? 'A criar...' : '✨ Guardar e Abrir no Estúdio IA'}
+          </button>
           <button
             type="submit"
             disabled={isLoading}

@@ -58,6 +58,20 @@ export default function ProductAiStudioPage({
   const [activeStudioTab, setActiveStudioTab] = useState<
     'WHITEBOARD' | 'AVATAR' | 'HYBRID' | 'EBOOK' | 'TEMPLATES_AGENTS'
   >('WHITEBOARD');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const t = new URLSearchParams(window.location.search).get('tab');
+    if (
+      t === 'WHITEBOARD' ||
+      t === 'AVATAR' ||
+      t === 'HYBRID' ||
+      t === 'EBOOK' ||
+      t === 'TEMPLATES_AGENTS'
+    ) {
+      setActiveStudioTab(t);
+    }
+  }, []);
   const [providers, setProviders] = useState<ProviderStatus | null>(null);
   const [avatars, setAvatars] = useState<AvatarPreset[]>([]);
 

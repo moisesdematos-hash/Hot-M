@@ -304,6 +304,13 @@ export default function CreatorProductsPage() {
           )}
 
           <Link
+            href="/dashboard/ai-studio"
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 px-4 py-2.5 text-sm font-black text-white transition shadow"
+          >
+            ✨ Estúdio IA
+          </Link>
+
+          <Link
             href="/dashboard/products/new"
             className="inline-flex items-center justify-center rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-orange-700 transition shadow"
           >

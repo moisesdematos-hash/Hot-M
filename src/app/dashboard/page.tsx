@@ -132,6 +132,9 @@ export default function DashboardMainHubPage() {
               <Link href="/dashboard" className="px-3 py-1.5 rounded-lg bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 font-semibold">
                 Painel Geral
               </Link>
+              <Link href="/dashboard/ai-studio" className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-orange-600 to-amber-500 text-white font-black shadow-sm hover:from-orange-700 hover:to-amber-600 transition flex items-center gap-1">
+                <span>✨</span> Estúdio IA
+              </Link>
               <Link href="/marketplace" className="px-3 py-1.5 rounded-lg text-orange-600 dark:text-orange-400 font-bold hover:bg-orange-50 dark:hover:bg-orange-950/30 transition flex items-center gap-1">
                 <span>🔥</span> Hotplace
               </Link>
@@ -218,6 +221,12 @@ export default function DashboardMainHubPage() {
 
           <div className="flex flex-wrap items-center gap-3">
             <Link
+              href="/dashboard/ai-studio"
+              className="inline-flex items-center gap-2 rounded-xl bg-slate-950 hover:bg-slate-900 px-5 py-3 text-sm font-black text-white shadow-md transition"
+            >
+              <span>✨</span> Abrir Estúdio IA
+            </Link>
+            <Link
               href="/dashboard/products/new"
               className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-orange-600 shadow-md hover:bg-orange-50 transition"
             >
@@ -241,6 +250,44 @@ export default function DashboardMainHubPage() {
             >
               🏆 Ranking &amp; XP
             </Link>
+          </div>
+        </div>
+
+        {/* Atalhos Estratégicos — Estúdio IA HOT-M */}
+        <div className="rounded-2xl border border-orange-200 dark:border-orange-900/60 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm space-y-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div>
+              <h2 className="text-sm font-black text-slate-900 dark:text-white">
+                ✨ Estúdio IA — Criação Rápida em 1 Clique
+              </h2>
+              <p className="text-xs text-slate-500">
+                Crie vídeos Whiteboard 2.0 com voz neural HD, eBooks profissionais, cursos e templates vendáveis.
+              </p>
+            </div>
+            <Link
+              href="/dashboard/ai-studio"
+              className="text-xs font-bold text-orange-600 hover:underline"
+            >
+              Abrir Hub Completo →
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {[
+              { href: '/dashboard/ai-studio?tab=WHITEBOARD', emoji: '✏️', title: 'Whiteboard Studio 2.0', sub: 'Mão Virtual • Voz HD • MP4' },
+              { href: '/dashboard/ai-studio?tab=EBOOK', emoji: '📘', title: 'Estúdio Editorial', sub: 'eBooks • YouTube • PDF/EPUB' },
+              { href: '/dashboard/ai-studio?tab=HYBRID', emoji: '🎬', title: 'Hybrid Studio', sub: 'Cursos + Avatares + LMS' },
+              { href: '/dashboard/ai-studio?tab=TEMPLATES_AGENTS', emoji: '🧩', title: 'Templates & Agentes', sub: 'Notion • CSV • SKILL.md' },
+            ].map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-orange-500 hover:bg-orange-50/40 dark:hover:bg-orange-950/20 transition"
+              >
+                <div className="text-lg">{item.emoji}</div>
+                <div className="text-xs font-black text-slate-900 dark:text-white mt-1">{item.title}</div>
+                <div className="text-[11px] text-slate-500">{item.sub}</div>
+              </Link>
+            ))}
           </div>
         </div>
 
