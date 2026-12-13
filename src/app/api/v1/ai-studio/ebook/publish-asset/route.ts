@@ -4,6 +4,10 @@ import { createServerSupabaseClient } from '@/core/database/supabase-server';
 import { createAdminSupabaseClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import { renderPublishedEbookHtml } from '@/modules/ai-studio/ebook-visuals';
+import { EditorialDocumentV2Schema } from '@/modules/ebook-studio/types';
+import { exportEditorialToPdf } from '@/modules/ebook-studio/pdf-exporter';
+
+export const maxDuration = 60;
 
 const chartSchema = z
   .object({
@@ -22,47 +26,50 @@ const chartSchema = z
   .nullable()
   .optional();
 
+const legacyEbookSchema = z.object({
+  title: z.string().min(2),
+  subtitle: z.string().optional().default(''),
+  authorName: z.string().optional().default('HOT-M Academy'),
+  coverTheme: z.enum(['ORANGE', 'INDIGO', 'EMERALD', 'SLATE']).optional().default('ORANGE'),
+  coverImageUrl: z.string().optional(),
+  introduction: z.string().optional().default(''),
+  chapters: z
+    .array(
+      z.object({
+        number: z.number(),
+        title: z.string(),
+        content: z.string(),
+        keyTakeaways: z.array(z.string()).default([]),
+        imageUrl: z.string().optional(),
+        imageCaption: z.string().optional(),
+        imageKeywords: z.string().optional(),
+        chart: chartSchema,
+      })
+    )
+    .min(1),
+  quiz: z
+    .array(
+      z.object({
+        question: z.string(),
+        options: z.array(z.string()),
+        correctIndex: z.number(),
+      })
+    )
+    .default([]),
+  glossary: z
+    .array(
+      z.object({
+        term: z.string(),
+        definition: z.string(),
+      })
+    )
+    .default([]),
+});
+
 const publishAssetSchema = z.object({
   productId: z.string().uuid('ID do produto inválido'),
-  ebook: z.object({
-    title: z.string().min(2),
-    subtitle: z.string().optional().default(''),
-    authorName: z.string().optional().default('HOT-M Academy'),
-    coverTheme: z.enum(['ORANGE', 'INDIGO', 'EMERALD', 'SLATE']).optional().default('ORANGE'),
-    coverImageUrl: z.string().optional(),
-    introduction: z.string().optional().default(''),
-    chapters: z
-      .array(
-        z.object({
-          number: z.number(),
-          title: z.string(),
-          content: z.string(),
-          keyTakeaways: z.array(z.string()).default([]),
-          imageUrl: z.string().optional(),
-          imageCaption: z.string().optional(),
-          imageKeywords: z.string().optional(),
-          chart: chartSchema,
-        })
-      )
-      .min(1),
-    quiz: z
-      .array(
-        z.object({
-          question: z.string(),
-          options: z.array(z.string()),
-          correctIndex: z.number(),
-        })
-      )
-      .default([]),
-    glossary: z
-      .array(
-        z.object({
-          term: z.string(),
-          definition: z.string(),
-        })
-      )
-      .default([]),
-  }),
+  ebook: legacyEbookSchema.optional(),
+  document: EditorialDocumentV2Schema.optional(),
 });
 
 export async function POST(request: Request) {
@@ -74,14 +81,14 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     const parsed = publishAssetSchema.safeParse(body);
-    if (!parsed.success) {
+    if (!parsed.success || (!parsed.data.document && !parsed.data.ebook)) {
       return NextResponse.json(
-        { error: 'Dados inválidos para publicar E-book no produto', details: parsed.error.format() },
+        { error: 'Dados inválidos para publicar E-book no produto' },
         { status: 400 }
       );
     }
 
-    const { productId, ebook } = parsed.data;
+    const { productId, document, ebook } = parsed.data;
 
     // Verify ownership
     const { data: product, error: prodErr } = await supabase
@@ -100,13 +107,29 @@ export async function POST(request: Request) {
       );
     }
 
-    const htmlDoc = renderPublishedEbookHtml({
-      ...ebook,
-      coverImageUrl: ebook.coverImageUrl || product.cover_image_url || undefined,
-    });
-    const buffer = Buffer.from(htmlDoc, 'utf-8');
     const safeSlug = (product.slug || 'ebook').replace(/[^a-zA-Z0-9_-]/g, '_');
-    const assetPath = `ebooks/${productId}/${safeSlug}_${Date.now()}.html`;
+    let buffer: Buffer;
+    let contentType: string;
+    let assetPath: string;
+    let pageCount: number | undefined;
+
+    if (document) {
+      // Phase 5: Native publication-grade .PDF binary delivered directly to buyers!
+      const pdfResult = await exportEditorialToPdf(document, { embedRemoteImages: true });
+      buffer = Buffer.from(pdfResult.bytes);
+      contentType = 'application/pdf';
+      assetPath = `ebooks/${productId}/${safeSlug}_${Date.now()}.pdf`;
+      pageCount = pdfResult.pageCount;
+    } else {
+      // Legacy v1 HTML fallback preserved for backward compatibility
+      const htmlDoc = renderPublishedEbookHtml({
+        ...ebook!,
+        coverImageUrl: ebook!.coverImageUrl || product.cover_image_url || undefined,
+      });
+      buffer = Buffer.from(htmlDoc, 'utf-8');
+      contentType = 'text/html; charset=utf-8';
+      assetPath = `ebooks/${productId}/${safeSlug}_${Date.now()}.html`;
+    }
 
     const adminClient = createAdminSupabaseClient();
     await adminClient.storage
@@ -116,7 +139,7 @@ export async function POST(request: Request) {
     let { error: uploadError } = await adminClient.storage
       .from('digital_assets')
       .upload(assetPath, buffer, {
-        contentType: 'text/html; charset=utf-8',
+        contentType,
         upsert: true,
       });
 
@@ -124,7 +147,7 @@ export async function POST(request: Request) {
       const retry = await supabase.storage
         .from('digital_assets')
         .upload(assetPath, buffer, {
-          contentType: 'text/html; charset=utf-8',
+          contentType,
           upsert: true,
         });
       uploadError = retry.error;
@@ -155,8 +178,12 @@ export async function POST(request: Request) {
     return NextResponse.json({
       success: true,
       assetPath,
+      format: document ? 'PDF' : 'HTML',
+      pageCount,
       productSlug: product.slug,
-      message: 'E-book ilustrado (com fotos realistas e gráficos) publicado no bucket privado e vinculado à entrega automática!',
+      message: document
+        ? `PDF Editorial Profissional (${pageCount} páginas) publicado no bucket privado e vinculado à entrega automática!`
+        : 'E-book publicado no bucket privado e vinculado à entrega automática!',
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Erro ao publicar E-book no produto';

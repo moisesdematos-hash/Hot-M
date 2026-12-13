@@ -1,0 +1,284 @@
+'use client';
+
+import React from 'react';
+import { Upload, Sparkles } from 'lucide-react';
+import { getTopicPhotoAlternatives } from '@/modules/ai-studio/ebook-visuals';
+import { getEditorialTheme } from '@/modules/ebook-studio/themes';
+import type { CoverLayout, EditorialDocumentV2 } from '@/modules/ebook-studio/types';
+
+interface CoverStudioPanelProps {
+  doc: EditorialDocumentV2;
+  studioDark: boolean;
+  onUpdateDoc: (updater: (prev: EditorialDocumentV2) => EditorialDocumentV2) => void;
+}
+
+const COVER_LAYOUTS: Array<{ id: CoverLayout; label: string }> = [
+  { id: 'EDITORIAL_SPLIT', label: 'Editorial Split' },
+  { id: 'FULL_BLEED_OVERLAY', label: 'Foto Completa' },
+  { id: 'MINIMAL_TYPOGRAPHIC', label: 'Tipográfica' },
+  { id: 'MAGAZINE_FRAME', label: 'Moldura Magazine' },
+  { id: 'LUXURY_MONOGRAM', label: 'Luxo Clássico' },
+];
+
+export default function CoverStudioPanel({
+  doc,
+  studioDark,
+  onUpdateDoc,
+}: CoverStudioPanelProps) {
+  const theme = getEditorialTheme(doc.themeId);
+  const bg = doc.cover.backgroundColor || theme.palette.coverBg;
+  const textCol = doc.cover.textColor || theme.palette.coverText;
+  const accent = doc.cover.accentColor || theme.palette.accent;
+  const titleFont = doc.cover.titleFont || theme.typography.headingFont;
+
+  const cardClass = studioDark
+    ? 'bg-slate-900 border-slate-800 text-slate-100'
+    : 'bg-white border-slate-200 text-slate-900';
+
+  function updateCover(patch: Partial<EditorialDocumentV2['cover']>) {
+    onUpdateDoc((prev) => ({
+      ...prev,
+      cover: { ...prev.cover, ...patch },
+      updatedAt: new Date().toISOString(),
+    }));
+  }
+
+  function handleCoverImageUpload(file: File) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (dataUrl) updateCover({ imageUrl: dataUrl });
+    };
+    reader.readAsDataURL(file);
+  }
+
+  const gallery = getTopicPhotoAlternatives(`${doc.title} ${doc.topic}`);
+
+  return (
+    <div className={`p-5 rounded-2xl border grid grid-cols-1 lg:grid-cols-12 gap-6 items-start ${cardClass}`}>
+      {/* Left: Live Commercial Cover Preview (2:3 Book Aspect) */}
+      <div className="lg:col-span-5 flex justify-center">
+        <div
+          className="w-full max-w-[320px] aspect-[2/3] rounded-2xl overflow-hidden shadow-2xl relative flex flex-col justify-between p-7 transition-all"
+          style={{ backgroundColor: bg, color: textCol }}
+        >
+          {doc.cover.imageUrl && doc.cover.layout !== 'MINIMAL_TYPOGRAPHIC' && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={doc.cover.imageUrl}
+              alt={doc.cover.title}
+              className={
+                doc.cover.layout === 'EDITORIAL_SPLIT'
+                  ? 'absolute top-0 inset-x-0 w-full h-[44%] object-cover'
+                  : 'absolute inset-0 w-full h-full object-cover opacity-30'
+              }
+            />
+          )}
+
+          {doc.cover.showGeometricAccent &&
+            (doc.cover.layout === 'LUXURY_MONOGRAM' || doc.cover.layout === 'MAGAZINE_FRAME') && (
+              <div
+                className="absolute inset-3 rounded-xl pointer-events-none border-2"
+                style={{ borderColor: accent }}
+              />
+            )}
+
+          <div className="relative z-10 flex items-center justify-between">
+            <span
+              className="text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded bg-black/25 backdrop-blur-sm"
+              style={{ color: accent }}
+            >
+              {doc.cover.badgeText || 'EDIÇÃO EDITORIAL'}
+            </span>
+          </div>
+
+          <div
+            className={`relative z-10 space-y-2.5 ${
+              doc.cover.layout === 'EDITORIAL_SPLIT' ? 'mt-auto mb-6 pt-28' : 'my-auto'
+            } ${doc.cover.alignment === 'center' ? 'text-center' : 'text-left'}`}
+          >
+            {doc.cover.showGeometricAccent && (
+              <div
+                className={`h-1 w-14 rounded-full ${doc.cover.alignment === 'center' ? 'mx-auto' : ''}`}
+                style={{ backgroundColor: accent }}
+              />
+            )}
+            <h4
+              className="text-2xl leading-tight drop-shadow-sm"
+              style={{
+                fontFamily: titleFont,
+                fontWeight: theme.typography.headingWeight,
+              }}
+            >
+              {doc.cover.title || doc.title}
+            </h4>
+            {doc.cover.subtitle && (
+              <p className="text-xs opacity-85 leading-relaxed line-clamp-3">
+                {doc.cover.subtitle}
+              </p>
+            )}
+          </div>
+
+          <div className="relative z-10 border-t border-white/20 pt-3 flex items-center justify-between text-[10px]">
+            <span className="font-bold">{doc.cover.authorName || doc.authorName}</span>
+            <span className="opacity-70">{doc.cover.publisherLabel}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Right: Cover Studio Controls */}
+      <div className="lg:col-span-7 space-y-4 text-xs">
+        <div>
+          <h4 className="text-base font-black flex items-center gap-1.5">
+            <Sparkles className="w-4 h-4 text-orange-600" />
+            Estúdio Independente de Capas
+          </h4>
+          <p className="text-[11px] text-slate-500">
+            Personalize layout, fotografia, tipografia e cores mantendo total coerência com o interior do livro.
+          </p>
+        </div>
+
+        <div>
+          <label className="block font-bold text-slate-500 mb-1.5">Layout Comercial da Capa</label>
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+            {COVER_LAYOUTS.map((ly) => (
+              <button
+                key={ly.id}
+                type="button"
+                onClick={() => updateCover({ layout: ly.id })}
+                className={`px-2 py-2 rounded-xl border text-[11px] font-bold transition ${
+                  doc.cover.layout === ly.id
+                    ? 'border-orange-600 bg-orange-50 text-orange-700'
+                    : 'border-slate-200 dark:border-slate-700 hover:border-slate-400'
+                }`}
+              >
+                {ly.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block font-bold text-slate-500 mb-1">Título na Capa</label>
+            <input
+              type="text"
+              value={doc.cover.title}
+              onChange={(e) => updateCover({ title: e.target.value })}
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-xs font-bold"
+            />
+          </div>
+          <div>
+            <label className="block font-bold text-slate-500 mb-1">Selo / Coleção</label>
+            <input
+              type="text"
+              value={doc.cover.badgeText}
+              onChange={(e) => updateCover({ badgeText: e.target.value })}
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-xs"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block font-bold text-slate-500 mb-1">Subtítulo da Capa</label>
+          <input
+            type="text"
+            value={doc.cover.subtitle}
+            onChange={(e) => updateCover({ subtitle: e.target.value })}
+            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-xs"
+          />
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div>
+            <label className="block font-bold text-slate-500 mb-1">Autor</label>
+            <input
+              type="text"
+              value={doc.cover.authorName}
+              onChange={(e) => updateCover({ authorName: e.target.value })}
+              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-2.5 py-2 text-xs"
+            />
+          </div>
+          <div>
+            <label className="block font-bold text-slate-500 mb-1">Fundo</label>
+            <input
+              type="color"
+              value={bg}
+              onChange={(e) => updateCover({ backgroundColor: e.target.value })}
+              className="w-full h-9 rounded-lg border cursor-pointer"
+            />
+          </div>
+          <div>
+            <label className="block font-bold text-slate-500 mb-1">Destaque</label>
+            <input
+              type="color"
+              value={accent}
+              onChange={(e) => updateCover({ accentColor: e.target.value })}
+              className="w-full h-9 rounded-lg border cursor-pointer"
+            />
+          </div>
+          <div>
+            <label className="block font-bold text-slate-500 mb-1">Texto</label>
+            <input
+              type="color"
+              value={textCol}
+              onChange={(e) => updateCover({ textColor: e.target.value })}
+              className="w-full h-9 rounded-lg border cursor-pointer"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 text-white font-bold cursor-pointer">
+            <Upload className="w-3.5 h-3.5" /> Carregar Imagem Própria
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) handleCoverImageUpload(f);
+              }}
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() =>
+              updateCover({ alignment: doc.cover.alignment === 'left' ? 'center' : 'left' })
+            }
+            className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 font-bold"
+          >
+            Alinhamento: {doc.cover.alignment === 'left' ? 'Esquerda' : 'Centrado'}
+          </button>
+          <label className="inline-flex items-center gap-1.5 font-bold">
+            <input
+              type="checkbox"
+              checked={doc.cover.showGeometricAccent}
+              onChange={(e) => updateCover({ showGeometricAccent: e.target.checked })}
+            />
+            Elementos Gráficos
+          </label>
+        </div>
+
+        <div>
+          <label className="block font-bold text-slate-500 mb-1.5">Fotografias Editoriais Sugeridas</label>
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {gallery.map((url, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => updateCover({ imageUrl: url })}
+                className={`w-20 h-14 rounded-lg overflow-hidden border-2 shrink-0 transition ${
+                  doc.cover.imageUrl === url ? 'border-orange-600' : 'border-slate-200'
+                }`}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={url} alt="" className="w-full h-full object-cover" />
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

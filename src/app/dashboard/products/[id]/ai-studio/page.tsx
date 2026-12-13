@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback, use } from 'react';
 import Link from 'next/link';
 import WhiteboardStudioModal from '@/components/ai-studio/WhiteboardStudioModal';
 import WhiteboardHubPanel from '@/components/ai-studio/WhiteboardHubPanel';
+import EbookStudioWorkspace from '@/components/ebook-studio/EbookStudioWorkspace';
 import AiCreditsBanner from '@/components/ai-studio/AiCreditsBanner';
 import TemplateAgentBuilderPanel from '@/components/ai-studio/TemplateAgentBuilderPanel';
 import type { WhiteboardStoryboard } from '@/modules/ai-studio/whiteboard-service';
@@ -507,9 +508,9 @@ export default function ProductAiStudioPage({
           {
             id: 'EBOOK' as const,
             emoji: '📘',
-            name: 'E-book & Builder',
-            desc: 'PDF • Fotos • Gráficos • Quiz',
-            featured: false,
+            name: 'Estúdio Editorial',
+            desc: 'eBooks • 10 Estilos • PDF',
+            featured: true,
           },
           {
             id: 'TEMPLATES_AGENTS' as const,
@@ -548,12 +549,20 @@ export default function ProductAiStudioPage({
         })}
       </div>
 
-      {/* Modalidade Whiteboard Studio ou E-book Builder */}
-      {(activeStudioTab === 'WHITEBOARD' || activeStudioTab === 'EBOOK') && (
+      {/* Modalidade Whiteboard Studio */}
+      {activeStudioTab === 'WHITEBOARD' && (
         <WhiteboardHubPanel
           productId={productId}
           productTitle={productTitle}
-          mode={activeStudioTab}
+          mode="WHITEBOARD"
+        />
+      )}
+
+      {/* Modalidade Estúdio Editorial de eBooks (Novo Workspace Desacoplado) */}
+      {activeStudioTab === 'EBOOK' && (
+        <EbookStudioWorkspace
+          productId={productId}
+          productTitle={productTitle}
         />
       )}
 
