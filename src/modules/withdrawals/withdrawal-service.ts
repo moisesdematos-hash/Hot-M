@@ -35,10 +35,22 @@ export interface WithdrawalRecord {
   };
 }
 
+export type WithdrawalSpeed = 'STANDARD' | 'EXPRESS';
+
+export interface WithdrawalPayoutBreakdown {
+  speed: WithdrawalSpeed;
+  grossAmountMinor: bigint;
+  feePercent: number;
+  feeMinor: bigint;
+  netPayoutMinor: bigint;
+  etaLabel: string;
+}
+
 export interface RequestWithdrawalInput {
   withdrawalMethodId: string;
   amountMinor: bigint;
   currency: CurrencyCode;
+  speed?: WithdrawalSpeed;
 }
 
 export interface CreateWithdrawalMethodInput {
@@ -60,6 +72,38 @@ export class WithdrawalService {
     EUR: 1000n,   // 10.00 EUR
     BRL: 5000n,   // 50.00 BRL
   };
+
+  static readonly EXPRESS_FEE_PERCENT = 3;
+
+  /**
+   * Computes exact gross, fee (3% for EXPRESS, 0% for STANDARD), and net payout in minor units.
+   */
+  static calculatePayoutBreakdown(
+    grossAmountMinor: bigint,
+    speed: WithdrawalSpeed = 'STANDARD'
+  ): WithdrawalPayoutBreakdown {
+    if (speed === 'EXPRESS') {
+      const feeMinor = (grossAmountMinor * BigInt(WithdrawalService.EXPRESS_FEE_PERCENT)) / 100n;
+      const netPayoutMinor = grossAmountMinor - feeMinor;
+      return {
+        speed: 'EXPRESS',
+        grossAmountMinor,
+        feePercent: WithdrawalService.EXPRESS_FEE_PERCENT,
+        feeMinor,
+        netPayoutMinor,
+        etaLabel: 'Mesmo dia / até 24h (Prioridade)',
+      };
+    }
+
+    return {
+      speed: 'STANDARD',
+      grossAmountMinor,
+      feePercent: 0,
+      feeMinor: 0n,
+      netPayoutMinor: grossAmountMinor,
+      etaLabel: '3 a 5 dias úteis',
+    };
+  }
 
   constructor(client: SupabaseClient) {
     this.client = client;
@@ -249,15 +293,19 @@ export class WithdrawalService {
         );
       }
 
+      const speed: WithdrawalSpeed = input.speed === 'EXPRESS' ? 'EXPRESS' : 'STANDARD';
+      const breakdown = WithdrawalService.calculatePayoutBreakdown(input.amountMinor, speed);
+
       // 3. Insert withdrawal request
       const { data: withdrawal, error: wthError } = await this.client
         .from('withdrawals')
         .insert({
           user_id: userId,
           withdrawal_method_id: input.withdrawalMethodId,
-          amount_minor: input.amountMinor.toString(),
+          amount_minor: breakdown.netPayoutMinor.toString(),
           currency: input.currency,
           status: 'REQUESTED',
+          payout_reference: speed === 'EXPRESS' ? 'EXPRESS_24H_3PCT' : null,
         })
         .select('*')
         .single();
@@ -267,23 +315,31 @@ export class WithdrawalService {
       }
 
       // 4. Record Double-Entry Ledger Hold (INV-005, INV-006)
-      // Debit User SELLER_RECEIVABLE -> Credit Platform WITHDRAWAL_ESCROW
+      // STANDARD: Debit User -> Credit WITHDRAWAL_ESCROW (100%)
+      // EXPRESS:  Debit User (100%) -> Credit WITHDRAWAL_ESCROW (97%) + Credit PLATFORM_REVENUE (3% fee)
       const userAccount = await this.getOrCreateAccount(userId, 'SELLER_RECEIVABLE', input.currency);
       const escrowAccount = await this.getOrCreateAccount(null, 'WITHDRAWAL_ESCROW', input.currency);
+      const platformAccount =
+        breakdown.feeMinor > 0n
+          ? await this.getOrCreateAccount(null, 'PLATFORM_REVENUE', input.currency)
+          : null;
 
       const { data: txRecord } = await this.client
         .from('ledger_transactions')
         .insert({
           reference_id: withdrawal.id,
           transaction_type: 'WITHDRAWAL_HOLD',
-          description: `Retenção para solicitação de saque #${withdrawal.id}`,
+          description:
+            speed === 'EXPRESS'
+              ? `Saque Expresso 24h #${withdrawal.id} (taxa antecipação 3%)`
+              : `Retenção para solicitação de saque #${withdrawal.id}`,
           currency: input.currency,
         })
         .select('id')
         .single();
 
       if (txRecord) {
-        await this.client.from('ledger_entries').insert([
+        const entries = [
           {
             transaction_id: txRecord.id,
             account_id: userAccount.id,
@@ -294,20 +350,34 @@ export class WithdrawalService {
             transaction_id: txRecord.id,
             account_id: escrowAccount.id,
             direction: 'CREDIT',
-            amount_minor: input.amountMinor.toString(),
+            amount_minor: breakdown.netPayoutMinor.toString(),
           },
-        ]);
+        ];
+
+        if (platformAccount && breakdown.feeMinor > 0n) {
+          entries.push({
+            transaction_id: txRecord.id,
+            account_id: platformAccount.id,
+            direction: 'CREDIT',
+            amount_minor: breakdown.feeMinor.toString(),
+          });
+        }
+
+        await this.client.from('ledger_entries').insert(entries);
       }
 
       // 5. Audit Log
       await this.client.from('audit_logs').insert({
         actor_id: userId,
         actor_role: 'CREATOR',
-        action: 'WITHDRAWAL_REQUESTED',
+        action: speed === 'EXPRESS' ? 'EXPRESS_WITHDRAWAL_REQUESTED' : 'WITHDRAWAL_REQUESTED',
         entity: 'withdrawals',
         entity_id: withdrawal.id,
         request_id: `wth_${Date.now()}`,
-        reason: `Solicitação de saque de ${input.amountMinor} ${input.currency}`,
+        reason:
+          speed === 'EXPRESS'
+            ? `Saque Expresso 24h: bruto ${input.amountMinor}, taxa 3% (${breakdown.feeMinor}), líquido ${breakdown.netPayoutMinor} ${input.currency}`
+            : `Solicitação de saque de ${input.amountMinor} ${input.currency}`,
       });
 
       return {

@@ -55,7 +55,7 @@ describe('AiCreditsService (Motor 8)', () => {
   it('defines operation costs and commercial plans', () => {
     expect(AI_OPERATION_COSTS.EBOOK_CHAPTER).toBe(5);
     expect(AI_OPERATION_COSTS.AUTO_PREPARE).toBe(15);
-    expect(AI_PLANS.length).toBe(3);
+    expect(AI_PLANS.length).toBe(5);
   });
 
   it('grants unlimited access to ADMIN and SUPER_ADMIN without deducting credits', async () => {

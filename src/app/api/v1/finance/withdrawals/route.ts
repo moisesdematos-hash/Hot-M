@@ -109,7 +109,8 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { withdrawalMethodId, amount, currency = 'AOA' } = body;
+    const { withdrawalMethodId, amount, currency = 'AOA', speed = 'STANDARD' } = body;
+    const normalizedSpeed = speed === 'EXPRESS' ? 'EXPRESS' : 'STANDARD';
 
     if (!withdrawalMethodId || !amount) {
       return NextResponse.json(
@@ -119,20 +120,25 @@ export async function POST(request: Request) {
     }
 
     const money = Money.fromMajor(amount.toString(), currency as CurrencyCode);
+    const breakdown = WithdrawalService.calculatePayoutBreakdown(money.amount, normalizedSpeed);
 
     const withdrawalService = new WithdrawalService(supabase);
     const withdrawal = await withdrawalService.requestWithdrawal(session.id, {
       withdrawalMethodId,
       amountMinor: money.amount,
       currency: currency as CurrencyCode,
+      speed: normalizedSpeed,
     });
 
     return NextResponse.json({
       success: true,
+      speed: normalizedSpeed,
+      feeAmount: Money.fromMinor(breakdown.feeMinor, currency as CurrencyCode).toMajorString(),
+      netPayoutAmount: Money.fromMinor(breakdown.netPayoutMinor, currency as CurrencyCode).toMajorString(),
       withdrawal: {
         ...withdrawal,
         amountMinor: withdrawal.amountMinor.toString(),
-        amount: money.toMajorString(),
+        amount: Money.fromMinor(withdrawal.amountMinor, currency as CurrencyCode).toMajorString(),
       },
     });
   } catch (err: unknown) {

@@ -45,6 +45,7 @@ export default function WithdrawPage() {
   // Form states
   const [selectedMethodId, setSelectedMethodId] = useState<string>('');
   const [amount, setAmount] = useState<string>('');
+  const [speed, setSpeed] = useState<'STANDARD' | 'EXPRESS'>('STANDARD');
   const [kycVerified, setKycVerified] = useState<boolean>(true);
 
   // New method modal state
@@ -114,6 +115,7 @@ export default function WithdrawPage() {
           withdrawalMethodId: selectedMethodId,
           amount,
           currency,
+          speed,
         }),
       });
 
@@ -122,7 +124,11 @@ export default function WithdrawPage() {
         throw new Error(data.error || 'Erro ao solicitar saque');
       }
 
-      setSuccess('Solicitação de saque enviada com sucesso! O valor foi retido na sua carteira.');
+      setSuccess(
+        speed === 'EXPRESS'
+          ? `⚡ Saque Expresso 24h solicitado! Valor líquido de ${data.netPayoutAmount || amount} ${currency} em fila prioritária (taxa 3%: ${data.feeAmount || '0'} ${currency}).`
+          : 'Solicitação de saque enviada com sucesso! O valor foi retido na sua carteira.'
+      );
       setAmount('');
       await loadData();
     } catch (err: unknown) {
@@ -315,15 +321,78 @@ export default function WithdrawPage() {
               <p className="text-[11px] text-slate-400 mt-1">Valor mínimo: 5.000,00 AOA</p>
             </div>
 
+            {/* Velocidade de Recebimento: Padrão vs Expresso 24h (3%) */}
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
+                Velocidade do Recebimento
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSpeed('STANDARD')}
+                  className={`p-2.5 rounded-xl border text-left transition ${
+                    speed === 'STANDARD'
+                      ? 'border-orange-500 bg-orange-50/70 dark:bg-orange-950/30'
+                      : 'border-slate-200 dark:border-slate-700'
+                  }`}
+                >
+                  <div className="text-xs font-black">🏦 Padrão</div>
+                  <div className="text-[10px] text-slate-500">3–5 dias úteis • 0% taxa</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSpeed('EXPRESS')}
+                  className={`p-2.5 rounded-xl border text-left transition ${
+                    speed === 'EXPRESS'
+                      ? 'border-amber-500 bg-amber-50/80 dark:bg-amber-950/30 ring-1 ring-amber-400'
+                      : 'border-slate-200 dark:border-slate-700'
+                  }`}
+                >
+                  <div className="text-xs font-black text-amber-700 dark:text-amber-300">⚡ Expresso 24h</div>
+                  <div className="text-[10px] text-slate-500">Mesmo dia • Taxa 3%</div>
+                </button>
+              </div>
+              {Number(amount) > 0 && (
+                <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 text-[11px] space-y-0.5">
+                  <div className="flex justify-between text-slate-500">
+                    <span>Taxa de antecipação ({speed === 'EXPRESS' ? '3%' : '0%'}):</span>
+                    <span className="font-bold">
+                      {(speed === 'EXPRESS' ? Number(amount) * 0.03 : 0).toLocaleString('pt-AO', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}{' '}
+                      {currency}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-slate-900 dark:text-white font-black">
+                    <span>Valor líquido na conta:</span>
+                    <span className="text-emerald-600 dark:text-emerald-400">
+                      {(speed === 'EXPRESS' ? Number(amount) * 0.97 : Number(amount)).toLocaleString('pt-AO', {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}{' '}
+                      {currency}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
             <button
               type="submit"
               disabled={isSubmitting || methods.length === 0 || !kycVerified}
-              className="w-full rounded-lg bg-orange-600 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50 transition shadow-sm"
+              className={`w-full rounded-lg py-2.5 text-sm font-semibold text-white disabled:opacity-50 transition shadow-sm ${
+                speed === 'EXPRESS'
+                  ? 'bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700'
+                  : 'bg-orange-600 hover:bg-orange-700'
+              }`}
             >
               {!kycVerified
                 ? 'Complete o KYC (BI & NIF) para Sacar'
                 : isSubmitting
                 ? 'Processando retenção...'
+                : speed === 'EXPRESS'
+                ? '⚡ Confirmar Saque Expresso 24h'
                 : 'Confirmar Solicitação de Saque'}
             </button>
           </form>

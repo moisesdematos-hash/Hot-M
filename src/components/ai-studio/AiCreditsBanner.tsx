@@ -61,13 +61,21 @@ export default function AiCreditsBanner() {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowModal(true)}
-          className="px-4 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white text-xs font-black shadow-sm transition"
-        >
-          {wallet.isUnlimited ? '📊 Ver Planos & Tabela de Créditos' : '🚀 Upgrade Pro / Recarregar'}
-        </button>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/dashboard/billing"
+            className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black shadow-sm transition"
+          >
+            💎 Planos PRO
+          </Link>
+          <button
+            type="button"
+            onClick={() => setShowModal(true)}
+            className="px-4 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white text-xs font-black shadow-sm transition"
+          >
+            {wallet.isUnlimited ? '📊 Tabela de Créditos' : '🚀 Recarregar'}
+          </button>
+        </div>
       </div>
 
       {showModal && (

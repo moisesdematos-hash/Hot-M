@@ -144,6 +144,9 @@ export default function DashboardMainHubPage() {
               <Link href="/dashboard/finance" className="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition">
                 Finanças
               </Link>
+              <Link href="/dashboard/billing" className="px-3 py-1.5 rounded-lg text-amber-600 dark:text-amber-400 font-bold hover:bg-amber-50 dark:hover:bg-amber-950/30 transition flex items-center gap-1">
+                <span>💎</span> Planos PRO
+              </Link>
               <Link href="/dashboard/analytics" className="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition">
                 Métricas
               </Link>

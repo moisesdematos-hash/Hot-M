@@ -245,4 +245,17 @@ describe('WithdrawalService Unit Tests (Phase 10 - Withdrawals Engine)', () => {
       })
     );
   });
+
+  it('should compute exact 0% STANDARD and 3% EXPRESS anticipation fee preserving minor-unit conservation', () => {
+    const standard = WithdrawalService.calculatePayoutBreakdown(1000000n, 'STANDARD');
+    expect(standard.feeMinor).toBe(0n);
+    expect(standard.netPayoutMinor).toBe(1000000n);
+    expect(standard.feePercent).toBe(0);
+
+    const express = WithdrawalService.calculatePayoutBreakdown(1000000n, 'EXPRESS');
+    expect(express.feePercent).toBe(3);
+    expect(express.feeMinor).toBe(30000n); // 300.00 Kz on 10,000.00 Kz
+    expect(express.netPayoutMinor).toBe(970000n);
+    expect(express.feeMinor + express.netPayoutMinor).toBe(express.grossAmountMinor);
+  });
 });
