@@ -58,10 +58,12 @@ export default function ProductAiStudioPage({
   const [activeStudioTab, setActiveStudioTab] = useState<
     'WHITEBOARD' | 'AVATAR' | 'HYBRID' | 'EBOOK' | 'TEMPLATES_AGENTS'
   >('WHITEBOARD');
+  const [studioPreset, setStudioPreset] = useState<'hotplace8s' | null>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const t = new URLSearchParams(window.location.search).get('tab');
+    const sp = new URLSearchParams(window.location.search);
+    const t = sp.get('tab');
     if (
       t === 'WHITEBOARD' ||
       t === 'AVATAR' ||
@@ -70,6 +72,10 @@ export default function ProductAiStudioPage({
       t === 'TEMPLATES_AGENTS'
     ) {
       setActiveStudioTab(t);
+    }
+    if (sp.get('preset') === 'hotplace8s') {
+      setActiveStudioTab('WHITEBOARD');
+      setStudioPreset('hotplace8s');
     }
   }, []);
   const [providers, setProviders] = useState<ProviderStatus | null>(null);
@@ -571,6 +577,7 @@ export default function ProductAiStudioPage({
         <WhiteboardStudio2Workspace
           productId={productId}
           productTitle={productTitle}
+          initialPreset={studioPreset}
         />
       )}
 

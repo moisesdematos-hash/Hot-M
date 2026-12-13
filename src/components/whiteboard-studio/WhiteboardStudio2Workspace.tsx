@@ -68,6 +68,7 @@ import {
 } from '@/modules/whiteboard-studio/video-exporter';
 import {
   createBlankWhiteboardProjectV2,
+  createHotplace8sCoverProject,
   isWhiteboardSceneV2Array,
   legacyScenesToWhiteboardV2,
   nextWhiteboardId,
@@ -90,6 +91,7 @@ interface WhiteboardStudio2WorkspaceProps {
   productId: string;
   productTitle: string;
   initialProject?: WhiteboardProjectV2 | null;
+  initialPreset?: 'hotplace8s' | null;
   onClose?: () => void;
   onVideoLinked?: (videoUrl: string) => void;
 }
@@ -98,6 +100,7 @@ export default function WhiteboardStudio2Workspace({
   productId,
   productTitle,
   initialProject = null,
+  initialPreset = null,
   onClose,
   onVideoLinked,
 }: WhiteboardStudio2WorkspaceProps) {
@@ -107,7 +110,9 @@ export default function WhiteboardStudio2Workspace({
   const [isLoadingProjects, setIsLoadingProjects] = useState(true);
 
   // Project + Undo/Redo stack
-  const [project, setProject] = useState<WhiteboardProjectV2 | null>(initialProject);
+  const [project, setProject] = useState<WhiteboardProjectV2 | null>(() =>
+    initialProject || (initialPreset === 'hotplace8s' ? createHotplace8sCoverProject(productTitle) : null)
+  );
   const [past, setPast] = useState<WhiteboardProjectV2[]>([]);
   const [future, setFuture] = useState<WhiteboardProjectV2[]>([]);
   const [saveStatus, setSaveStatus] = useState<'SAVED' | 'SAVING' | 'UNSAVED'>('SAVED');
@@ -667,6 +672,75 @@ export default function WhiteboardStudio2Workspace({
     }
   }
 
+  async function handleExportAsHotplaceCover() {
+    if (!project || !productId || exportProgress) return;
+    stopPlayback();
+    setError(null);
+    setSuccess(null);
+    const controller = new AbortController();
+    exportAbortRef.current = controller;
+
+    try {
+      const result = await exportWhiteboardToMp4({
+        project,
+        resolution: '720p',
+        showSubtitles: false,
+        onProgress: (p) => setExportProgress(p),
+        signal: controller.signal,
+      });
+
+      setExportProgress({
+        phase: 'FINALIZING',
+        frame: result.totalFrames,
+        totalFrames: result.totalFrames,
+        percent: 96,
+        message: 'A enviar Vídeo Capa 8s para o Hotplace HOT-M...',
+      });
+
+      const fd = new FormData();
+      const safeName = project.title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/gi, '-')
+        .slice(0, 40);
+      fd.append(
+        'file',
+        new File([result.blob], `${safeName || 'hotplace-cover-8s'}.${result.fileExtension}`, {
+          type: result.mimeType,
+        })
+      );
+      fd.append('bucket', 'product_covers');
+
+      const uploadRes = await fetch('/api/v1/storage/upload', {
+        method: 'POST',
+        body: fd,
+      });
+      const uploadData = await uploadRes.json();
+      const publicUrl = String(uploadData.publicUrl || uploadData.url || '');
+      if (!uploadRes.ok || !publicUrl) {
+        throw new Error(uploadData.error || 'Falha ao enviar vídeo capa para o Storage.');
+      }
+
+      const patchRes = await fetch(`/api/v1/products/${productId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ coverImageUrl: publicUrl }),
+      });
+      const patchData = await patchRes.json();
+      if (!patchRes.ok) {
+        throw new Error(patchData.error || 'Vídeo enviado, mas falhou ao atualizar a capa do produto.');
+      }
+
+      setSuccess(
+        '🔥 Vídeo Capa 8s publicado com sucesso! O seu produto já roda em autoplay automático no Hotplace.'
+      );
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao publicar Vídeo Capa 8s no Hotplace.');
+    } finally {
+      exportAbortRef.current = null;
+      setExportProgress(null);
+    }
+  }
+
   async function handleGenerateProject(override?: {
     title: string;
     topic: string;
@@ -977,7 +1051,25 @@ export default function WhiteboardStudio2Workspace({
               Escolha um dos 4 modos de criação, personalize entre 8 estilos visuais e edite tudo numa timeline profissional.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => {
+                const coverProj = createHotplace8sCoverProject(productTitle);
+                setProject(coverProj);
+                setPast([]);
+                setFuture([]);
+                setActiveSceneIdx(0);
+                setSceneTimeSec(coverProj.scenes[0]?.durationSeconds || 4);
+                setSavedProjectId(null);
+                setSaveStatus('UNSAVED');
+                setSuccess('🎬 Template Vídeo Capa 8s (Hotplace) carregado! Edite ou clique em "Definir como Capa 8s".');
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white text-xs font-black shadow-sm transition"
+            >
+              <Film className="w-3.5 h-3.5" />
+              Vídeo Capa 8s (Hotplace)
+            </button>
             <button
               type="button"
               disabled={isGenerating}
@@ -1301,7 +1393,7 @@ export default function WhiteboardStudio2Workspace({
             {exportProgress ? `A renderizar ${exportProgress.percent}%` : `Exportar MP4 (${project.resolution})`}
           </button>
 
-          {onVideoLinked && (
+          {onVideoLinked ? (
             <button
               type="button"
               disabled={Boolean(exportProgress)}
@@ -1310,6 +1402,16 @@ export default function WhiteboardStudio2Workspace({
               title="Renderizar MP4 e anexar automaticamente a esta aula do curso"
             >
               🚀 Vincular MP4 à Aula
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={Boolean(exportProgress)}
+              onClick={() => void handleExportAsHotplaceCover()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white text-xs font-black shadow-sm disabled:opacity-50"
+              title="Renderizar MP4 720p e publicar automaticamente como Vídeo Capa 8s no Hotplace"
+            >
+              🔥 Definir como Capa Vídeo 8s (Hotplace)
             </button>
           )}
 

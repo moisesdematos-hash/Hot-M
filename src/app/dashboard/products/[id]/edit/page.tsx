@@ -405,6 +405,12 @@ export default function EditProductPage() {
               placeholder="Ou cole a URL da imagem ou vídeo MP4/WebM..."
               className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3.5 py-2 text-xs"
             />
+            <Link
+              href={`/dashboard/products/${productId}/ai-studio?tab=WHITEBOARD&preset=hotplace8s`}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white text-xs font-black shadow-sm transition"
+            >
+              🎬 Gerar Vídeo Capa 8s com IA (Whiteboard 2.0) →
+            </Link>
           </div>
 
           <div className="space-y-2">

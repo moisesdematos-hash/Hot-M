@@ -4,6 +4,11 @@ import {
   HotmAgentsService,
   selectCeoSubAgents,
 } from '@/modules/agents/hotm-agents-service';
+import {
+  buildWhatsAppShareUrl,
+  extractSalesPageCopyFromReply,
+} from '@/modules/agents/agent-actions';
+import { createHotplace8sCoverProject } from '@/modules/whiteboard-studio/adapter';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 vi.mock('@/core/ai/groq-client', () => ({
@@ -212,5 +217,29 @@ describe('HotmAgentsService (Super Agente CEO + 11 Especialistas + Skills Reais)
       prompt: 'Auditar margens líquidas',
     });
     expect(cfo.skillsExecuted.map((s) => s.skill)).toContain('audit_net_margins_after_splits');
+  });
+
+  it('builds Angolan WhatsApp share links, extracts Sales Page copy and generates 8s Hotplace Cover project', () => {
+    const waUrl = buildWhatsAppShareUrl('**Oferta VIP!** Garanta hoje em Kz.', '923 456 789');
+    expect(waUrl).toContain('https://wa.me/244923456789?text=');
+    expect(decodeURIComponent(waUrl)).toContain('*Oferta VIP!*');
+
+    const extracted = extractSalesPageCopyFromReply(
+      `Headline: Domine o Mercado Digital em Angola em 7 Dias
+Subheadline: O guia prático passo a passo com pagamento via Multicaixa Express.
+CTA: Quero Garantir Agora em Kz
+- Acesso vitalício imediato na Biblioteca HOT-M
+- Checklists e scripts prontos de WhatsApp
+- Garantia de 7 dias sem risco`,
+      'Curso Digital'
+    );
+    expect(extracted.headline).toBe('Domine o Mercado Digital em Angola em 7 Dias');
+    expect(extracted.ctaText).toBe('Quero Garantir Agora em Kz');
+    expect(extracted.benefits.length).toBe(3);
+
+    const cover8s = createHotplace8sCoverProject('E-book Receitas de Angola');
+    expect(cover8s.scenes.length).toBe(2);
+    expect(cover8s.totalDurationSeconds).toBe(8);
+    expect(cover8s.resolution).toBe('720p');
   });
 });

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { buildWhatsAppShareUrl } from '@/modules/agents/agent-actions';
 
 type AgentId =
   | 'SUPER_CEO_AGENT'
@@ -77,6 +78,14 @@ export default function HotmAgentsHubPage() {
   const [affiliatePrograms, setAffiliatePrograms] = useState<AffiliateProgramOption[]>([]);
   const [missionHistory, setMissionHistory] = useState<MissionHistoryItem[]>([]);
   const [copiedReply, setCopiedReply] = useState(false);
+  const [whatsAppPhone, setWhatsAppPhone] = useState('');
+  const [actionProductId, setActionProductId] = useState('');
+  const [isApplyingCopy, setIsApplyingCopy] = useState(false);
+  const [applyCopyFeedback, setApplyCopyFeedback] = useState<{
+    message: string;
+    salesPageEditUrl?: string;
+    publicUrl?: string;
+  } | null>(null);
   const [selectedAgentId, setSelectedAgentId] = useState<AgentId>('SUPER_CEO_AGENT');
   const [prompt, setPrompt] = useState('');
   const [isRunning, setIsRunning] = useState(false);
@@ -104,6 +113,7 @@ export default function HotmAgentsHubPage() {
         if (Array.isArray(data?.creatorProducts) && data.creatorProducts.length > 0) {
           setCreatorProducts(data.creatorProducts);
           setCouponProductId(data.creatorProducts[0].id);
+          setActionProductId(data.creatorProducts[0].id);
         }
         if (Array.isArray(data?.affiliatePrograms) && data.affiliatePrograms.length > 0) {
           setAffiliatePrograms(data.affiliatePrograms);
@@ -210,6 +220,40 @@ export default function HotmAgentsHubPage() {
     void navigator.clipboard?.writeText(result.reply);
     setCopiedReply(true);
     setTimeout(() => setCopiedReply(false), 2000);
+  }
+
+  function handleOpenWhatsApp() {
+    if (!result?.reply) return;
+    const url = buildWhatsAppShareUrl(result.reply, whatsAppPhone);
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
+  async function handleApplyCopyToSalesPage() {
+    if (!result?.reply || !actionProductId) return;
+    setIsApplyingCopy(true);
+    setApplyCopyFeedback(null);
+    setError(null);
+    try {
+      const res = await fetch('/api/v1/agents/apply-copy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productId: actionProductId,
+          reply: result.reply,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Não foi possível aplicar a copy');
+      setApplyCopyFeedback({
+        message: `✅ Copy aplicada e publicada na Página de Vendas de "${data.productTitle}"!`,
+        salesPageEditUrl: data.salesPageEditUrl,
+        publicUrl: data.publicUrl,
+      });
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao aplicar copy na página de vendas');
+    } finally {
+      setIsApplyingCopy(false);
+    }
   }
 
   return (
@@ -552,6 +596,100 @@ export default function HotmAgentsHubPage() {
                   {copiedReply ? '✅ Copiado' : '📋 Copiar'}
                 </button>
                 <div className="pr-20">{result.reply}</div>
+              </div>
+
+              {/* 1-Click Execution Bar: WhatsApp + Apply Copy to Sales Page + Quick Launch */}
+              <div className="p-4 rounded-2xl border border-orange-200 dark:border-orange-900/50 bg-orange-50/50 dark:bg-orange-950/20 space-y-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-orange-800 dark:text-orange-300">
+                    ⚡ Executar Ação Agora (1 Clique)
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="tel"
+                      value={whatsAppPhone}
+                      onChange={(e) => setWhatsAppPhone(e.target.value)}
+                      placeholder="WhatsApp (opcional: 923...)"
+                      className="w-44 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleOpenWhatsApp}
+                      className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow-sm transition"
+                    >
+                      📲 Abrir no WhatsApp
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-orange-200/70 dark:border-orange-900/40">
+                  {creatorProducts.length > 0 && (
+                    <>
+                      <select
+                        value={actionProductId}
+                        onChange={(e) => setActionProductId(e.target.value)}
+                        className="rounded-lg border border-orange-300 dark:border-orange-800 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs max-w-[220px]"
+                      >
+                        {creatorProducts.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.title}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={isApplyingCopy || !actionProductId}
+                        onClick={() => void handleApplyCopyToSalesPage()}
+                        className="px-3.5 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-500 disabled:opacity-50 text-white text-xs font-black shadow-sm transition"
+                      >
+                        {isApplyingCopy ? 'Aplicando...' : '✍️ Aplicar Copy na Página de Vendas'}
+                      </button>
+                      <Link
+                        href={`/dashboard/products/${actionProductId}/ai-studio?tab=WHITEBOARD&preset=hotplace8s`}
+                        className="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white text-xs font-bold transition"
+                      >
+                        🎬 Gerar Vídeo Capa 8s
+                      </Link>
+                      <Link
+                        href={`/dashboard/products/${actionProductId}/sponsor`}
+                        className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition"
+                      >
+                        🚀 Impulsionar 1.ª Página
+                      </Link>
+                    </>
+                  )}
+                  <Link
+                    href="/dashboard/ai-studio"
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-orange-400 text-xs font-bold text-slate-700 dark:text-slate-200 transition"
+                  >
+                    ✨ Abrir Estúdio IA
+                  </Link>
+                </div>
+
+                {applyCopyFeedback && (
+                  <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-200 flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold">{applyCopyFeedback.message}</span>
+                    <div className="flex items-center gap-2">
+                      {applyCopyFeedback.salesPageEditUrl && (
+                        <Link
+                          href={applyCopyFeedback.salesPageEditUrl}
+                          className="underline font-black hover:text-emerald-600"
+                        >
+                          Editar Página →
+                        </Link>
+                      )}
+                      {applyCopyFeedback.publicUrl && (
+                        <Link
+                          href={applyCopyFeedback.publicUrl}
+                          target="_blank"
+                          className="underline font-black hover:text-emerald-600"
+                        >
+                          Ver Pública ↗
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}
