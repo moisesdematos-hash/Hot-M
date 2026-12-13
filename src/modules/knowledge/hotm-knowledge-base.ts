@@ -473,69 +473,104 @@ Você configura ambos diretamente na página de edição do produto no menu **Pr
     ],
   },
 
-  // 10. AI STUDIO & WHITEBOARD STUDIO
+  // 10. AI STUDIO & WHITEBOARD STUDIO 2.0
   {
     id: 'ai-studio-whiteboard',
     category: 'AI_STUDIO',
-    title: 'Como usar o HOT-M AI Studio e o Whiteboard Studio',
-    keywords: ['ai studio', 'whiteboard', 'avatar', 'heygen', 'd-id', 'cartoon', 'animacao', 'video', 'estudio', 'roteiro', 'groq'],
+    title: 'Como usar o Estúdio IA e o Whiteboard Studio 2.0',
+    keywords: ['ai studio', 'whiteboard', 'whiteboard 2', 'mao virtual', 'voz neural', 'mp4', '4k', 'avatar', 'heygen', 'd-id', 'animacao', 'video', 'estudio', 'roteiro'],
     intentPatterns: [
       /ai studio/i,
       /whiteboard/i,
+      /m[aã]o virtual/i,
+      /voz neural/i,
+      /exportar mp4/i,
       /avatar/i,
-      /heygen|d-id/i,
       /anima[cç][aã]o/i,
       /est[uú]dio/i,
     ],
-    summary: 'Produção completa com IA: Whiteboard Studio, Hybrid Studio, Avatar Studio e E-book Builder.',
-    answer: `O **HOT-M AI Studio** é o centro completo de produção de infoprodutos com Inteligência Artificial (Groq com failover automático), organizado em **4 modalidades**:
+    summary: 'Whiteboard Studio 2.0 (mão virtual, 8 estilos, voz neural HD, MP4 4K), Estúdio Editorial, Hybrid Studio e Templates & Agentes.',
+    answer: `O **Estúdio IA HOT-M** (acesso em 1 clique pelo botão **✨ Estúdio IA** no topo do painel ou em \`/dashboard/ai-studio\`) reúne 5 ferramentas profissionais:
 
-1. **Whiteboard Studio (Destaque — Custo Zero de APIs):** Crie vídeos educativos com desenhos progressivos SVG, **4 estilos visuais** (*Classic Whiteboard, Colorful Premium, Cartoon Animation, Hybrid Whiteboard*), **6 personagens cartoon**, narração, legendas .SRT e Editor Visual completo com Autosave.
-2. **Hybrid Studio:** Combina roteiros aprofundados (280–420 palavras por aula + botão **✨ Aprofundar Aula Masterclass**), Whiteboard e Avatares.
-3. **Avatar Studio:** Integração nativa com **HeyGen** e **D-ID** (quando configurados) ou links externos de vídeo.
-4. **E-book & Course Builder:** Escreve e-books profissionais capítulo a capítulo com fotos realistas e gráficos SVG.
-
-Acesse em **Meus Produtos ➔ botão Estúdio IA** de qualquer produto!`,
+1. **✏️ Whiteboard Studio 2.0 (Destaque):** Crie vídeos animados a partir de **Ideia**, **Texto**, **Documento (PDF/DOCX/TXT)** ou **Roteiro**, com **mão virtual realista**, **8 estilos visuais**, **Timeline Multi-Faixas**, **Voz Neural HD de Estúdio** (embutida no MP4), música de fundo masterizada e **Exportação MP4 real (720p, 1080p e 4K)** + ZIP de PNGs.
+2. **📘 Estúdio Editorial (eBooks + YouTube → eBook AI):** 10 temas editoriais, Editor Visual em 3 painéis, Estúdio de Capas, importação DOCX/PDF/TXT e exportação **PDF, EPUB 3 e DOCX**.
+3. **🎬 Hybrid Studio & Avatar Studio:** Cursos completos com aulas profundas e botão **✏️ Whiteboard Studio 2.0** em cada aula com **🚀 Vincular MP4 à Aula**.
+4. **🧩 Templates & Agentes Builder:** Pacotes Notion, CSV, Prompts e \`SKILL.md\`.`,
     actionLinks: [
-      { label: '📦 Abrir Meus Produtos (AI Studio)', href: '/dashboard/products' },
+      { label: '✨ Abrir Estúdio IA Agora', href: '/dashboard/ai-studio' },
+      { label: '✏️ Abrir Whiteboard Studio 2.0', href: '/dashboard/ai-studio?tab=WHITEBOARD' },
       { label: '➕ Criar Novo Produto', href: '/dashboard/products/new' },
     ],
     suggestedFollowUps: [
-      'Como criar E-books com fotos realistas e gráficos?',
-      'Como funciona o botão Preparar em 1 clique?',
-      'Como publicar uma aula do AI Studio no curso?',
+      'Como criar um eBook a partir de um vídeo do YouTube?',
+      'Como gerar Voz Neural HD e exportar MP4 no Whiteboard 2.0?',
+      'Quais são os 8 Agentes de IA da HOT-M?',
     ],
   },
 
-  // 11. E-BOOKS COM IMAGENS REALISTAS, GRÁFICOS & KIT 360°
+  // 11. ESTÚDIO EDITORIAL DE EBOOKS & YOUTUBE → EBOOK AI
   {
     id: 'ai-studio-ebooks-visuals',
     category: 'AI_STUDIO',
-    title: 'Como criar E-books com fotos realistas, gráficos e Kit 360°',
-    keywords: ['ebook', 'e-book', 'livro', 'pdf', 'imagem', 'imagens', 'foto', 'fotos', 'grafico', 'graficos', 'capitulo', 'palavras', 'kit 360', 'preparar'],
+    title: 'Estúdio Editorial de eBooks & YouTube → eBook AI',
+    keywords: ['ebook', 'e-book', 'livro', 'pdf', 'epub', 'docx', 'youtube', 'capa', 'editorial', 'capitulo', 'kit 360', 'preparar'],
     intentPatterns: [
       /e-?book/i,
-      /fotos? realistas?/i,
-      /gr[aá]ficos? no e-?book/i,
+      /youtube/i,
+      /est[uú]dio editorial/i,
+      /epub|docx/i,
       /kit 360/i,
       /preparar produto/i,
-      /1500 palavras/i,
     ],
-    summary: 'E-books de 1 a 15 capítulos (≥ 1.500 palavras/capítulo) com fotos realistas, gráficos SVG e entrega automática.',
-    answer: `O gerador editorial de **E-books do HOT-M** entrega livros com acabamento de editora:
+    summary: 'Estúdio Editorial com 10 temas, Editor Visual, Estúdio de Capas, YouTube → eBook (2 modos) e exportação PDF/EPUB/DOCX.',
+    answer: `O **Estúdio Editorial Inteligente HOT-M** transforma ideias, documentos ou vídeos do YouTube em publicações digitais profissionais:
 
-- **Configuração Completa:** Escolha de **1 a 15 capítulos**, meta mínima de **1.500 palavras por capítulo**, idioma (PT-AO, PT-PT, EN, FR, ES) e preset de mercado (Angola AOA, Portugal EUR, Brasil BRL, Global USD).
-- **Fotos Realistas & Gráficos SVG:** Cada capítulo recebe automaticamente uma **fotografia realista relacionada ao tema** (com botão **🖼️ Trocar Foto** para escolher outra ou colar URL própria) e **gráficos vetoriais SVG** (Barras, Linha ou Pizza) nos capítulos analíticos.
-- **8 Superpoderes IA:** Memória anti-repetição, upload das notas do produtor, Revisor Editorial IA, tabelas Markdown, caixas visuais (*Dica de Ouro, Erro Fatal*), **Kit de Vendas 360°** e publicação em 1 clique no bucket privado \`digital_assets\`.
-- **⚡ Preparar em 1 Clique:** Na aba **Meus Produtos**, clique em **⚡ Preparar** para gerar e publicar automaticamente a Página de Vendas (\`/p/[slug]\`) + E-book ilustrado oficial!`,
+- **3 Formas de Criar:** Com IA do zero, importando **DOCX / PDF / TXT / Markdown**, ou via **YouTube → eBook AI** em 2 modos (**Modo 1: Inspiração 100% Original** com aprovação obrigatória do conceito e índice; **Modo 2: Conversão Autorizada**).
+- **10 Estilos Editoriais + Editor Visual 3 Painéis:** Edite capítulos, blocos, tabelas, gráficos, citações, arraste secções, use Undo/Redo e crie a capa comercial no **Estúdio de Capas**.
+- **Exportação Profissional:** Exporte em **PDF vetorial nativo**, **EPUB 3** e **DOCX**, além de publicar direto no cofre privado \`digital_assets\` com **Kit de Vendas 360°**.`,
     actionLinks: [
+      { label: '📘 Abrir Estúdio Editorial', href: '/dashboard/ai-studio?tab=EBOOK' },
       { label: '📦 Ir para Meus Produtos', href: '/dashboard/products' },
-      { label: '🔥 Ver E-books no Hotplace', href: '/marketplace' },
     ],
     suggestedFollowUps: [
-      'Como usar o Whiteboard Studio?',
-      'Como funcionam os Combos e Iscas Gratuitas?',
-      'Quais gateways de pagamento o HOT-M aceita?',
+      'Como usar o Whiteboard Studio 2.0?',
+      'Quais são os 8 Agentes de IA da HOT-M?',
+      'Como cadastrar um SaaS ou Site na HOT-M?',
+    ],
+  },
+
+  // 11B. CENTRO DE AGENTES IA (8 ESPECIALISTAS) & GATEWAY API
+  {
+    id: 'ai-agents-center',
+    category: 'AI_STUDIO',
+    title: 'Centro de Agentes IA (8 Especialistas) & API para Agentes',
+    keywords: ['agente', 'agentes', 'centro de agentes', 'copywriter', 'cfo', 'trafego', 'ads', 'recuperacao', 'api', 'claude', 'skill'],
+    intentPatterns: [
+      /agentes?/i,
+      /centro de agentes/i,
+      /cfo|tr[aá]fego|copywriter/i,
+      /claude|api key|gateway/i,
+    ],
+    summary: '8 Agentes Especialistas de IA no painel e Gateway API para automação externa.',
+    answer: `O **Centro de Agentes IA (\`/dashboard/agents\`)** disponibiliza **8 agentes especialistas** para acelerar o seu negócio:
+
+1. **Copywriter & Páginas de Vendas**
+2. **Arquiteto de Funis & Order Bump**
+3. **Agente de Suporte ao Cliente**
+4. **Estrategista de Lançamentos**
+5. **Agente de Recuperação de Vendas (WhatsApp/Email)**
+6. **Caçador de Afiliados (Affiliate Scout)**
+7. **Gestor de Tráfego & Ads**
+8. **CFO de Precificação & Margens (AOA/USD)**
+
+Também pode gerar **API Keys** em \`/dashboard/developer\` para que agentes externos operem a sua conta via \`/api/v1/agent-gateway\`.`,
+    actionLinks: [
+      { label: '🤖 Abrir Centro de Agentes IA', href: '/dashboard/agents' },
+      { label: '🔌 API & Chaves de Desenvolvedor', href: '/dashboard/developer' },
+    ],
+    suggestedFollowUps: [
+      'Como usar o Whiteboard Studio 2.0?',
+      'Como cadastrar um SaaS ou Site na HOT-M?',
     ],
   },
 
@@ -636,19 +671,19 @@ export function searchKnowledgeBase(query: string): AssistantAnswer {
       topicId: 'welcome',
       title: 'Olá! Sou o Assistente Inteligente HOT-M ✨',
       category: 'GENERAL',
-      content: `Olá! Sou o **Assistente Oficial HOT-M (IA Online + Modo Offline)**. Conheço toda a plataforma em tempo real: **AI Studio & Whiteboard**, **E-books com fotos realistas e gráficos**, **Multicaixa Express / Referência / PayPay / PayPal**, **Combos & Iscas Gratuitas**, **SaaS & Assinaturas**, **Afiliados**, **Ranking/Temperatura** e **Saques**.
+      content: `Olá! Sou o **Assistente Oficial HOT-M 2026 (IA Online + Modo Offline)**. Conheço todas as novidades da plataforma: **Whiteboard Studio 2.0 com Voz Neural HD & MP4 4K**, **Estúdio Editorial de eBooks + YouTube → eBook**, **8 Agentes de IA**, **Cadastro de SaaS, Sites, Cursos & Assinaturas**, **Multicaixa Express / ProxyPay / PayPay / PayPal** e **Saques**.
 
-Como posso ajudar você hoje? Escolha um atalho acima ou escreva a sua dúvida!`,
+Como posso ajudar você hoje? Escolha um atalho ou escreva a sua dúvida!`,
       actionLinks: [
+        { label: '✨ Abrir Estúdio IA', href: '/dashboard/ai-studio' },
+        { label: '🤖 Centro de Agentes IA', href: '/dashboard/agents' },
         { label: '🔥 Explorar Hotplace', href: '/marketplace' },
-        { label: '📦 Meus Produtos & AI Studio', href: '/dashboard/products' },
-        { label: '📈 Analytics Pro', href: '/dashboard/analytics' },
       ],
       suggestedFollowUps: [
-        'Como criar E-books com fotos realistas e gráficos?',
-        'Como usar o Whiteboard Studio?',
-        'Quais meios de pagamento o HOT-M aceita?',
-        'Como funcionam os Combos e Iscas Gratuitas?',
+        'Como usar o Whiteboard Studio 2.0 com Voz Neural HD?',
+        'Como criar um eBook a partir de um vídeo do YouTube?',
+        'Quais são os 8 Agentes de IA da HOT-M?',
+        'Como cadastrar um SaaS, Site ou Curso?',
         'Como sacar dinheiro para minha conta bancária?',
       ],
       confidence: 1.0,

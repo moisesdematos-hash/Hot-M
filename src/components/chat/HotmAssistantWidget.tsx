@@ -272,34 +272,34 @@ export function HotmAssistantWidget() {
           {/* Quick Categories Bar (HOT-M 2026) */}
           <div className="bg-slate-950/80 border-b border-slate-800 p-2 overflow-x-auto flex items-center gap-1.5 scrollbar-none shrink-0 text-[11px]">
             <button
-              onClick={() => void handleSend('Como usar o HOT-M AI Studio e o Whiteboard Studio?')}
+              onClick={() => void handleSend('Como usar o Whiteboard Studio 2.0 com Voz Neural HD e MP4?')}
               className="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-orange-600/30 hover:text-orange-400 border border-slate-700 whitespace-nowrap transition"
             >
-              🎨 AI Studio &amp; Whiteboard
+              ✏️ Whiteboard 2.0 &amp; Voz HD
             </button>
             <button
-              onClick={() => void handleSend('Como criar E-books com fotos realistas e gráficos?')}
+              onClick={() => void handleSend('Como criar um eBook no Estúdio Editorial ou a partir do YouTube?')}
               className="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-orange-600/30 hover:text-orange-400 border border-slate-700 whitespace-nowrap transition"
             >
-              📘 E-books &amp; Fotos
+              📘 eBooks &amp; YouTube
+            </button>
+            <button
+              onClick={() => void handleSend('Quais são os 8 Agentes de IA da HOT-M?')}
+              className="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-orange-600/30 hover:text-orange-400 border border-slate-700 whitespace-nowrap transition"
+            >
+              🤖 8 Agentes IA
+            </button>
+            <button
+              onClick={() => void handleSend('Como cadastrar um SaaS, Site ou Assinatura na HOT-M?')}
+              className="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-orange-600/30 hover:text-orange-400 border border-slate-700 whitespace-nowrap transition"
+            >
+              🚀 SaaS, Sites &amp; Ranking
             </button>
             <button
               onClick={() => void handleSend('Quais meios de pagamento o HOT-M aceita?')}
               className="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-orange-600/30 hover:text-orange-400 border border-slate-700 whitespace-nowrap transition"
             >
               💳 Express / PayPay / PayPal
-            </button>
-            <button
-              onClick={() => void handleSend('Como funcionam os Combos e Iscas Gratuitas?')}
-              className="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-orange-600/30 hover:text-orange-400 border border-slate-700 whitespace-nowrap transition"
-            >
-              📦 Combos &amp; Grátis
-            </button>
-            <button
-              onClick={() => void handleSend('Como funcionam SaaS, Assinaturas e Ranking de Temperatura?')}
-              className="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-orange-600/30 hover:text-orange-400 border border-slate-700 whitespace-nowrap transition"
-            >
-              🚀 SaaS &amp; Ranking
             </button>
             <button
               onClick={() => void handleSend('Como solicitar saque para minha conta bancária?')}
