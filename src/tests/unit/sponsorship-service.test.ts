@@ -22,6 +22,22 @@ describe('SponsorshipService Unit Tests (Phase 22 - Hotplace Ads & Boost)', () =
     expect(SPONSORSHIP_PLANS['7_DAYS']!.isPopular).toBe(true);
   });
 
+  it('defines all Hours, Days, Weeks, and Permanent sponsorship plans with exact expiration logic', () => {
+    expect(SPONSORSHIP_PLANS['6_HOURS']!.durationUnit).toBe('HOURS');
+    expect(SPONSORSHIP_PLANS['6_HOURS']!.durationHours).toBe(6);
+    expect(SPONSORSHIP_PLANS['24_HOURS']!.durationUnit).toBe('HOURS');
+    expect(SPONSORSHIP_PLANS['2_WEEKS']!.durationUnit).toBe('WEEKS');
+    expect(SPONSORSHIP_PLANS['PERMANENT']!.isPermanent).toBe(true);
+    expect(SPONSORSHIP_PLANS['PERMANENT']!.priority).toBe(100);
+
+    const base = new Date('2026-12-13T12:00:00.000Z');
+    const exp6h = SponsorshipService.computeExpirationDate(SPONSORSHIP_PLANS['6_HOURS']!, base);
+    expect(exp6h.toISOString()).toBe('2026-12-13T18:00:00.000Z');
+
+    const expPerm = SponsorshipService.computeExpirationDate(SPONSORSHIP_PLANS['PERMANENT']!, base);
+    expect(expPerm.getUTCFullYear()).toBe(2099);
+  });
+
   it('rejects invalid plan type', async () => {
     await expect(
       service.createSponsorship({

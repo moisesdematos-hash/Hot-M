@@ -1,10 +1,27 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { LedgerService } from '@/modules/ledger/ledger-service';
 
+export type SponsorshipDurationUnit = 'HOURS' | 'DAYS' | 'WEEKS' | 'PERMANENT';
+
+export type SponsorshipPlanId =
+  | '6_HOURS'
+  | '24_HOURS'
+  | '3_DAYS'
+  | '7_DAYS'
+  | '2_WEEKS'
+  | '15_DAYS'
+  | '30_DAYS'
+  | 'PERMANENT';
+
 export interface SponsorshipPlan {
-  id: '3_DAYS' | '7_DAYS' | '15_DAYS' | '30_DAYS';
+  id: SponsorshipPlanId;
   name: string;
+  durationUnit: SponsorshipDurationUnit;
+  durationHours: number;
+  durationLabel: string;
   days: number;
+  isPermanent?: boolean;
+  priority: number;
   priceMinor: bigint;
   priceFormatted: string;
   isPopular?: boolean;
@@ -12,41 +29,110 @@ export interface SponsorshipPlan {
   description: string;
 }
 
+export const PERMANENT_EXPIRES_ISO = '2099-12-31T23:59:59.000Z';
+
 export const SPONSORSHIP_PLANS: Record<string, SponsorshipPlan> = {
+  '6_HOURS': {
+    id: '6_HOURS',
+    name: 'Flash 6 Horas',
+    durationUnit: 'HOURS',
+    durationHours: 6,
+    durationLabel: '6 horas',
+    days: 1,
+    priority: 10,
+    priceMinor: 75000n,
+    priceFormatted: '750 Kz',
+    description: 'Apareça na 1.ª página do Hotplace durante 6 horas — ideal para lançamentos relâmpago e lives.',
+  },
+  '24_HOURS': {
+    id: '24_HOURS',
+    name: 'Turbo 24 Horas',
+    durationUnit: 'HOURS',
+    durationHours: 24,
+    durationLabel: '24 horas',
+    days: 1,
+    priority: 20,
+    priceMinor: 150000n,
+    priceFormatted: '1.500 Kz',
+    description: '24 horas completas em destaque na 1.ª página do Hotplace com selo patrocinado.',
+  },
   '3_DAYS': {
     id: '3_DAYS',
-    name: 'Impulso Rápido',
+    name: 'Impulso 3 Dias',
+    durationUnit: 'DAYS',
+    durationHours: 72,
+    durationLabel: '3 dias',
     days: 3,
+    priority: 30,
     priceMinor: 250000n,
     priceFormatted: '2.500 Kz',
-    description: 'Destaque no topo do Hotplace durante 3 dias para testar campanhas.',
+    description: 'Destaque na 1.ª página do Hotplace durante 3 dias para testar campanhas e ofertas.',
   },
   '7_DAYS': {
     id: '7_DAYS',
-    name: 'Semana de Tração',
+    name: '1 Semana de Tração',
+    durationUnit: 'WEEKS',
+    durationHours: 168,
+    durationLabel: '1 semana (7 dias)',
     days: 7,
+    priority: 40,
     priceMinor: 500000n,
     priceFormatted: '5.000 Kz',
     isPopular: true,
-    description: 'Mais escolhido por criadores. 7 dias completos no topo da vitrine com selo dourado.',
+    description: 'Mais escolhido por criadores. 1 semana inteira no topo da 1.ª página com selo dourado.',
+  },
+  '2_WEEKS': {
+    id: '2_WEEKS',
+    name: '2 Semanas Pro',
+    durationUnit: 'WEEKS',
+    durationHours: 336,
+    durationLabel: '2 semanas (14 dias)',
+    days: 14,
+    priority: 50,
+    priceMinor: 850000n,
+    priceFormatted: '8.500 Kz',
+    discountBadge: '15% DESCONTO',
+    description: 'Duas semanas consecutivas na 1.ª página do Hotplace com prioridade reforçada.',
   },
   '15_DAYS': {
     id: '15_DAYS',
-    name: 'Escala Quinzenal',
+    name: 'Escala 15 Dias',
+    durationUnit: 'DAYS',
+    durationHours: 360,
+    durationLabel: '15 dias',
     days: 15,
+    priority: 55,
     priceMinor: 900000n,
     priceFormatted: '9.000 Kz',
     discountBadge: '10% DESCONTO',
-    description: 'Visibilidade contínua durante 15 dias com economia em relação ao plano semanal.',
+    description: 'Visibilidade contínua na 1.ª página durante 15 dias com economia em relação ao plano semanal.',
   },
   '30_DAYS': {
     id: '30_DAYS',
-    name: 'Mensal Dominante',
+    name: '4 Semanas / Mês Dominante',
+    durationUnit: 'WEEKS',
+    durationHours: 720,
+    durationLabel: '30 dias (4 semanas)',
     days: 30,
+    priority: 70,
     priceMinor: 1500000n,
     priceFormatted: '15.000 Kz',
     discountBadge: '25% DESCONTO',
-    description: 'Máxima autoridade: seu produto fixado no topo do Hotplace pelo mês inteiro.',
+    description: 'Máxima autoridade: seu produto fixado na 1.ª página do Hotplace pelo mês inteiro.',
+  },
+  PERMANENT: {
+    id: 'PERMANENT',
+    name: 'Destaque Permanente (Vitalício)',
+    durationUnit: 'PERMANENT',
+    durationHours: 876000,
+    durationLabel: 'Permanente (Vitalício)',
+    days: 36500,
+    isPermanent: true,
+    priority: 100,
+    priceMinor: 9500000n,
+    priceFormatted: '95.000 Kz',
+    discountBadge: '👑 VITALÍCIO',
+    description: 'Pagamento único: o seu produto fica fixado permanentemente na 1.ª página do Hotplace com prioridade máxima.',
   },
 };
 
@@ -59,6 +145,9 @@ export interface ActiveSponsorshipInfo {
   startsAt: string;
   expiresAt: string;
   remainingDays: number;
+  remainingHours: number;
+  remainingLabel: string;
+  isPermanent: boolean;
   isActive: boolean;
 }
 
@@ -112,9 +201,16 @@ export class SponsorshipService {
     }
 
     const expiresDate = new Date(data.expires_at);
-    const diffMs = expiresDate.getTime() - Date.now();
+    const diffMs = Math.max(0, expiresDate.getTime() - Date.now());
+    const remainingHours = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60)));
     const remainingDays = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
     const plan = SPONSORSHIP_PLANS[data.plan_type];
+    const isPermanent = Boolean(plan?.isPermanent || data.plan_type === 'PERMANENT' || expiresDate.getUTCFullYear() >= 2090);
+    const remainingLabel = isPermanent
+      ? '👑 Permanente (Vitalício)'
+      : remainingHours < 48
+      ? `${remainingHours} hora${remainingHours === 1 ? '' : 's'} restante${remainingHours === 1 ? '' : 's'}`
+      : `${remainingDays} dia${remainingDays === 1 ? '' : 's'} restante${remainingDays === 1 ? '' : 's'}`;
 
     return {
       id: data.id,
@@ -125,6 +221,9 @@ export class SponsorshipService {
       startsAt: data.starts_at,
       expiresAt: data.expires_at,
       remainingDays,
+      remainingHours,
+      remainingLabel,
+      isPermanent,
       isActive: true,
     };
   }
@@ -133,15 +232,52 @@ export class SponsorshipService {
    * Returns a set of product IDs with active sponsorships.
    */
   async listActiveSponsoredProductIds(): Promise<Set<string>> {
+    const tiers = await this.listActiveSponsoredProductTiers();
+    return new Set(tiers.keys());
+  }
+
+  /**
+   * Returns active sponsorships with tier priority so PERMANENT and longer boosts
+   * appear first on Page 1 of the Hotplace marketplace.
+   */
+  async listActiveSponsoredProductTiers(): Promise<
+    Map<string, { planType: string; isPermanent: boolean; priority: number }>
+  > {
     const now = new Date().toISOString();
 
     const { data } = await this.client
       .from('product_sponsorships')
-      .select('product_id')
+      .select('product_id, plan_type, expires_at')
       .eq('status', 'ACTIVE')
       .gt('expires_at', now);
 
-    return new Set((data || []).map((row) => row.product_id));
+    const map = new Map<string, { planType: string; isPermanent: boolean; priority: number }>();
+    for (const row of data || []) {
+      const plan = SPONSORSHIP_PLANS[row.plan_type];
+      const isPermanent = Boolean(
+        plan?.isPermanent || row.plan_type === 'PERMANENT' || new Date(row.expires_at).getUTCFullYear() >= 2090
+      );
+      const priority = plan?.priority ?? (isPermanent ? 100 : 30);
+      const existing = map.get(row.product_id);
+      if (!existing || priority > existing.priority) {
+        map.set(row.product_id, {
+          planType: row.plan_type,
+          isPermanent,
+          priority,
+        });
+      }
+    }
+    return map;
+  }
+
+  /**
+   * Pure helper to compute exact expiration timestamp for Hours, Days, Weeks, or Permanent plans.
+   */
+  static computeExpirationDate(plan: SponsorshipPlan, startDate: Date = new Date()): Date {
+    if (plan.isPermanent) {
+      return new Date(PERMANENT_EXPIRES_ISO);
+    }
+    return new Date(startDate.getTime() + plan.durationHours * 60 * 60 * 1000);
   }
 
   /**
@@ -156,7 +292,8 @@ export class SponsorshipService {
 
     const plan = SPONSORSHIP_PLANS[planType];
     if (!plan) {
-      throw new Error(`Plano inválido: ${planType}. Escolha entre 3_DAYS, 7_DAYS, 15_DAYS ou 30_DAYS.`);
+      const validIds = Object.keys(SPONSORSHIP_PLANS).join(', ');
+      throw new Error(`Plano inválido: ${planType}. Escolha entre ${validIds}.`);
     }
 
     // 1. Verify product ownership
@@ -203,10 +340,13 @@ export class SponsorshipService {
       platformAcc = newPlatformAcc;
     }
 
-    // 4. Calculate expiration
+    // 4. Calculate expiration (supports Hours, Days, Weeks, and Permanent)
     const existing = await this.getActiveSponsorship(productId);
-    const startDate = existing ? new Date(existing.expiresAt) : new Date();
-    const expiresDate = new Date(startDate.getTime() + plan.days * 24 * 60 * 60 * 1000);
+    const startDate =
+      existing && !existing.isPermanent && !plan.isPermanent
+        ? new Date(existing.expiresAt)
+        : new Date();
+    const expiresDate = SponsorshipService.computeExpirationDate(plan, startDate);
 
     // 5. Insert sponsorship record
     const { data: sponsorship, error: sponsorErr } = await this.client
@@ -260,8 +400,15 @@ export class SponsorshipService {
       }
     }
 
-    const diffMs = expiresDate.getTime() - Date.now();
+    const diffMs = Math.max(0, expiresDate.getTime() - Date.now());
+    const remainingHours = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60)));
     const remainingDays = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+    const isPermanent = Boolean(plan.isPermanent);
+    const remainingLabel = isPermanent
+      ? '👑 Permanente (Vitalício)'
+      : remainingHours < 48
+      ? `${remainingHours} hora${remainingHours === 1 ? '' : 's'} restante${remainingHours === 1 ? '' : 's'}`
+      : `${remainingDays} dia${remainingDays === 1 ? '' : 's'} restante${remainingDays === 1 ? '' : 's'}`;
 
     return {
       id: sponsorship.id,
@@ -272,6 +419,9 @@ export class SponsorshipService {
       startsAt: sponsorship.starts_at,
       expiresAt: sponsorship.expires_at,
       remainingDays,
+      remainingHours,
+      remainingLabel,
+      isPermanent,
       isActive: true,
     };
   }

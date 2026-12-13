@@ -12,13 +12,21 @@ interface ActiveSponsorship {
   startsAt: string;
   expiresAt: string;
   remainingDays: number;
+  remainingHours?: number;
+  remainingLabel?: string;
+  isPermanent?: boolean;
   isActive: boolean;
 }
 
 interface PlanItem {
   id: string;
   name: string;
+  durationUnit: 'HOURS' | 'DAYS' | 'WEEKS' | 'PERMANENT';
+  durationHours: number;
+  durationLabel: string;
   days: number;
+  isPermanent?: boolean;
+  priority: number;
   priceMinor: string;
   priceFormatted: string;
   isPopular?: boolean;
@@ -44,6 +52,7 @@ export default function ProductSponsorPage({
   const [plans, setPlans] = useState<PlanItem[]>([]);
   const [balance, setBalance] = useState<CreatorBalance | null>(null);
   const [selectedPlanId, setSelectedPlanId] = useState<string>('7_DAYS');
+  const [durationFilter, setDurationFilter] = useState<'ALL' | 'HOURS' | 'DAYS' | 'WEEKS' | 'PERMANENT'>('ALL');
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -121,7 +130,7 @@ export default function ProductSponsorPage({
         setError(data.error || 'Erro ao ativar impulsionamento');
       } else {
         setSuccess(
-          `🚀 Impulsionamento ativado com sucesso! "${productTitle}" está no topo do Hotplace por ${selectedPlan.days} dias.`
+          `🚀 Impulsionamento ativado com sucesso! "${productTitle}" está na 1.ª página do Hotplace (${selectedPlan.durationLabel}).`
         );
         await loadData();
       }
@@ -201,7 +210,7 @@ export default function ProductSponsorPage({
                 <span>⭐</span> ATIVO NO TOPO DO HOTPLACE
               </span>
               <span className="text-xs font-bold text-amber-700 dark:text-amber-400">
-                ⏳ {activeSponsorship.remainingDays} dia{activeSponsorship.remainingDays === 1 ? '' : 's'} restante{activeSponsorship.remainingDays === 1 ? '' : 's'}
+                ⏳ {activeSponsorship.remainingLabel || `${activeSponsorship.remainingDays} dia(s) restante(s)`}
               </span>
             </div>
 
@@ -213,13 +222,15 @@ export default function ProductSponsorPage({
               <div>
                 <span className="text-slate-500 block">Início:</span>
                 <span className="font-bold text-slate-900 dark:text-white">
-                  {new Date(activeSponsorship.startsAt).toLocaleDateString('pt-AO')}
+                  {new Date(activeSponsorship.startsAt).toLocaleString('pt-AO')}
                 </span>
               </div>
               <div>
                 <span className="text-slate-500 block">Expira em:</span>
                 <span className="font-bold text-slate-900 dark:text-white">
-                  {new Date(activeSponsorship.expiresAt).toLocaleDateString('pt-AO')}
+                  {activeSponsorship.isPermanent
+                    ? '👑 Vitalício (Sem expiração)'
+                    : new Date(activeSponsorship.expiresAt).toLocaleString('pt-AO')}
                 </span>
               </div>
             </div>
@@ -262,71 +273,99 @@ export default function ProductSponsorPage({
           </div>
         </div>
 
-        {/* Grade de 4 Planos */}
+        {/* Filtro por Modalidade: Horas, Dias, Semanas ou Permanente */}
+        <div className="flex flex-wrap items-center gap-2">
+          {[
+            { id: 'ALL' as const, label: 'Todos os Planos' },
+            { id: 'HOURS' as const, label: '⚡ Por Horas (6h / 24h)' },
+            { id: 'DAYS' as const, label: '📅 Por Dias (3d / 15d)' },
+            { id: 'WEEKS' as const, label: '🗓️ Por Semanas (1s / 2s / 4s)' },
+            { id: 'PERMANENT' as const, label: '👑 Permanente (Vitalício)' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setDurationFilter(tab.id)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition border ${
+                durationFilter === tab.id
+                  ? 'bg-amber-500 text-slate-950 border-amber-500 shadow-sm'
+                  : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-amber-400'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Grade de Planos (Horas, Dias, Semanas e Permanente) */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {plans.map((plan) => {
-            const isSelected = selectedPlanId === plan.id;
-            const canAfford = availableMinor >= BigInt(plan.priceMinor);
+          {plans
+            .filter((p) => durationFilter === 'ALL' || p.durationUnit === durationFilter)
+            .map((plan) => {
+              const isSelected = selectedPlanId === plan.id;
+              const canAfford = availableMinor >= BigInt(plan.priceMinor);
 
-            return (
-              <div
-                key={plan.id}
-                onClick={() => setSelectedPlanId(plan.id)}
-                className={`cursor-pointer rounded-2xl p-5 border-2 transition relative flex flex-col justify-between space-y-4 ${
-                  isSelected
-                    ? 'border-amber-500 bg-amber-50/40 dark:bg-amber-950/20 ring-2 ring-amber-500/20 shadow-md'
-                    : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-900'
-                }`}
-              >
-                {/* Badges de Destaque */}
-                <div className="flex items-center justify-between gap-1">
-                  {plan.isPopular ? (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-slate-950 uppercase tracking-wider">
-                      ⭐ Mais Popular
-                    </span>
-                  ) : plan.discountBadge ? (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500 text-white uppercase tracking-wider">
-                      {plan.discountBadge}
-                    </span>
-                  ) : (
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                      {plan.days} Dias
-                    </span>
-                  )}
+              return (
+                <div
+                  key={plan.id}
+                  onClick={() => setSelectedPlanId(plan.id)}
+                  className={`cursor-pointer rounded-2xl p-5 border-2 transition relative flex flex-col justify-between space-y-4 ${
+                    isSelected
+                      ? 'border-amber-500 bg-amber-50/40 dark:bg-amber-950/20 ring-2 ring-amber-500/20 shadow-md'
+                      : plan.isPermanent
+                      ? 'border-amber-300 dark:border-amber-700/80 bg-gradient-to-b from-amber-50/50 to-white dark:from-amber-950/20 dark:to-slate-900'
+                      : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-900'
+                  }`}
+                >
+                  {/* Badges de Destaque */}
+                  <div className="flex items-center justify-between gap-1">
+                    {plan.isPopular ? (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-slate-950 uppercase tracking-wider">
+                        ⭐ Mais Popular
+                      </span>
+                    ) : plan.discountBadge ? (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500 text-white uppercase tracking-wider">
+                        {plan.discountBadge}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                        {plan.durationLabel}
+                      </span>
+                    )}
 
-                  <input
-                    type="radio"
-                    name="sponsorPlan"
-                    checked={isSelected}
-                    onChange={() => setSelectedPlanId(plan.id)}
-                    className="accent-amber-500"
-                  />
-                </div>
-
-                {/* Nome e Preço */}
-                <div className="space-y-1">
-                  <h3 className="font-bold text-base text-slate-900 dark:text-white">{plan.name}</h3>
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-2xl font-black text-slate-900 dark:text-white">
-                      {plan.priceFormatted}
-                    </span>
+                    <input
+                      type="radio"
+                      name="sponsorPlan"
+                      checked={isSelected}
+                      onChange={() => setSelectedPlanId(plan.id)}
+                      className="accent-amber-500"
+                    />
                   </div>
-                  <p className="text-xs text-slate-500 leading-snug">{plan.description}</p>
-                </div>
 
-                {/* Footer do Card */}
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
-                  {canAfford ? (
-                    <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
-                      <span>✓</span> Saldo suficiente
-                    </span>
-                  ) : (
-                    <span className="text-red-500 font-medium">Saldo insuficiente</span>
-                  )}
+                  {/* Nome e Preço */}
+                  <div className="space-y-1">
+                    <h3 className="font-bold text-base text-slate-900 dark:text-white">{plan.name}</h3>
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-2xl font-black text-slate-900 dark:text-white">
+                        {plan.priceFormatted}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 leading-snug">{plan.description}</p>
+                  </div>
+
+                  {/* Footer do Card */}
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]">
+                    {canAfford ? (
+                      <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
+                        <span>✓</span> Saldo suficiente
+                      </span>
+                    ) : (
+                      <span className="text-red-500 font-medium">Saldo insuficiente</span>
+                    )}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
+              );
+            })}
         </div>
 
         {/* Botão de Ativação */}
@@ -335,7 +374,7 @@ export default function ProductSponsorPage({
             {selectedPlan && (
               <span>
                 Plano selecionado: <strong className="text-slate-800 dark:text-slate-200">{selectedPlan.name}</strong> por{' '}
-                <strong className="text-amber-600 font-black">{selectedPlan.priceFormatted}</strong> ({selectedPlan.days} dias de destaque).
+                <strong className="text-amber-600 font-black">{selectedPlan.priceFormatted}</strong> ({selectedPlan.durationLabel} na 1.ª página do Hotplace).
               </span>
             )}
           </div>

@@ -37,6 +37,8 @@ export interface MarketplaceProduct {
   createdAt?: string;
   isCurated?: boolean;
   isSponsored?: boolean;
+  isPermanentSponsored?: boolean;
+  sponsorshipPriority?: number;
 }
 
 // Catálogo curado de alta conversão para o mercado angolano e internacional
@@ -230,9 +232,9 @@ export async function GET(request: Request) {
     // Buscar produtos reais cadastrados no Supabase com ofertas ativas
     let dbProducts: MarketplaceProduct[] = [];
     const sponsorshipService = new SponsorshipService(supabase);
-    const activeSponsoredIds = await sponsorshipService
-      .listActiveSponsoredProductIds()
-      .catch(() => new Set<string>());
+    const activeSponsoredTiers = await sponsorshipService
+      .listActiveSponsoredProductTiers()
+      .catch(() => new Map<string, { planType: string; isPermanent: boolean; priority: number }>());
 
     try {
       const { data, error } = await supabase
@@ -329,7 +331,10 @@ export async function GET(request: Request) {
             ? 'GRÁTIS'
             : `${major.toLocaleString('pt-AO')} ${currency === 'AOA' ? 'Kz' : currency}`;
           const profile = p.user_profiles as unknown as { full_name?: string } | null;
-          const isSponsored = activeSponsoredIds.has(p.id);
+          const sponsorTier = activeSponsoredTiers.get(p.id);
+          const isSponsored = Boolean(sponsorTier);
+          const isPermanentSponsored = Boolean(sponsorTier?.isPermanent);
+          const sponsorshipPriority = sponsorTier?.priority ?? 0;
           const isSaas =
             p.title.toLowerCase().includes('saas') || p.slug.toLowerCase().includes('saas');
           const isTemplate =
@@ -402,8 +407,10 @@ export async function GET(request: Request) {
             rating: avgRating,
             reviewCount,
             guaranteeDays: 7,
-            badge: isSponsored
-              ? '⭐ PATROCINADO'
+            badge: isPermanentSponsored
+              ? '👑 1.ª PÁGINA PERMANENTE'
+              : isSponsored
+              ? '⭐ 1.ª PÁGINA PATROCINADO'
               : isFree
               ? '🎁 GRÁTIS (0 KZ)'
               : isBundle
@@ -429,6 +436,8 @@ export async function GET(request: Request) {
             ],
             isCurated: false,
             isSponsored,
+            isPermanentSponsored,
+            sponsorshipPriority,
           };
         });
       }
@@ -477,9 +486,11 @@ export async function GET(request: Request) {
       }
     }
 
-    // 4. Ordenação Hotmart (Mais Vendidos #1 -> Último, Mais Quentes, Mais Queridos, Comissão, Recentes, Preço)
+    // 4. Ordenação Hotmart (Patrocinados 1.ª Página por prioridade: Permanente > Semanas > Dias > Horas)
     allProducts.sort((a, b) => {
       if (sort !== 'bestsellers' && sort !== 'price_asc' && sort !== 'price_desc' && sort !== 'newest') {
+        const prioDiff = (b.sponsorshipPriority || 0) - (a.sponsorshipPriority || 0);
+        if (prioDiff !== 0) return prioDiff;
         if (a.isSponsored && !b.isSponsored) return -1;
         if (!a.isSponsored && b.isSponsored) return 1;
       }
