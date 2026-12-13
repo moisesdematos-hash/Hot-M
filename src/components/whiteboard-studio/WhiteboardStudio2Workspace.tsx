@@ -53,7 +53,9 @@ import { VECTOR_ASSET_LIST } from '@/modules/whiteboard-studio/vector-library';
 import { renderWhiteboardV2Frame } from '@/modules/whiteboard-studio/drawing-engine';
 import {
   getAvailableBrowserVoices,
+  getDefaultNeuralVoiceId,
   MUSIC_TRACK_CATALOG,
+  NEURAL_VOICE_PRESETS,
   syncProjectNarrationAndDrawing,
   VOICE_LOCALE_LABELS,
   WhiteboardLiveAudioEngine,
@@ -138,6 +140,8 @@ export default function WhiteboardStudio2Workspace({
   );
   const [availableVoices, setAvailableVoices] = useState<VoiceOption[]>([]);
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
+  const [neuralVoiceId, setNeuralVoiceId] = useState<string>('pt-PT-DuarteNeural');
+  const [ttsProgress, setTtsProgress] = useState<string | null>(null);
 
   // Export state (FASE 6)
   const exportAbortRef = useRef<AbortController | null>(null);
@@ -448,6 +452,98 @@ export default function WhiteboardStudio2Workspace({
       setIsRecordingVoice(true);
     } catch {
       setError('Permissão de microfone negada ou indisponível.');
+    }
+  }
+
+  function measureAudioDataUrlDuration(dataUrl: string): Promise<number | null> {
+    return new Promise((resolve) => {
+      if (typeof Audio === 'undefined') {
+        resolve(null);
+        return;
+      }
+      const el = new Audio();
+      el.preload = 'metadata';
+      el.onloadedmetadata = () => {
+        const d = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : null;
+        resolve(d);
+      };
+      el.onerror = () => resolve(null);
+      el.src = dataUrl;
+    });
+  }
+
+  async function handleSynthesizeNeuralVoice(scope: 'CURRENT' | 'ALL') {
+    if (!project || ttsProgress) return;
+    const targets =
+      scope === 'CURRENT'
+        ? activeScene
+          ? [activeScene]
+          : []
+        : project.scenes;
+    if (targets.length === 0) return;
+
+    stopPlayback();
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const updates = new Map<string, { dataUrl: string; durationSec?: number }>();
+      for (let i = 0; i < targets.length; i++) {
+        const sc = targets[i]!;
+        if (!sc.narration.trim()) continue;
+        setTtsProgress(`🎙️ A gerar Voz Neural HD (${i + 1}/${targets.length})...`);
+
+        const res = await fetch('/api/v1/ai-studio/whiteboard/tts', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            text: sc.narration,
+            locale: project.audio.voiceLocale,
+            neuralVoiceId,
+            rate: project.audio.voiceRate,
+            pitch: project.audio.voicePitch,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.audioDataUrl) {
+          throw new Error(data.error || `Falha ao gerar voz neural para a Cena ${sc.sceneNumber}.`);
+        }
+
+        const measured = await measureAudioDataUrlDuration(String(data.audioDataUrl));
+        updates.set(sc.id, {
+          dataUrl: String(data.audioDataUrl),
+          durationSec: measured ? Math.min(120, Math.max(3, Math.ceil(measured + 0.6))) : undefined,
+        });
+      }
+
+      mutateProject((p) => {
+        let next: WhiteboardProjectV2 = {
+          ...p,
+          scenes: p.scenes.map((s) => {
+            const u = updates.get(s.id);
+            if (!u) return s;
+            return {
+              ...s,
+              customAudioDataUrl: u.dataUrl,
+              durationSeconds: u.durationSec ?? s.durationSeconds,
+            };
+          }),
+        };
+        for (const id of updates.keys()) {
+          next = autoSyncSceneElementsTiming(next, id);
+        }
+        return syncProjectTimeline(next);
+      });
+
+      setSuccess(
+        scope === 'ALL'
+          ? `🎙️ Voz Neural HD de estúdio gerada e sincronizada para ${updates.size} cena(s)! Pronta para pré-visualização e MP4.`
+          : `🎙️ Voz Neural HD de estúdio gerada e sincronizada para a Cena ${activeScene?.sceneNumber}!`
+      );
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao gerar voz neural HD.');
+    } finally {
+      setTtsProgress(null);
     }
   }
 
@@ -1571,20 +1667,63 @@ export default function WhiteboardStudio2Workspace({
                 Ativar Narração por Voz
               </label>
 
+              {/* STUDIO NEURAL HD VOICE (MP3 + EMBEDDED IN MP4) */}
+              <div className="p-2.5 rounded-xl bg-orange-50/80 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800 space-y-2">
+                <div className="font-black text-[11px] text-orange-800 dark:text-orange-200">
+                  🎙️ Voz Neural HD de Estúdio (Incluída no MP4)
+                </div>
+                <select
+                  value={neuralVoiceId}
+                  onChange={(e) => setNeuralVoiceId(e.target.value)}
+                  className="w-full rounded-lg border border-orange-300 dark:border-orange-700 bg-white dark:bg-slate-950 px-2 py-1.5 text-[11px] font-bold"
+                >
+                  {NEURAL_VOICE_PRESETS.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.label}
+                    </option>
+                  ))}
+                </select>
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    disabled={Boolean(ttsProgress)}
+                    onClick={() => void handleSynthesizeNeuralVoice('ALL')}
+                    className="flex-1 py-1.5 px-2 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-[11px] font-black disabled:opacity-50"
+                  >
+                    {ttsProgress ? 'A gerar...' : 'Gerar Todas as Cenas'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(ttsProgress) || !activeScene}
+                    onClick={() => void handleSynthesizeNeuralVoice('CURRENT')}
+                    className="py-1.5 px-2.5 rounded-lg border border-orange-400 text-orange-700 dark:text-orange-200 text-[11px] font-bold disabled:opacity-50"
+                  >
+                    Cena Atual
+                  </button>
+                </div>
+                {ttsProgress && (
+                  <div className="text-[10px] font-bold text-orange-700 dark:text-orange-300">
+                    {ttsProgress}
+                  </div>
+                )}
+              </div>
+
               <div>
                 <label className="block font-bold text-slate-500 mb-1">Idioma / Sotaque</label>
                 <select
                   value={project.audio.voiceLocale}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const nextLocale = e.target.value as VoiceLocale;
+                    setNeuralVoiceId(getDefaultNeuralVoiceId(nextLocale));
                     mutateProject((p) => ({
                       ...p,
                       audio: {
                         ...p.audio,
-                        voiceLocale: e.target.value as VoiceLocale,
+                        voiceLocale: nextLocale,
                         voiceName: undefined,
                       },
-                    }))
-                  }
+                    }));
+                  }}
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-bold"
                 >
                   {(Object.keys(VOICE_LOCALE_LABELS) as VoiceLocale[]).map((loc) => (
@@ -2007,7 +2146,15 @@ export default function WhiteboardStudio2Workspace({
               <RefreshCw className="w-3.5 h-3.5 text-orange-600" />
               Timeline Multi-Faixas — Cena {activeScene.sceneNumber} ({activeScene.durationSeconds}s)
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                disabled={Boolean(ttsProgress)}
+                onClick={() => void handleSynthesizeNeuralVoice('ALL')}
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-[11px] font-black disabled:opacity-50"
+              >
+                <Volume2 className="w-3 h-3" /> {ttsProgress || 'Gerar Voz Neural HD'}
+              </button>
               <button
                 type="button"
                 onClick={() => mutateProject((p) => autoSyncSceneElementsTiming(p, activeScene.id))}

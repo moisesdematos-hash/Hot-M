@@ -52,6 +52,31 @@ export const VOICE_LOCALE_LABELS: Record<VoiceLocale, string> = {
   'fr-FR': 'Français',
 };
 
+export interface NeuralVoicePreset {
+  id: string;
+  label: string;
+  locale: VoiceLocale;
+  gender: 'M' | 'F';
+}
+
+export const NEURAL_VOICE_PRESETS: NeuralVoicePreset[] = [
+  { id: 'pt-PT-DuarteNeural', label: 'Duarte — Estúdio HD (PT / Angola)', locale: 'pt-AO', gender: 'M' },
+  { id: 'pt-PT-RaquelNeural', label: 'Raquel — Estúdio HD (PT / Angola)', locale: 'pt-PT', gender: 'F' },
+  { id: 'pt-BR-FranciscaNeural', label: 'Francisca — Estúdio HD (Brasil)', locale: 'pt-BR', gender: 'F' },
+  { id: 'pt-BR-AntonioNeural', label: 'António — Estúdio HD (Brasil)', locale: 'pt-BR', gender: 'M' },
+  { id: 'en-US-JennyNeural', label: 'Jenny — Studio HD (English US)', locale: 'en-US', gender: 'F' },
+  { id: 'en-US-GuyNeural', label: 'Guy — Studio HD (English US)', locale: 'en-US', gender: 'M' },
+  { id: 'es-ES-ElviraNeural', label: 'Elvira — Estudio HD (Español)', locale: 'es-ES', gender: 'F' },
+  { id: 'es-ES-AlvaroNeural', label: 'Álvaro — Estudio HD (Español)', locale: 'es-ES', gender: 'M' },
+  { id: 'fr-FR-DeniseNeural', label: 'Denise — Studio HD (Français)', locale: 'fr-FR', gender: 'F' },
+  { id: 'fr-FR-HenriNeural', label: 'Henri — Studio HD (Français)', locale: 'fr-FR', gender: 'M' },
+];
+
+export function getDefaultNeuralVoiceId(locale: VoiceLocale): string {
+  const match = NEURAL_VOICE_PRESETS.find((v) => v.locale === locale);
+  return match?.id || 'pt-PT-DuarteNeural';
+}
+
 export const MUSIC_TRACK_CATALOG: Array<{
   id: BackgroundMusicTrack;
   label: string;
@@ -279,11 +304,14 @@ export function renderProjectAudioTrackPCM(
   const audio = project.audio;
   const trackMeta = MUSIC_TRACK_CATALOG.find((t) => t.id === audio.backgroundMusicTrack);
 
-  // 1. Background music with smooth ducking when narration is active
+  // 1. Studio-Warm Background Music (Electric Piano + Soft Sub-Bass + Low-Pass Warmth + Auto-Ducking)
   if (trackMeta && trackMeta.id !== 'none' && trackMeta.chordsHz.length > 0 && audio.backgroundMusicVolume > 0) {
-    const baseVol = Math.min(0.45, audio.backgroundMusicVolume * 0.35);
+    const baseVol = Math.min(0.42, audio.backgroundMusicVolume * 0.34);
     const beatSec = 60 / trackMeta.bpm;
     const chordSec = beatSec * 4;
+    let lpL = 0;
+    let lpR = 0;
+    const lpAlpha = 0.28; // warm low-pass smoothing
 
     for (let i = 0; i < totalSamples; i++) {
       const t = i / sampleRate;
@@ -291,41 +319,60 @@ export function renderProjectAudioTrackPCM(
       const chord = trackMeta.chordsHz[chordIdx]!;
       const localChordT = t % chordSec;
 
-      // Soft attack/release envelope per chord
-      const attack = Math.min(1, localChordT / 0.25);
-      const release = Math.min(1, (chordSec - localChordT) / 0.35);
-      const env = attack * release;
+      // Soft Rhodes-style attack/sustain/release envelope
+      const attack = Math.min(1, localChordT / 0.14);
+      const decay = 0.72 + 0.28 * Math.exp(-localChordT * 1.4);
+      const release = Math.min(1, (chordSec - localChordT) / 0.4);
+      const env = attack * decay * release;
 
-      // Gentle ducking when voice is active
-      const duck = audio.voiceEnabled ? 0.55 : 1.0;
+      // Smooth ducking when voice is active so narrator stays crystal clear
+      const duck = audio.voiceEnabled ? 0.48 : 1.0;
 
-      let sampleL = 0;
-      let sampleR = 0;
+      // Warm sub-bass root note (one octave below chord root)
+      const rootSub = chord[0]! * 0.5;
+      const subWave = Math.sin(2 * Math.PI * rootSub * t) * 0.38 * env;
+
+      let sampleL = subWave;
+      let sampleR = subWave;
       for (let n = 0; n < chord.length; n++) {
         const freq = chord[n]!;
-        const wave = Math.sin(2 * Math.PI * freq * t) * 0.65 + Math.sin(4 * Math.PI * freq * t) * 0.12;
-        const pan = n % 2 === 0 ? 0.6 : 0.4;
-        sampleL += wave * pan;
-        sampleR += wave * (1 - pan);
+        // Warm Rhodes harmonics with gentle stereo chorus detune
+        const wL =
+          Math.sin(2 * Math.PI * (freq * 0.9992) * t) * 0.62 +
+          Math.sin(4 * Math.PI * freq * t) * 0.14 * Math.exp(-localChordT * 2.2);
+        const wR =
+          Math.sin(2 * Math.PI * (freq * 1.0008) * t) * 0.62 +
+          Math.sin(4 * Math.PI * freq * t) * 0.14 * Math.exp(-localChordT * 2.2);
+        const pan = n % 2 === 0 ? 0.58 : 0.42;
+        sampleL += wL * pan;
+        sampleR += wR * (1 - pan);
       }
 
-      // Gentle arpeggio pulse on each beat
+      // Soft bell-like plucked arpeggio pulse on each beat
       const beatT = t % beatSec;
       const arpNote = chord[Math.floor(t / beatSec) % chord.length]! * 2;
-      const arpEnv = Math.exp(-beatT * 7.5) * 0.22;
+      const arpEnv = Math.min(1, beatT / 0.015) * Math.exp(-beatT * 6.5) * 0.18;
       const arpWave = Math.sin(2 * Math.PI * arpNote * t) * arpEnv;
 
       const gain = (baseVol * env * duck) / Math.max(1, chord.length);
-      left[i] = (left[i] ?? 0) + sampleL * gain + arpWave * baseVol * duck;
-      right[i] = (right[i] ?? 0) + sampleR * gain + arpWave * baseVol * duck;
+      const rawL = sampleL * gain + arpWave * baseVol * duck;
+      const rawR = sampleR * gain + arpWave * baseVol * duck;
+
+      lpL += lpAlpha * (rawL - lpL);
+      lpR += lpAlpha * (rawR - lpR);
+
+      left[i] = (left[i] ?? 0) + lpL;
+      right[i] = (right[i] ?? 0) + lpR;
     }
   }
 
-  // 2. Synchronized Marker Drawing SFX (filtered subtle friction texture during active drawing)
+  // 2. Natural Felt-Tip Marker Drawing SFX (warm pink-noise friction contour)
   if (audio.markerSfxEnabled && audio.markerSfxVolume > 0) {
-    const sfxGain = Math.min(0.25, audio.markerSfxVolume * 0.16);
+    const sfxGain = Math.min(0.18, audio.markerSfxVolume * 0.11);
     let lcg = 1234567;
-    let prevSample = 0;
+    let b0 = 0;
+    let b1 = 0;
+    let b2 = 0;
 
     for (const interval of plan.markerActiveIntervals) {
       const startIdx = Math.max(0, Math.floor(interval.startSec * sampleRate));
@@ -335,14 +382,16 @@ export function renderProjectAudioTrackPCM(
       for (let i = startIdx; i < endIdx; i++) {
         const progress = (i - startIdx) / len;
         const env = Math.sin(Math.PI * progress);
-        // Deterministic pseudo-random noise passed through simple high-pass/band-pass feel
         lcg = (lcg * 1664525 + 1013904223) >>> 0;
         const white = (lcg / 0xffffffff) * 2 - 1;
-        const filtered = (white - prevSample * 0.72) * 0.55;
-        prevSample = white;
+        // Paul Kellet warm pink-noise approximation (much softer than harsh white noise)
+        b0 = 0.99765 * b0 + white * 0.099046;
+        b1 = 0.963 * b1 + white * 0.2965164;
+        b2 = 0.57 * b2 + white * 1.0526913;
+        const pink = (b0 + b1 + b2 + white * 0.1848) * 0.16;
 
-        const mod = 0.7 + 0.3 * Math.sin(2 * Math.PI * 14 * (i / sampleRate));
-        const val = filtered * env * mod * sfxGain;
+        const mod = 0.72 + 0.28 * Math.sin(2 * Math.PI * 11 * (i / sampleRate));
+        const val = pink * env * mod * sfxGain;
         left[i] = (left[i] ?? 0) + val;
         right[i] = (right[i] ?? 0) + val;
       }
@@ -357,8 +406,8 @@ export function renderProjectAudioTrackPCM(
       const startIdx = Math.max(0, Math.floor(tSec * sampleRate));
       for (let k = 0; k < whooshSamples && startIdx + k < totalSamples; k++) {
         const p = k / whooshSamples;
-        const env = Math.sin(Math.PI * p) * 0.12;
-        const freq = 260 + 520 * Math.sin(Math.PI * p);
+        const env = Math.sin(Math.PI * p) * 0.08;
+        const freq = 220 + 420 * Math.sin(Math.PI * p);
         const val = Math.sin(2 * Math.PI * freq * (k / sampleRate)) * env;
         left[startIdx + k] = (left[startIdx + k] ?? 0) + val;
         right[startIdx + k] = (right[startIdx + k] ?? 0) + val;
@@ -366,10 +415,10 @@ export function renderProjectAudioTrackPCM(
     }
   }
 
-  // Soft limiter to prevent clipping
+  // Broadcast soft-knee mastering limiter (warm tanh saturation, never exceeds 0.96)
   for (let i = 0; i < totalSamples; i++) {
-    left[i] = Math.max(-0.98, Math.min(0.98, left[i]!));
-    right[i] = Math.max(-0.98, Math.min(0.98, right[i]!));
+    left[i] = Math.tanh(left[i]! * 1.05) * 0.96;
+    right[i] = Math.tanh(right[i]! * 1.05) * 0.96;
   }
 
   return { left, right, sampleRate, durationSec };
@@ -480,18 +529,40 @@ export class WhiteboardLiveAudioEngine {
       const chord = track.chordsHz[this.chordStep % track.chordsHz.length]!;
       this.chordStep += 1;
       const dur = (60 / track.bpm) * 4;
-      const gainVal = (config.backgroundMusicVolume * 0.12 * duck) / chord.length;
+      const gainVal = (config.backgroundMusicVolume * 0.14 * duck) / chord.length;
 
-      for (const freq of chord) {
+      // Warm master low-pass filter so chords sound like a calm electric piano pad
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(1150, now);
+      lp.Q.setValueAtTime(0.7, now);
+      lp.connect(this.ctx.destination);
+
+      // Gentle sub-bass root note
+      const subOsc = this.ctx.createOscillator();
+      const subGain = this.ctx.createGain();
+      subOsc.type = 'sine';
+      subOsc.frequency.setValueAtTime(chord[0]! * 0.5, now);
+      subGain.gain.setValueAtTime(0.0001, now);
+      subGain.gain.exponentialRampToValueAtTime(Math.max(0.001, gainVal * 0.9), now + 0.18);
+      subGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      subOsc.connect(subGain);
+      subGain.connect(lp);
+      subOsc.start(now);
+      subOsc.stop(now + dur + 0.05);
+
+      for (let idx = 0; idx < chord.length; idx++) {
+        const freq = chord[idx]!;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now);
+        osc.type = idx === 0 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq * (idx % 2 === 0 ? 0.9992 : 1.0008), now);
         gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.exponentialRampToValueAtTime(Math.max(0.001, gainVal), now + 0.25);
+        gain.gain.exponentialRampToValueAtTime(Math.max(0.001, gainVal), now + 0.16);
+        gain.gain.exponentialRampToValueAtTime(Math.max(0.0005, gainVal * 0.6), now + dur * 0.7);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
         osc.connect(gain);
-        gain.connect(this.ctx.destination);
+        gain.connect(lp);
         osc.start(now);
         osc.stop(now + dur + 0.05);
       }
@@ -573,8 +644,15 @@ export class WhiteboardLiveAudioEngine {
       const bufferSize = ctx.sampleRate * 2;
       const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
       const data = noiseBuffer.getChannelData(0);
+      let b0 = 0;
+      let b1 = 0;
+      let b2 = 0;
       for (let i = 0; i < bufferSize; i++) {
-        data[i] = Math.random() * 2 - 1;
+        const white = Math.random() * 2 - 1;
+        b0 = 0.99765 * b0 + white * 0.099046;
+        b1 = 0.963 * b1 + white * 0.2965164;
+        b2 = 0.57 * b2 + white * 1.0526913;
+        data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.18;
       }
       const source = ctx.createBufferSource();
       source.buffer = noiseBuffer;
@@ -582,8 +660,8 @@ export class WhiteboardLiveAudioEngine {
 
       const filter = ctx.createBiquadFilter();
       filter.type = 'bandpass';
-      filter.frequency.value = 2100;
-      filter.Q.value = 2.4;
+      filter.frequency.value = 1450;
+      filter.Q.value = 1.4;
 
       const gain = ctx.createGain();
       gain.gain.value = 0;
@@ -597,8 +675,8 @@ export class WhiteboardLiveAudioEngine {
       this.markerGainNode = gain;
     }
 
-    const targetGain = isDrawing ? Math.min(0.09, config.markerSfxVolume * 0.08) : 0;
-    this.markerGainNode.gain.setTargetAtTime(targetGain, ctx.currentTime, 0.04);
+    const targetGain = isDrawing ? Math.min(0.065, config.markerSfxVolume * 0.06) : 0;
+    this.markerGainNode.gain.setTargetAtTime(targetGain, ctx.currentTime, 0.06);
   }
 
   playTransitionWhoosh(config: WhiteboardAudioConfig): void {
