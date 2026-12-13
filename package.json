@@ -18,7 +18,6 @@
   "dependencies": {
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.48.1",
-    "@tanstack/react-query": "^5.66.0",
     "jszip": "^3.10.2",
     "lucide-react": "^0.475.0",
     "mp4-muxer": "^5.2.2",

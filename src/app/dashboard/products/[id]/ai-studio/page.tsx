@@ -2,11 +2,30 @@
 
 import React, { useEffect, useState, useCallback, use } from 'react';
 import Link from 'next/link';
-import WhiteboardStudio2Workspace from '@/components/whiteboard-studio/WhiteboardStudio2Workspace';
-import EbookStudioWorkspace from '@/components/ebook-studio/EbookStudioWorkspace';
+import dynamic from 'next/dynamic';
 import AiCreditsBanner from '@/components/ai-studio/AiCreditsBanner';
-import TemplateAgentBuilderPanel from '@/components/ai-studio/TemplateAgentBuilderPanel';
 import type { WhiteboardProjectV2 } from '@/modules/whiteboard-studio/types';
+
+const StudioLoader = () => (
+  <div className="p-10 rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-center text-xs font-bold text-slate-500 animate-pulse">
+    ⚡ A carregar Estúdio IA sob demanda...
+  </div>
+);
+
+const WhiteboardStudio2Workspace = dynamic(
+  () => import('@/components/whiteboard-studio/WhiteboardStudio2Workspace'),
+  { ssr: false, loading: StudioLoader }
+);
+
+const EbookStudioWorkspace = dynamic(
+  () => import('@/components/ebook-studio/EbookStudioWorkspace'),
+  { ssr: false, loading: StudioLoader }
+);
+
+const TemplateAgentBuilderPanel = dynamic(
+  () => import('@/components/ai-studio/TemplateAgentBuilderPanel'),
+  { ssr: false, loading: StudioLoader }
+);
 
 interface AvatarPreset {
   id: string;
