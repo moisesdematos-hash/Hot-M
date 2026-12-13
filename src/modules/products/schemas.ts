@@ -1,6 +1,14 @@
 import { z } from 'zod';
 
-export const productTypeSchema = z.enum(['DIGITAL_DOWNLOAD', 'COURSE']);
+export const productTypeSchema = z.enum([
+  'DIGITAL_DOWNLOAD',
+  'COURSE',
+  'SAAS',
+  'WEBSITE',
+  'AI_AGENT',
+  'SUBSCRIPTION',
+]);
+export type ProductType = z.infer<typeof productTypeSchema>;
 export const productStatusSchema = z.enum([
   'DRAFT',
   'UNDER_REVIEW',

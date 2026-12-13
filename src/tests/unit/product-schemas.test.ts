@@ -38,6 +38,17 @@ describe('Product Validation Schemas & Slug Generator', () => {
     expect(createProductSchema.safeParse(invalid).success).toBe(false);
   });
 
+  it('should validate SAAS, WEBSITE, AI_AGENT, and SUBSCRIPTION product types', () => {
+    for (const productType of ['SAAS', 'WEBSITE', 'AI_AGENT', 'SUBSCRIPTION'] as const) {
+      const res = createProductSchema.safeParse({
+        title: `Produto ${productType} Pro`,
+        productType,
+        assetFileUrl: 'https://app.exemplo.ao/acesso',
+      });
+      expect(res.success).toBe(true);
+    }
+  });
+
   it('should reject invalid product types', () => {
     const invalid = {
       title: 'Produto Físico',

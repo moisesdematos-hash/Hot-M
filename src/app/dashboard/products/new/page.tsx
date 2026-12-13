@@ -5,11 +5,13 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import FileDropzone from '@/components/storage/FileDropzone';
 
+import type { ProductType } from '@/modules/products/schemas';
+
 export default function NewProductPage() {
   const router = useRouter();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [productType, setProductType] = useState<'DIGITAL_DOWNLOAD' | 'COURSE'>('DIGITAL_DOWNLOAD');
+  const [productType, setProductType] = useState<ProductType>('DIGITAL_DOWNLOAD');
   const [coverImageUrl, setCoverImageUrl] = useState('');
   const [assetFileUrl, setAssetFileUrl] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +41,12 @@ export default function NewProductPage() {
       }
 
       if (openAiStudioAfter && data.product?.id) {
-        const defaultTab = productType === 'COURSE' ? 'WHITEBOARD' : 'EBOOK';
+        const defaultTab =
+          productType === 'COURSE'
+            ? 'WHITEBOARD'
+            : productType === 'AI_AGENT' || productType === 'SAAS' || productType === 'WEBSITE'
+            ? 'TEMPLATES_AGENTS'
+            : 'EBOOK';
         router.push(`/dashboard/products/${data.product.id}/ai-studio?tab=${defaultTab}`);
       } else {
         router.push('/dashboard/products');
@@ -64,7 +71,9 @@ export default function NewProductPage() {
           ← Voltar para Meus Produtos
         </Link>
         <h1 className="text-2xl font-bold tracking-tight">Criar Novo Produto</h1>
-        <p className="text-sm text-slate-500">Cadastre um download digital (PDF, software) ou curso online</p>
+        <p className="text-sm text-slate-500">
+          Cadastre um download digital, curso online, SaaS, site/app, agente de IA ou assinatura
+        </p>
       </div>
 
       {error && (
@@ -96,11 +105,15 @@ export default function NewProductPage() {
           <select
             id="productType"
             value={productType}
-            onChange={(e) => setProductType(e.target.value as 'DIGITAL_DOWNLOAD' | 'COURSE')}
+            onChange={(e) => setProductType(e.target.value as ProductType)}
             className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
           >
             <option value="DIGITAL_DOWNLOAD">Arquivo Digital para Download (E-book, PDF, Template)</option>
             <option value="COURSE">Curso Online em Vídeo / Área de Membros</option>
+            <option value="SAAS">SaaS / Software / Aplicativo Web (Acesso ou Licença)</option>
+            <option value="WEBSITE">Site / Landing Page / Loja Pronta (Link ou Código)</option>
+            <option value="AI_AGENT">Agente de IA / Automação / Skill (SKILL.md, Prompts, JSON)</option>
+            <option value="SUBSCRIPTION">Assinatura / Comunidade VIP / Mentoria Recorrente</option>
           </select>
         </div>
 
@@ -141,14 +154,24 @@ export default function NewProductPage() {
           />
         </div>
 
-        {productType === 'DIGITAL_DOWNLOAD' && (
+        {productType !== 'COURSE' && (
           <div className="space-y-2">
             <label className="block text-sm font-medium" htmlFor="assetFile">
-              Arquivo para Entrega (Upload Direto Seguro ou Link)
+              {productType === 'SAAS'
+                ? 'URL de Acesso ao SaaS / App ou Pacote de Instalação'
+                : productType === 'WEBSITE'
+                ? 'URL do Site / Demonstração ou Código-Fonte (ZIP)'
+                : productType === 'SUBSCRIPTION'
+                ? 'Link da Comunidade / Área VIP ou Guia de Boas-Vindas'
+                : 'Arquivo para Entrega (Upload Direto Seguro ou Link)'}
             </label>
             <FileDropzone
               bucket="digital_assets"
-              label="Arraste o PDF, E-book, ZIP ou Planilha aqui"
+              label={
+                productType === 'SAAS' || productType === 'WEBSITE'
+                  ? 'Opcional: arraste o ZIP do projeto, manual ou licença aqui'
+                  : 'Arraste o PDF, E-book, ZIP ou Planilha aqui'
+              }
               helperText="Até 50 MB • Guardado no cofre privado com proteção anti-pirataria"
               onUploaded={(res) => setAssetFileUrl(res.path)}
             />
@@ -158,10 +181,18 @@ export default function NewProductPage() {
               value={assetFileUrl}
               onChange={(e) => setAssetFileUrl(e.target.value)}
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
-              placeholder="Ex: products/ebook.pdf ou https://drive.google.com/..."
+              placeholder={
+                productType === 'SAAS'
+                  ? 'Ex: https://meu-saas.com/ativar ou products/guia-licenca.pdf'
+                  : productType === 'WEBSITE'
+                  ? 'Ex: https://meu-site.vercel.app ou products/template-site.zip'
+                  : 'Ex: products/ebook.pdf ou https://drive.google.com/...'
+              }
             />
             <p className="text-xs text-slate-500">
-              O envio direto guarda o arquivo no bucket privado <code>digital_assets</code> (links temporários de 15 min) ou você pode colar um link externo (Google Drive, Dropbox, Notion).
+              {productType === 'SAAS' || productType === 'WEBSITE'
+                ? 'Após o pagamento confirmado, o comprador recebe acesso imediato a este link/arquivo e pode configurar planos recorrentes em Assinaturas & Webhooks.'
+                : 'O envio direto guarda o arquivo no bucket privado digital_assets (links temporários de 15 min) ou você pode colar um link externo (Google Drive, Dropbox, Notion).'}
             </p>
           </div>
         )}
