@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useCallback, use } from 'react';
 import Link from 'next/link';
 import WhiteboardStudioModal from '@/components/ai-studio/WhiteboardStudioModal';
-import WhiteboardHubPanel from '@/components/ai-studio/WhiteboardHubPanel';
+import WhiteboardStudio2Workspace from '@/components/whiteboard-studio/WhiteboardStudio2Workspace';
 import EbookStudioWorkspace from '@/components/ebook-studio/EbookStudioWorkspace';
 import AiCreditsBanner from '@/components/ai-studio/AiCreditsBanner';
 import TemplateAgentBuilderPanel from '@/components/ai-studio/TemplateAgentBuilderPanel';
@@ -487,8 +487,8 @@ export default function ProductAiStudioPage({
           {
             id: 'WHITEBOARD' as const,
             emoji: '✏️',
-            name: 'Whiteboard Studio',
-            desc: 'Editor Visual • 4 Estilos • Cartoon',
+            name: 'Whiteboard 2.0',
+            desc: 'Mão Virtual • 8 Estilos • Timeline',
             featured: true,
           },
           {
@@ -549,12 +549,11 @@ export default function ProductAiStudioPage({
         })}
       </div>
 
-      {/* Modalidade Whiteboard Studio */}
+      {/* Modalidade Whiteboard Studio 2.0 */}
       {activeStudioTab === 'WHITEBOARD' && (
-        <WhiteboardHubPanel
+        <WhiteboardStudio2Workspace
           productId={productId}
           productTitle={productTitle}
-          mode="WHITEBOARD"
         />
       )}
 
