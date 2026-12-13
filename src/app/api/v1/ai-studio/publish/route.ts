@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
+import { createAdminSupabaseClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import { AiStudioService } from '@/modules/ai-studio/ai-studio-service';
 import { publishBlueprintSchema } from '@/modules/ai-studio/schemas';
@@ -24,8 +25,28 @@ export async function POST(request: Request) {
       );
     }
 
+    // Strict IDOR check: verify ownership or Admin/SuperAdmin before writing via admin client
+    const admin = createAdminSupabaseClient();
+    const { data: product, error: prodErr } = await admin
+      .from('products')
+      .select('id, creator_id')
+      .eq('id', parsed.data.productId)
+      .maybeSingle();
+
+    if (prodErr || !product) {
+      return NextResponse.json({ error: 'Produto não encontrado' }, { status: 404 });
+    }
+
+    const isAdmin = session.roles.some((r) => r === 'ADMIN' || r === 'SUPER_ADMIN');
+    if (product.creator_id !== session.id && !isAdmin) {
+      return NextResponse.json(
+        { error: 'FORBIDDEN: Apenas o produtor dono ou administrador pode publicar este curso.' },
+        { status: 403 }
+      );
+    }
+
     const aiStudio = new AiStudioService();
-    const result = await aiStudio.publishBlueprintToLms(supabase, session.id, parsed.data);
+    const result = await aiStudio.publishBlueprintToLms(admin, product.creator_id, parsed.data);
 
     return NextResponse.json(
       {

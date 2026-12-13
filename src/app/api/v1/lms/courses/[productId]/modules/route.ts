@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
+import { createAdminSupabaseClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import { LmsService } from '@/modules/lms/lms-service';
 
@@ -24,8 +25,24 @@ export async function POST(
       return NextResponse.json({ error: 'Título do módulo é obrigatório' }, { status: 400 });
     }
 
-    const lmsService = new LmsService(supabase);
-    const moduleItem = await lmsService.createModule(productId, session.id, {
+    const admin = createAdminSupabaseClient();
+    const { data: product } = await admin
+      .from('products')
+      .select('id, creator_id')
+      .eq('id', productId)
+      .maybeSingle();
+
+    if (!product) {
+      return NextResponse.json({ error: 'Produto não encontrado' }, { status: 404 });
+    }
+
+    const isAdmin = session.roles.some((r) => r === 'ADMIN' || r === 'SUPER_ADMIN');
+    if (product.creator_id !== session.id && !isAdmin) {
+      return NextResponse.json({ error: 'FORBIDDEN: Sem permissão para editar este curso.' }, { status: 403 });
+    }
+
+    const lmsService = new LmsService(admin);
+    const moduleItem = await lmsService.createModule(productId, product.creator_id, {
       title,
       orderIndex: typeof orderIndex === 'number' ? orderIndex : undefined,
     });
