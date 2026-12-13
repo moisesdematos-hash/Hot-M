@@ -397,7 +397,7 @@ export function HotmAssistantWidget() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Pergunte sobre AI Studio, E-books, Pagamentos, SaaS..."
+                placeholder="Pergunte sobre Super Agente CEO, Vídeo 8s, 1ª Página, Planos PRO, Saque Express..."
                 className="w-full pl-3.5 pr-12 py-3 rounded-xl bg-slate-900 border border-slate-700 text-white placeholder-slate-500 text-xs focus:outline-none focus:ring-2 focus:ring-orange-500 shadow-inner"
               />
               <button

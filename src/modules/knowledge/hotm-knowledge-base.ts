@@ -657,6 +657,128 @@ Ao clicar em **Comprar** em qualquer produto do Hotplace, o comprador escolhe o 
       'Como solicitar saque para conta bancária angolana',
     ],
   },
+
+  // 15. SUPER AGENTE CEO + 11 ESPECIALISTAS + WHATSAPP 1-CLIQUE & HISTÓRICO
+  {
+    id: 'super-ceo-agents-12',
+    category: 'AI_STUDIO',
+    title: '👑 Super Agente CEO + 11 Especialistas, WhatsApp 1-Clique e Histórico',
+    keywords: [
+      'super agente',
+      'ceo',
+      'orquestrador',
+      'agentes',
+      'copywriter',
+      'radar de nichos',
+      'retencao',
+      'ltv',
+      'whatsapp',
+      'aplicar copy',
+      'historico',
+    ],
+    intentPatterns: [
+      /super agente|ceo|orquestrador/i,
+      /quantos agentes|quais agentes|centro de agentes/i,
+      /copywriter|radar de nichos|reten[cç][aã]o|ltv/i,
+      /whatsapp.*agente|aplicar copy/i,
+    ],
+    summary: 'O Centro de Agentes conta com 12 agentes reais ligados ao Supabase, liderados pelo Super Agente CEO.',
+    answer: `O **Centro de Agentes HOT-M (\`/dashboard/agents\`)** agora possui **12 agentes ligados em tempo real ao seu Supabase**:
+
+- **👑 Super Agente CEO (Orquestrador Geral):** Recebe a sua meta (ex: *"Faturar 500.000 Kz esta semana"*), mobiliza automaticamente de 3 a 5 especialistas, cruza dados reais e gera um **Plano Executivo 360°**.
+- **11 Especialistas:** **✍️ Copywriter & Ofertas**, **🔎 Radar de Nichos**, **🛡️ Retenção & LTV**, **💼 Closer 24/7**, **🔥 Recuperador Multicaixa**, **🤝 Caçador de Afiliados**, **📊 Tráfego & Ads**, **💰 CFO Precificação**, **📈 Growth**, **🎓 Tutor LMS** e **🛡️ Operações Admin**.
+- **Execução em 1 Clique:** Envie qualquer script direto para **📲 WhatsApp (+244 automático)**, clique em **✍️ Aplicar Copy na Página de Vendas** ou consulte todos os planos antigos no **🗂️ Histórico de Missões Salvas**.`,
+    actionLinks: [
+      { label: '👑 Abrir Super Agente CEO', href: '/dashboard/agents' },
+      { label: '✨ Abrir Estúdio IA', href: '/dashboard/ai-studio' },
+    ],
+    suggestedFollowUps: [
+      'Como aparecer na 1ª página do Hotplace com vídeo de 8s?',
+      'Como funciona o Saque Express 24h e os Planos PRO?',
+    ],
+  },
+
+  // 16. DESTAQUE 1.ª PÁGINA HOTPLACE & VÍDEO CAPA 8S
+  {
+    id: 'hotplace-first-page-boost-video',
+    category: 'HOTPLACE',
+    title: '🔥 Destaque na 1.ª Página do Hotplace & Vídeo Capa 8s Automático',
+    keywords: [
+      'primeira pagina',
+      '1ª pagina',
+      '1a pagina',
+      'destaque',
+      'impulsionar',
+      'patrocinado',
+      'permanente',
+      'video 8s',
+      'autoplay',
+      'capa video',
+    ],
+    intentPatterns: [
+      /1[ªa] p[aá]gina|primeira p[aá]gina|impulsionar|patrocin/i,
+      /v[ií]deo.*8s|capa.*v[ií]deo|autoplay.*hotplace/i,
+    ],
+    summary: 'Impulsione produtos por horas, dias, semanas ou permanente e ative vídeos capa autoplay de 8 segundos no Hotplace.',
+    answer: `Destaque o seu produto no topo do **Hotplace (\`/marketplace\`)** com dois recursos de alta conversão:
+
+1. **🚀 Impulsionamento na 1.ª Página (\`/dashboard/products/[id]/sponsor\`):**
+   - Planos por **6 Horas, 24 Horas, 3 Dias, 7 Dias, 2 Semanas, 15 Dias, 30 Dias e Permanente**.
+   - **Gestão justa de demanda:** máximo de **5 vagas Permanentes** no topo e **rotação justa automática** para os 6 espaços patrocinados da 1.ª página.
+2. **🎬 Vídeo Capa Autoplay de 8 Segundos:**
+   - Os cards do Hotplace reproduzem automaticamente vídeos curtos MP4/WebM (até 20 MB) em loop de 8s.
+   - Não tem editor? Na edição do produto ou no Centro de Agentes, clique em **🎬 Gerar Vídeo Capa 8s com IA (Whiteboard 2.0)** e publique com 1 clique!`,
+    actionLinks: [
+      { label: '📦 Escolher Produto p/ Impulsionar', href: '/dashboard/products' },
+      { label: '🔥 Ver 1ª Página do Hotplace', href: '/marketplace' },
+    ],
+    suggestedFollowUps: [
+      'Como usar o Super Agente CEO e os 11 especialistas?',
+      'Como funciona o Saque Express 24h e os Planos PRO?',
+    ],
+  },
+
+  // 17. PLANOS PRO/STUDIO, CRÉDITOS IA & SAQUE EXPRESS 24H
+  {
+    id: 'pro-plans-express-withdrawal',
+    category: 'FINANCE',
+    title: '💎 Planos HOT-M PRO / Studio, Créditos IA & Saque Express 24h',
+    keywords: [
+      'plano pro',
+      'studio',
+      'creditos ia',
+      'recarga',
+      'billing',
+      'saque express',
+      'saque rapido',
+      '24h',
+      'taxa 3%',
+      'monetizacao',
+    ],
+    intentPatterns: [
+      /plano pro|plano studio|cr[eé]ditos ia|recarga.*cr[eé]dito/i,
+      /saque express|saque 24h|saque r[aá]pido|taxa.*3%/i,
+    ],
+    summary: 'Assine HOT-M PRO ou Studio, recarregue créditos IA e receba saques em até 24h com Saque Express (3%).',
+    answer: `A HOT-M oferece opções flexíveis para acelerar a sua produção com IA e o seu fluxo de caixa em Kwanzas:
+
+1. **💎 Planos & Créditos IA (\`/dashboard/billing\`):**
+   - **Starter:** Grátis para começar.
+   - **HOT-M PRO:** **9.900 Kz/mês** (250 créditos IA).
+   - **HOT-M Studio:** **24.900 Kz/mês** (1.000 créditos IA para produção em escala).
+   - **Pacotes Avulsos (Top-Up):** **50 créditos (2.500 Kz)** ou **200 créditos (8.000 Kz)** — pagos na hora com saldo da carteira ou Multicaixa.
+2. **⚡ Saque Express 24h vs Saque Padrão (\`/dashboard/finance/withdraw\`):**
+   - **Saque Padrão:** **0% de taxa** (liquidação em 2 a 5 dias úteis no seu IBAN \`AO06...\`).
+   - **⚡ Saque Express 24h:** prioridade máxima em até 24h úteis com **taxa transparente de 3%** calculada na hora antes de confirmar.`,
+    actionLinks: [
+      { label: '💎 Ver Planos PRO & Créditos IA', href: '/dashboard/billing' },
+      { label: '💸 Solicitar Saque Express / Padrão', href: '/dashboard/finance/withdraw' },
+    ],
+    suggestedFollowUps: [
+      'Como usar o Super Agente CEO e os 11 especialistas?',
+      'Como aparecer na 1ª página do Hotplace com vídeo de 8s?',
+    ],
+  },
 ];
 
 /**
@@ -671,20 +793,20 @@ export function searchKnowledgeBase(query: string): AssistantAnswer {
       topicId: 'welcome',
       title: 'Olá! Sou o Assistente Inteligente HOT-M ✨',
       category: 'GENERAL',
-      content: `Olá! Sou o **Assistente Oficial HOT-M 2026 (IA Online + Modo Offline)**. Conheço todas as novidades da plataforma: **Whiteboard Studio 2.0 com Voz Neural HD & MP4 4K**, **Estúdio Editorial de eBooks + YouTube → eBook**, **8 Agentes de IA**, **Cadastro de SaaS, Sites, Cursos & Assinaturas**, **Multicaixa Express / ProxyPay / PayPay / PayPal** e **Saques**.
+      content: `Olá! Sou o **Assistente Oficial HOT-M 2026 (IA Online + Modo Offline)**. Conheço todas as novidades da plataforma: **👑 Super Agente CEO + 11 Especialistas (com WhatsApp 1-Clique e Histórico)**, **Whiteboard Studio 2.0 + Vídeo Capa 8s no Hotplace**, **Destaque na 1.ª Página**, **Estúdio Editorial de eBooks + YouTube → eBook**, **Planos PRO/Studio & Saque Express 24h (3%)** e **Multicaixa Express / ProxyPay / PayPay / PayPal**.
 
 Como posso ajudar você hoje? Escolha um atalho ou escreva a sua dúvida!`,
       actionLinks: [
+        { label: '👑 Super Agente CEO', href: '/dashboard/agents' },
         { label: '✨ Abrir Estúdio IA', href: '/dashboard/ai-studio' },
-        { label: '🤖 Centro de Agentes IA', href: '/dashboard/agents' },
-        { label: '🔥 Explorar Hotplace', href: '/marketplace' },
+        { label: '💎 Planos PRO', href: '/dashboard/billing' },
       ],
       suggestedFollowUps: [
+        'Como usar o Super Agente CEO e os 11 especialistas?',
+        'Como aparecer na 1ª página do Hotplace com vídeo de 8s?',
+        'Como funciona o Saque Express 24h e os Planos PRO?',
         'Como usar o Whiteboard Studio 2.0 com Voz Neural HD?',
         'Como criar um eBook a partir de um vídeo do YouTube?',
-        'Quais são os 8 Agentes de IA da HOT-M?',
-        'Como cadastrar um SaaS, Site ou Curso?',
-        'Como sacar dinheiro para minha conta bancária?',
       ],
       confidence: 1.0,
     };
