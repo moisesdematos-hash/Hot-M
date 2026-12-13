@@ -87,11 +87,17 @@ import {
 interface WhiteboardStudio2WorkspaceProps {
   productId: string;
   productTitle: string;
+  initialProject?: WhiteboardProjectV2 | null;
+  onClose?: () => void;
+  onVideoLinked?: (videoUrl: string) => void;
 }
 
 export default function WhiteboardStudio2Workspace({
   productId,
   productTitle,
+  initialProject = null,
+  onClose,
+  onVideoLinked,
 }: WhiteboardStudio2WorkspaceProps) {
   const [studioDark, setStudioDark] = useState(false);
   const [savedProjects, setSavedProjects] = useState<WhiteboardProjectRecord[]>([]);
@@ -99,7 +105,7 @@ export default function WhiteboardStudio2Workspace({
   const [isLoadingProjects, setIsLoadingProjects] = useState(true);
 
   // Project + Undo/Redo stack
-  const [project, setProject] = useState<WhiteboardProjectV2 | null>(null);
+  const [project, setProject] = useState<WhiteboardProjectV2 | null>(initialProject);
   const [past, setPast] = useState<WhiteboardProjectV2[]>([]);
   const [future, setFuture] = useState<WhiteboardProjectV2[]>([]);
   const [saveStatus, setSaveStatus] = useState<'SAVED' | 'SAVING' | 'UNSAVED'>('SAVED');
@@ -127,7 +133,9 @@ export default function WhiteboardStudio2Workspace({
   const dragElementRef = useRef<{ id: string; offsetX: number; offsetY: number } | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
-  const [sceneTimeSec, setSceneTimeSec] = useState(0);
+  const [sceneTimeSec, setSceneTimeSec] = useState(
+    initialProject?.scenes[0]?.durationSeconds || 0
+  );
   const [availableVoices, setAvailableVoices] = useState<VoiceOption[]>([]);
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
 
@@ -503,6 +511,63 @@ export default function WhiteboardStudio2Workspace({
       setError(err instanceof Error ? err.message : 'Erro ao exportar cenas em ZIP.');
     } finally {
       setIsExportingZip(false);
+    }
+  }
+
+  async function handleExportAndLinkToLesson() {
+    if (!project || !onVideoLinked || exportProgress) return;
+    stopPlayback();
+    setError(null);
+    setSuccess(null);
+
+    const controller = new AbortController();
+    exportAbortRef.current = controller;
+
+    try {
+      const result = await exportWhiteboardToMp4({
+        project,
+        resolution: project.resolution,
+        showSubtitles: true,
+        onProgress: (p) => setExportProgress(p),
+        signal: controller.signal,
+      });
+
+      setExportProgress({
+        phase: 'FINALIZING',
+        frame: result.totalFrames,
+        totalFrames: result.totalFrames,
+        percent: 98,
+        message: 'A enviar vídeo MP4 para a aula no LMS HOT-M...',
+      });
+
+      const fd = new FormData();
+      const safeName = project.title
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/gi, '-')
+        .slice(0, 42);
+      fd.append(
+        'file',
+        new File([result.blob], `${safeName || 'whiteboard-aula'}.${result.fileExtension}`, {
+          type: result.mimeType,
+        })
+      );
+      fd.append('bucket', 'course_videos');
+
+      const uploadRes = await fetch('/api/v1/storage/upload', {
+        method: 'POST',
+        body: fd,
+      });
+      const uploadData = await uploadRes.json();
+      if (!uploadRes.ok || !uploadData.url) {
+        throw new Error(uploadData.error || 'Falha ao guardar vídeo no servidor.');
+      }
+
+      onVideoLinked(String(uploadData.url));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao renderizar e vincular vídeo à aula.');
+    } finally {
+      exportAbortRef.current = null;
+      setExportProgress(null);
     }
   }
 
@@ -1045,10 +1110,14 @@ export default function WhiteboardStudio2Workspace({
             type="button"
             onClick={() => {
               stopPlayback();
-              setProject(null);
+              if (onClose) {
+                onClose();
+              } else {
+                setProject(null);
+              }
             }}
             className="p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-            title="Voltar aos projetos"
+            title={onClose ? 'Fechar estúdio da aula' : 'Voltar aos projetos'}
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
@@ -1135,6 +1204,18 @@ export default function WhiteboardStudio2Workspace({
             <Film className="w-3.5 h-3.5" />
             {exportProgress ? `A renderizar ${exportProgress.percent}%` : `Exportar MP4 (${project.resolution})`}
           </button>
+
+          {onVideoLinked && (
+            <button
+              type="button"
+              disabled={Boolean(exportProgress)}
+              onClick={() => void handleExportAndLinkToLesson()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm disabled:opacity-50"
+              title="Renderizar MP4 e anexar automaticamente a esta aula do curso"
+            >
+              🚀 Vincular MP4 à Aula
+            </button>
+          )}
 
           <button
             type="button"

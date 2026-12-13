@@ -2,12 +2,11 @@
 
 import React, { useEffect, useState, useCallback, use } from 'react';
 import Link from 'next/link';
-import WhiteboardStudioModal from '@/components/ai-studio/WhiteboardStudioModal';
 import WhiteboardStudio2Workspace from '@/components/whiteboard-studio/WhiteboardStudio2Workspace';
 import EbookStudioWorkspace from '@/components/ebook-studio/EbookStudioWorkspace';
 import AiCreditsBanner from '@/components/ai-studio/AiCreditsBanner';
 import TemplateAgentBuilderPanel from '@/components/ai-studio/TemplateAgentBuilderPanel';
-import type { WhiteboardStoryboard } from '@/modules/ai-studio/whiteboard-service';
+import type { WhiteboardProjectV2 } from '@/modules/whiteboard-studio/types';
 
 interface AvatarPreset {
   id: string;
@@ -84,11 +83,11 @@ export default function ProductAiStudioPage({
   const [success, setSuccess] = useState<string | null>(null);
   const [infoNotice, setInfoNotice] = useState<string | null>(null);
 
-  // Whiteboard Animation Studio modal state
+  // Whiteboard Studio 2.0 modal state for Hybrid & Avatar lessons
   const [activeWhiteboard, setActiveWhiteboard] = useState<{
     modIdx: number;
     lesIdx: number;
-    storyboard: WhiteboardStoryboard;
+    project: WhiteboardProjectV2;
   } | null>(null);
   const [whiteboardLoadingKey, setWhiteboardLoadingKey] = useState<string | null>(null);
 
@@ -248,27 +247,31 @@ export default function ProductAiStudioPage({
     setInfoNotice(null);
 
     try {
-      const res = await fetch('/api/v1/ai-studio/whiteboard', {
+      const res = await fetch('/api/v1/ai-studio/whiteboard/v2/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          lessonTitle: lesson.title,
-          script: lesson.avatarScript,
-          avatarName: blueprint.avatarName,
+          creationMode: 'SCRIPT',
+          title: lesson.title,
+          topic: `${blueprint.courseTitle} — ${lesson.title}`,
+          sourceText: lesson.avatarScript,
+          styleId: 'EDUCATIONAL',
+          targetDurationMinutes: Math.max(1, Math.min(10, Math.round(lesson.durationMinutes || 2))),
+          presenterName: blueprint.avatarName,
         }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Falha ao gerar cenas de Whiteboard.');
+      if (!res.ok || !data.project) {
+        throw new Error(data.error || 'Falha ao gerar cenas no Whiteboard Studio 2.0.');
       }
 
       setActiveWhiteboard({
         modIdx,
         lesIdx,
-        storyboard: data.storyboard,
+        project: data.project as WhiteboardProjectV2,
       });
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Erro ao abrir Estúdio Whiteboard.');
+      setError(err instanceof Error ? err.message : 'Erro ao abrir Whiteboard Studio 2.0.');
     } finally {
       setWhiteboardLoadingKey(null);
     }
@@ -487,15 +490,15 @@ export default function ProductAiStudioPage({
           {
             id: 'WHITEBOARD' as const,
             emoji: '✏️',
-            name: 'Whiteboard 2.0',
-            desc: 'Mão Virtual • 8 Estilos • Timeline',
+            name: 'Whiteboard Studio 2.0',
+            desc: 'Mão Virtual • 8 Estilos • MP4 4K',
             featured: true,
           },
           {
             id: 'HYBRID' as const,
             emoji: '✨',
             name: 'Hybrid Studio',
-            desc: 'Curso Completo + Avatar + Whiteboard',
+            desc: 'Curso Completo + Avatar + Whiteboard 2.0',
             featured: false,
           },
           {
@@ -801,8 +804,8 @@ export default function ProductAiStudioPage({
                               className="px-2.5 py-1 rounded-lg bg-orange-50 dark:bg-orange-950/60 hover:bg-orange-100 text-[11px] font-bold text-orange-700 dark:text-orange-300 transition"
                             >
                               {whiteboardLoadingKey === copyId
-                                ? 'Desenhando...'
-                                : '✏️ Whiteboard (Grátis)'}
+                                ? 'A abrir 2.0...'
+                                : '✏️ Whiteboard Studio 2.0'}
                             </button>
                             <button
                               type="button"
@@ -887,17 +890,25 @@ export default function ProductAiStudioPage({
           </div>
         </div>
       )}
-      {/* Modal do Gerador Automático de Whiteboard Animation */}
+      {/* Modal Whiteboard Studio 2.0 para Aulas do Hybrid Studio & Avatar Studio */}
       {activeWhiteboard && (
-        <WhiteboardStudioModal
-          storyboard={activeWhiteboard.storyboard}
-          onClose={() => setActiveWhiteboard(null)}
-          onVideoLinked={(videoUrl) => {
-            updateLessonField(activeWhiteboard.modIdx, activeWhiteboard.lesIdx, 'videoUrl', videoUrl);
-            setSuccess('✏️ Vídeo Whiteboard HD vinculado à aula! Clique em "Publicar na Área de Membros" para salvar no curso.');
-            setActiveWhiteboard(null);
-          }}
-        />
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm overflow-y-auto p-3 sm:p-6">
+          <div className="max-w-7xl mx-auto">
+            <WhiteboardStudio2Workspace
+              productId={productId}
+              productTitle={productTitle}
+              initialProject={activeWhiteboard.project}
+              onClose={() => setActiveWhiteboard(null)}
+              onVideoLinked={(videoUrl) => {
+                updateLessonField(activeWhiteboard.modIdx, activeWhiteboard.lesIdx, 'videoUrl', videoUrl);
+                setSuccess(
+                  '✏️ Vídeo MP4 do Whiteboard Studio 2.0 vinculado à aula! Clique em "Publicar na Área de Membros" para guardar no curso.'
+                );
+                setActiveWhiteboard(null);
+              }}
+            />
+          </div>
+        </div>
       )}
         </>
       )}
