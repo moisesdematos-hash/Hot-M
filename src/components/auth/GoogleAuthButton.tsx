@@ -19,10 +19,19 @@ export function GoogleAuthButton({
     try {
       const supabase = createClient();
       const origin = window.location.origin;
+      const rawNext = new URLSearchParams(window.location.search).get('next');
+      const safeNext =
+        rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//')
+          ? rawNext
+          : '/dashboard';
+
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${origin}/api/v1/auth/callback?next=/dashboard`,
+          redirectTo: `${origin}/api/v1/auth/callback?next=${encodeURIComponent(safeNext)}`,
+          queryParams: {
+            prompt: 'select_account',
+          },
         },
       });
 
@@ -30,9 +39,12 @@ export function GoogleAuthButton({
         throw error;
       }
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Falha ao autenticar com Google';
+      const rawMsg = err instanceof Error ? err.message : 'Falha ao autenticar com Google';
+      const friendly = /provider.*not enabled/i.test(rawMsg)
+        ? 'Login com Google ainda não está ativado no painel do Supabase (Authentication → Providers → Google).'
+        : rawMsg;
       if (onError) {
-        onError(message);
+        onError(friendly);
       }
       setIsLoading(false);
     }

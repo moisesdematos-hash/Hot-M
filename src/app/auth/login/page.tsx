@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { GoogleAuthButton } from '@/components/auth/GoogleAuthButton';
@@ -11,6 +11,24 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const errCode = params.get('error');
+    const errDesc = params.get('error_description');
+    if (errCode) {
+      if (errCode === 'access_denied') {
+        setError('Login com Google cancelado. Tente novamente ou entre com email e senha.');
+      } else if (errDesc) {
+        setError(`Falha na autenticação com Google: ${errDesc}`);
+      } else {
+        setError(
+          'Não foi possível concluir o login com Google. Verifique se a URL de callback está autorizada no Supabase.'
+        );
+      }
+    }
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
