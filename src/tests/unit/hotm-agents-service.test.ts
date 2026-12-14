@@ -8,6 +8,10 @@ import {
   buildWhatsAppShareUrl,
   extractSalesPageCopyFromReply,
 } from '@/modules/agents/agent-actions';
+import {
+  extractAutoActionLinks,
+  resolveHotmMentionHref,
+} from '@/modules/knowledge/assistant-links';
 import { createHotplace8sCoverProject } from '@/modules/whiteboard-studio/adapter';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -241,5 +245,18 @@ CTA: Quero Garantir Agora em Kz
     expect(cover8s.scenes.length).toBe(2);
     expect(cover8s.totalDurationSeconds).toBe(8);
     expect(cover8s.resolution).toBe('720p');
+
+    // Clickable HOT-M Assistant mentions (modules, buttons and safe dynamic route remapping)
+    expect(resolveHotmMentionHref('👑 Super Agente CEO')).toBe('/dashboard/agents');
+    expect(resolveHotmMentionHref('Whiteboard Studio 2.0')).toBe('/dashboard/ai-studio');
+    expect(resolveHotmMentionHref('Saque Express 24h')).toBe('/dashboard/finance/withdraw');
+    expect(resolveHotmMentionHref('/dashboard/billing')).toBe('/dashboard/billing');
+    expect(resolveHotmMentionHref('/dashboard/products/[id]/sponsor')).toBe('/dashboard/products');
+    const autoLinks = extractAutoActionLinks(
+      'Abra o Super Agente CEO, gere um Vídeo Capa 8s e ative o Plano PRO.'
+    );
+    expect(autoLinks.map((l) => l.href)).toEqual(
+      expect.arrayContaining(['/dashboard/agents', '/dashboard/ai-studio', '/dashboard/billing'])
+    );
   });
 });

@@ -4,6 +4,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { searchKnowledgeBase, AssistantAnswer } from '@/modules/knowledge/hotm-knowledge-base';
+import {
+  extractAutoActionLinks,
+  resolveHotmMentionHref,
+} from '@/modules/knowledge/assistant-links';
 
 interface ChatMessage {
   id: string;
@@ -15,29 +19,87 @@ interface ChatMessage {
   timestamp: string;
 }
 
-function renderFormattedText(text: string): React.ReactNode {
+function renderFormattedText(
+  text: string,
+  enableClickableLinks: boolean,
+  onNavigate: () => void
+): React.ReactNode {
   return text.split('\n').map((line, lineIdx) => {
-    const parts = line.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+    const parts = line.split(/(\*\*[^*]+\*\*|`[^`]+`|\/(?:dashboard|marketplace|hotplace|library|auth|p)(?:\/[\w[\]-]+)*)/g);
     return (
       <div key={lineIdx} className={line.trim() === '' ? 'h-2' : ''}>
         {parts.map((part, pIdx) => {
+          if (!part) return null;
+
           if (part.startsWith('**') && part.endsWith('**')) {
+            const inner = part.slice(2, -2);
+            const href = enableClickableLinks ? resolveHotmMentionHref(inner) : null;
+            if (href) {
+              return (
+                <Link
+                  key={pIdx}
+                  href={href}
+                  onClick={onNavigate}
+                  title={`Abrir ${href}`}
+                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 mx-0.5 rounded-md bg-orange-500/20 hover:bg-orange-600 text-orange-300 hover:text-white border border-orange-500/35 font-extrabold transition"
+                >
+                  <span>{inner}</span>
+                  <span className="text-[10px] opacity-80">↗</span>
+                </Link>
+              );
+            }
             return (
               <strong key={pIdx} className="font-extrabold text-white">
-                {part.slice(2, -2)}
+                {inner}
               </strong>
             );
           }
+
           if (part.startsWith('`') && part.endsWith('`')) {
+            const inner = part.slice(1, -1);
+            const href = enableClickableLinks ? resolveHotmMentionHref(inner) : null;
+            if (href) {
+              return (
+                <Link
+                  key={pIdx}
+                  href={href}
+                  onClick={onNavigate}
+                  title={`Ir para ${href}`}
+                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 mx-0.5 rounded bg-slate-900/90 hover:bg-orange-600 text-amber-300 hover:text-white border border-amber-400/35 font-mono text-[11px] font-bold transition"
+                >
+                  <span>{inner}</span>
+                  <span className="text-[10px]">↗</span>
+                </Link>
+              );
+            }
             return (
               <code
                 key={pIdx}
                 className="px-1 py-0.5 rounded bg-slate-900/80 text-amber-300 font-mono text-[11px]"
               >
-                {part.slice(1, -1)}
+                {inner}
               </code>
             );
           }
+
+          if (enableClickableLinks && part.startsWith('/')) {
+            const href = resolveHotmMentionHref(part);
+            if (href) {
+              return (
+                <Link
+                  key={pIdx}
+                  href={href}
+                  onClick={onNavigate}
+                  title={`Ir para ${href}`}
+                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 mx-0.5 rounded bg-slate-900/90 hover:bg-orange-600 text-amber-300 hover:text-white border border-amber-400/35 font-mono text-[11px] font-bold transition"
+                >
+                  <span>{part}</span>
+                  <span className="text-[10px]">↗</span>
+                </Link>
+              );
+            }
+          }
+
           return <React.Fragment key={pIdx}>{part}</React.Fragment>;
         })}
       </div>
@@ -124,12 +186,14 @@ export function HotmAssistantWidget() {
 
         if (res.ok) {
           const data = await res.json();
+          const replyText = data.reply || searchKnowledgeBase(query).content;
+          const serverLinks = Array.isArray(data.actionLinks) ? data.actionLinks : [];
           const assistantMessage: ChatMessage = {
             id: `assistant-${Date.now()}`,
             sender: 'assistant',
-            text: data.reply || searchKnowledgeBase(query).content,
+            text: replyText,
             mode: data.mode === 'GROQ_AI' ? 'GROQ_AI' : 'LOCAL_FALLBACK',
-            actionLinks: Array.isArray(data.actionLinks) ? data.actionLinks : [],
+            actionLinks: extractAutoActionLinks(replyText, serverLinks),
             suggestedFollowUps: Array.isArray(data.suggestedFollowUps) ? data.suggestedFollowUps : [],
             timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           };
@@ -323,8 +387,10 @@ export function HotmAssistantWidget() {
                       : 'bg-slate-800/90 text-slate-100 border border-slate-700/60 rounded-bl-xs'
                   }`}
                 >
-                  {/* Texto da Mensagem com formatação limpa */}
-                  <div className="space-y-1">{renderFormattedText(msg.text)}</div>
+                  {/* Texto da Mensagem com módulos, botões e rotas clicáveis */}
+                  <div className="space-y-1">
+                    {renderFormattedText(msg.text, msg.sender === 'assistant', () => setIsOpen(false))}
+                  </div>
 
                   {/* Links de Ação Rápidos */}
                   {msg.actionLinks && msg.actionLinks.length > 0 && (
