@@ -137,7 +137,7 @@ export default function HotplaceMarketplacePage() {
   const filteredCountText = useMemo(() => {
     if (isLoading) return 'Carregando vitrine...';
     if (products.length === 1) return '1 produto encontrado';
-    return `${products.length} produtos disponíveis para compra imediata`;
+    return `${products.length} produtos disponíveis`;
   }, [isLoading, products.length]);
 
   return (
@@ -189,191 +189,119 @@ export default function HotplaceMarketplacePage() {
         </div>
       </header>
 
-      {/* 2. Barra de Pesquisa Principal do Hotplace */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-orange-50/70 via-white to-slate-50 dark:from-slate-900 dark:via-slate-950 dark:to-slate-950 py-5 border-b border-slate-200 dark:border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          {/* Search Bar Principal */}
-          <div className="max-w-2xl mx-auto">
-            <div className="relative flex items-center">
-              <span className="absolute left-4 text-slate-400 text-lg">🔍</span>
+      {/* 2. Barra Compacta Unificada: Pesquisa + Filtros + Nichos (2 linhas) */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-6 w-full space-y-3">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 shadow-sm space-y-2.5">
+          {/* Linha 1: Pesquisa + Formato + Ordenação + Mosaico/Detalhes */}
+          <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
+            <div className="relative flex-1 min-w-0">
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
               <input
                 type="text"
                 placeholder="Busque por curso, autor, tema (ex: tráfego, importação, finanças)..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-12 pr-28 py-3.5 rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500 text-sm shadow-md"
+                className="w-full pl-9 pr-16 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-white dark:focus:bg-slate-900 text-xs sm:text-sm transition"
               />
               {search && (
                 <button
                   onClick={() => setSearch('')}
-                  className="absolute right-4 text-xs font-semibold text-slate-400 hover:text-slate-600"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400 hover:text-slate-600"
                 >
                   Limpar
                 </button>
               )}
             </div>
-          </div>
-        </div>
-      </section>
 
-      {/* 3. Filtros, Categorias e Ordenação */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full space-y-6">
-        {/* Chips de Categoria */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
-          <button
-            onClick={() => setSelectedCategory('ALL')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
-              selectedCategory === 'ALL'
-                ? 'bg-orange-600 text-white shadow-sm'
-                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            🌟 Todos os Nichos
-          </button>
-          <button
-            onClick={() => setSelectedCategory('MARKETING')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
-              selectedCategory === 'MARKETING'
-                ? 'bg-orange-600 text-white shadow-sm'
-                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            📈 Marketing & Vendas
-          </button>
-          <button
-            onClick={() => setSelectedCategory('BUSINESS')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
-              selectedCategory === 'BUSINESS'
-                ? 'bg-orange-600 text-white shadow-sm'
-                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            🚀 Negócios & Importação
-          </button>
-          <button
-            onClick={() => setSelectedCategory('FINANCE')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
-              selectedCategory === 'FINANCE'
-                ? 'bg-orange-600 text-white shadow-sm'
-                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            💰 Finanças & BODIVA
-          </button>
-          <button
-            onClick={() => setSelectedCategory('TECH')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
-              selectedCategory === 'TECH'
-                ? 'bg-orange-600 text-white shadow-sm'
-                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            💻 Tecnologia & IA
-          </button>
-          <button
-            onClick={() => setSelectedCategory('EDUCATION')}
-            className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${
-              selectedCategory === 'EDUCATION'
-                ? 'bg-orange-600 text-white shadow-sm'
-                : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            📚 Idiomas & Carreiras
-          </button>
-        </div>
-
-        {/* Abas de Ranking Estilo Hotmart (#1 Mais Vendido -> Último) */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          {[
-            { id: 'trending', label: '🔥 Mais Quentes (°C)' },
-            { id: 'bestsellers', label: '🏆 Mais Vendidos (#1 → Último)' },
-            { id: 'rating', label: '⭐ Mais Queridos' },
-            { id: 'commission', label: '🤝 Maior Comissão Afiliados' },
-            { id: 'newest', label: '🆕 Mais Recentes' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setSortBy(tab.id)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-black whitespace-nowrap transition ${
-                sortBy === tab.id
-                  ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow'
-                  : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-orange-400'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Barra de Formato e Ordenação */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
-          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            {filteredCountText}
-          </p>
-
-          <div className="flex flex-wrap items-center gap-3 text-xs">
-            {/* Filtro Formato */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-slate-500">Formato:</span>
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 text-xs shrink-0">
               <select
+                aria-label="Formato do produto"
                 value={selectedType}
                 onChange={(e) => setSelectedType(e.target.value)}
-                className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                className="flex-1 sm:flex-none bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2 font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500"
               >
                 <option value="ALL">Todos os Formatos</option>
-                <option value="BUNDLE">📦 Combos / Pacotes (Economia)</option>
-                <option value="FREE">🎁 Grátis (0 Kz • Iscas)</option>
-                <option value="AI_AGENT">🤖 Agentes de IA &amp; Skills</option>
-                <option value="TEMPLATE">🧩 Templates &amp; Kits Prontos</option>
-                <option value="COURSE">🎓 Cursos em Vídeo (LMS)</option>
+                <option value="BUNDLE">📦 Combos / Pacotes</option>
+                <option value="FREE">🎁 Grátis (0 Kz)</option>
+                <option value="AI_AGENT">🤖 Agentes IA &amp; Skills</option>
+                <option value="TEMPLATE">🧩 Templates &amp; Kits</option>
+                <option value="COURSE">🎓 Cursos (LMS)</option>
                 <option value="DIGITAL_DOWNLOAD">📘 E-books &amp; Arquivos</option>
                 <option value="SAAS">🚀 Softwares SaaS</option>
               </select>
-            </div>
 
-            {/* Filtro Ordenação */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-slate-500">Ordenar por:</span>
               <select
+                aria-label="Ordenar produtos"
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value)}
-                className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-semibold text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                className="flex-1 sm:flex-none bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2 font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500"
               >
-                <option value="trending">🔥 Mais Quentes (150°)</option>
-                <option value="bestsellers">🏆 Mais Vendidos (#1 → Último)</option>
-                <option value="rating">⭐ Mais Bem Avaliados</option>
-                <option value="commission">🤝 Maior Comissão Afiliados</option>
+                <option value="trending">🔥 Mais Quentes (°C)</option>
+                <option value="bestsellers">🏆 Mais Vendidos</option>
+                <option value="rating">⭐ Mais Queridos</option>
+                <option value="commission">🤝 Maior Comissão</option>
                 <option value="newest">🆕 Mais Recentes</option>
                 <option value="price_asc">Menor Preço</option>
                 <option value="price_desc">Maior Preço</option>
               </select>
+
+              <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-0.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('MOSAIC')}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${
+                    viewMode === 'MOSAIC'
+                      ? 'bg-orange-600 text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                  title="Vista em Mosaico"
+                >
+                  ⊞ Mosaico
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('DETAILS')}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition ${
+                    viewMode === 'DETAILS'
+                      ? 'bg-orange-600 text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                  title="Vista em Detalhes"
+                >
+                  ☰ Detalhes
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Linha 2: Chips de Nicho compactos + Contador */}
+          <div className="flex items-center justify-between gap-3 pt-1 border-t border-slate-100 dark:border-slate-800/80">
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+              {[
+                { id: 'ALL', label: '🌟 Todos' },
+                { id: 'MARKETING', label: '📈 Marketing' },
+                { id: 'BUSINESS', label: '🚀 Negócios' },
+                { id: 'FINANCE', label: '💰 Finanças' },
+                { id: 'TECH', label: '💻 Tecnologia & IA' },
+                { id: 'EDUCATION', label: '📚 Idiomas & Carreiras' },
+              ].map((cat) => (
+                <button
+                  key={cat.id}
+                  onClick={() => setSelectedCategory(cat.id)}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition shrink-0 ${
+                    selectedCategory === cat.id
+                      ? 'bg-orange-600 text-white shadow-sm'
+                      : 'bg-slate-100 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
             </div>
 
-            {/* Toggle Mosaico / Detalhes */}
-            <div className="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5">
-              <button
-                type="button"
-                onClick={() => setViewMode('MOSAIC')}
-                className={`px-2.5 py-1 rounded-md text-xs font-bold transition ${
-                  viewMode === 'MOSAIC'
-                    ? 'bg-orange-600 text-white'
-                    : 'text-slate-600 dark:text-slate-300'
-                }`}
-              >
-                ⊞ Mosaico
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('DETAILS')}
-                className={`px-2.5 py-1 rounded-md text-xs font-bold transition ${
-                  viewMode === 'DETAILS'
-                    ? 'bg-orange-600 text-white'
-                    : 'text-slate-600 dark:text-slate-300'
-                }`}
-              >
-                ☰ Detalhes
-              </button>
-            </div>
+            <span className="hidden sm:inline-block text-xs font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
+              {filteredCountText}
+            </span>
           </div>
         </div>
 
