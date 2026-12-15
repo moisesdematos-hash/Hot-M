@@ -189,28 +189,11 @@ export default function HotplaceMarketplacePage() {
         </div>
       </header>
 
-      {/* 2. Hero Section do Hotplace */}
-      <section className="relative overflow-hidden bg-gradient-to-b from-orange-50 via-white to-slate-50 dark:from-slate-900 dark:via-slate-950 dark:to-slate-950 pt-12 pb-10 border-b border-slate-200 dark:border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 text-center">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-orange-500/10 border border-orange-500/20 text-orange-600 dark:text-orange-400 text-xs font-bold uppercase tracking-wider">
-            <span>🇦🇴</span>
-            <span>A Vitrine Oficial de Cursos e Infoprodutos em Angola</span>
-          </div>
-
-          <h1 className="text-3xl sm:text-5xl font-black tracking-tight max-w-3xl mx-auto leading-tight">
-            Descubra os Melhores Cursos, Livros Digitais e Mentorias no{' '}
-            <span className="bg-gradient-to-r from-orange-600 to-amber-500 bg-clip-text text-transparent">
-              Hotplace
-            </span>
-          </h1>
-
-          <p className="text-slate-600 dark:text-slate-400 text-sm sm:text-base max-w-2xl mx-auto">
-            Aprenda com especialistas comprovados. Compre com pagamento instantâneo por{' '}
-            <strong className="text-slate-900 dark:text-white">Multicaixa Express</strong> e receba acesso imediato na Área de Membros.
-          </p>
-
+      {/* 2. Barra de Pesquisa Principal do Hotplace */}
+      <section className="relative overflow-hidden bg-gradient-to-b from-orange-50/70 via-white to-slate-50 dark:from-slate-900 dark:via-slate-950 dark:to-slate-950 py-5 border-b border-slate-200 dark:border-slate-800">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Search Bar Principal */}
-          <div className="max-w-2xl mx-auto pt-2">
+          <div className="max-w-2xl mx-auto">
             <div className="relative flex items-center">
               <span className="absolute left-4 text-slate-400 text-lg">🔍</span>
               <input
