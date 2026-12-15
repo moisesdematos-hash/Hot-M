@@ -124,62 +124,62 @@ export default function DashboardMainHubPage() {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
       {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-40 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-6">
-            <Link href="/dashboard" className="flex items-center gap-2 font-black text-xl tracking-tight text-orange-600">
-              <span className="w-8 h-8 rounded-lg bg-orange-600 text-white flex items-center justify-center font-black text-lg shadow-sm">
+      <header className="sticky top-0 z-50 w-full border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-4 min-w-0 flex-1">
+            <Link href="/dashboard" className="flex items-center gap-2 font-black text-xl tracking-tight text-orange-600 shrink-0 whitespace-nowrap">
+              <span className="w-8 h-8 rounded-lg bg-orange-600 text-white flex items-center justify-center font-black text-lg shadow-sm shrink-0">
                 H
               </span>
               <span>HOT-M</span>
             </Link>
 
-            <nav className="hidden md:flex items-center gap-1 text-sm font-medium">
-              <Link href="/dashboard" className="px-3 py-1.5 rounded-lg bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 font-semibold">
+            <nav className="hidden md:flex items-center gap-1 text-xs xl:text-sm font-medium overflow-x-auto scrollbar-none py-1">
+              <Link href="/dashboard" className="px-2.5 py-1.5 rounded-lg bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 font-semibold whitespace-nowrap shrink-0">
                 Painel Geral
               </Link>
-              <Link href="/dashboard/ai-studio" className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-orange-600 to-amber-500 text-white font-black shadow-sm hover:from-orange-700 hover:to-amber-600 transition flex items-center gap-1">
+              <Link href="/dashboard/ai-studio" className="px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-orange-600 to-amber-500 text-white font-black shadow-sm hover:from-orange-700 hover:to-amber-600 transition flex items-center gap-1 whitespace-nowrap shrink-0">
                 <span>✨</span> Estúdio IA
               </Link>
-              <Link href="/marketplace" className="px-3 py-1.5 rounded-lg text-orange-600 dark:text-orange-400 font-bold hover:bg-orange-50 dark:hover:bg-orange-950/30 transition flex items-center gap-1">
+              <Link href="/marketplace" className="px-2.5 py-1.5 rounded-lg text-orange-600 dark:text-orange-400 font-bold hover:bg-orange-50 dark:hover:bg-orange-950/30 transition flex items-center gap-1 whitespace-nowrap shrink-0">
                 <span>🔥</span> Hotplace
               </Link>
-              <Link href="/dashboard/products" className="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+              <Link href="/dashboard/products" className="px-2.5 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition whitespace-nowrap shrink-0">
                 Produtos
               </Link>
-              <Link href="/dashboard/finance" className="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+              <Link href="/dashboard/finance" className="px-2.5 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition whitespace-nowrap shrink-0">
                 Finanças
               </Link>
-              <Link href="/dashboard/billing" className="px-3 py-1.5 rounded-lg text-amber-600 dark:text-amber-400 font-bold hover:bg-amber-50 dark:hover:bg-amber-950/30 transition flex items-center gap-1">
+              <Link href="/dashboard/billing" className="px-2.5 py-1.5 rounded-lg text-amber-600 dark:text-amber-400 font-bold hover:bg-amber-50 dark:hover:bg-amber-950/30 transition flex items-center gap-1 whitespace-nowrap shrink-0">
                 <span>💎</span> Planos PRO
               </Link>
-              <Link href="/dashboard/analytics" className="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+              <Link href="/dashboard/analytics" className="px-2.5 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition whitespace-nowrap shrink-0">
                 Métricas
               </Link>
-              <Link href="/dashboard/affiliates" className="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+              <Link href="/dashboard/affiliates" className="px-2.5 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition whitespace-nowrap shrink-0">
                 Afiliados
               </Link>
-              <Link href="/dashboard/agents" className="px-3 py-1.5 rounded-lg text-indigo-600 dark:text-indigo-400 font-bold hover:bg-indigo-50 dark:hover:bg-indigo-950/30 transition flex items-center gap-1">
+              <Link href="/dashboard/agents" className="px-2.5 py-1.5 rounded-lg text-indigo-600 dark:text-indigo-400 font-bold hover:bg-indigo-50 dark:hover:bg-indigo-950/30 transition flex items-center gap-1 whitespace-nowrap shrink-0">
                 <span>🤖</span> Agentes
               </Link>
-              <Link href="/dashboard/developer" className="px-3 py-1.5 rounded-lg text-indigo-600 dark:text-indigo-400 font-bold hover:bg-indigo-50 dark:hover:bg-indigo-950/30 transition flex items-center gap-1">
+              <Link href="/dashboard/developer" className="px-2.5 py-1.5 rounded-lg text-indigo-600 dark:text-indigo-400 font-bold hover:bg-indigo-50 dark:hover:bg-indigo-950/30 transition flex items-center gap-1 whitespace-nowrap shrink-0">
                 <span>🔌</span> API & IA
               </Link>
-              <Link href="/dashboard/support" className="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+              <Link href="/dashboard/support" className="px-2.5 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition whitespace-nowrap shrink-0">
                 Suporte
               </Link>
               {isAdminOrFinance && (
-                <Link href="/dashboard/admin" className="px-3 py-1.5 rounded-lg text-cyan-600 dark:text-cyan-400 font-bold hover:bg-cyan-50 dark:hover:bg-cyan-950/30 transition">
+                <Link href="/dashboard/admin" className="px-2.5 py-1.5 rounded-lg text-cyan-600 dark:text-cyan-400 font-bold hover:bg-cyan-50 dark:hover:bg-cyan-950/30 transition whitespace-nowrap shrink-0">
                   🛡️ Admin
                 </Link>
               )}
-              <Link href="/dashboard/profile" className="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+              <Link href="/dashboard/profile" className="px-2.5 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition whitespace-nowrap shrink-0">
                 Perfil
               </Link>
             </nav>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 shrink-0">
             <Link
               href="/dashboard/notifications"
               className="relative p-2 rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
@@ -195,7 +195,7 @@ export default function DashboardMainHubPage() {
 
             <div className="h-6 w-px bg-slate-200 dark:bg-slate-800" />
 
-            <div className="text-right hidden sm:block">
+            <div className="text-right hidden sm:block whitespace-nowrap">
               <p className="text-xs font-medium text-slate-900 dark:text-white">
                 {user?.fullName || user?.email || 'Produtor HOT-M'}
               </p>
@@ -206,7 +206,7 @@ export default function DashboardMainHubPage() {
 
             <button
               onClick={handleLogout}
-              className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-slate-700 dark:text-slate-300"
+              className="px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-slate-700 dark:text-slate-300 whitespace-nowrap"
             >
               Sair
             </button>
