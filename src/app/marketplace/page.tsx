@@ -48,12 +48,30 @@ export default function HotplaceMarketplacePage() {
   const [selectedType, setSelectedType] = useState('ALL');
   const [sortBy, setSortBy] = useState('trending');
   const [viewMode, setViewMode] = useState<'MOSAIC' | 'DETAILS'>('MOSAIC');
+  const [pageSize, setPageSize] = useState<'12' | '24' | '48' | '100' | 'ALL'>('24');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [showPageSizeMenu, setShowPageSizeMenu] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<MarketplaceProduct | null>(null);
   const [isProcessingCheckout, setIsProcessingCheckout] = useState<string | null>(null);
   const [freeClaimUpsell, setFreeClaimUpsell] = useState<{
     message: string;
     upsell: { title: string; slug: string; productId: string; priceLabel: string };
   } | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('hotm_marketplace_page_size');
+      if (saved === '12' || saved === '24' || saved === '48' || saved === '100' || saved === 'ALL') {
+        setPageSize(saved);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, selectedCategory, selectedType, sortBy, pageSize]);
 
   useEffect(() => {
     async function fetchMarketplaceData() {
@@ -139,6 +157,55 @@ export default function HotplaceMarketplacePage() {
     if (products.length === 1) return '1 produto encontrado';
     return `${products.length} produtos disponíveis`;
   }, [isLoading, products.length]);
+
+  const totalProducts = products.length;
+  const effectivePageSize = pageSize === 'ALL' ? Math.max(totalProducts, 1) : Number(pageSize);
+  const totalPages = Math.max(1, Math.ceil(totalProducts / effectivePageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * effectivePageSize;
+
+  const paginatedProducts = useMemo(() => {
+    if (pageSize === 'ALL') return products;
+    return products.slice(startIndex, startIndex + effectivePageSize);
+  }, [products, pageSize, startIndex, effectivePageSize]);
+
+  const showingFrom = totalProducts === 0 ? 0 : startIndex + 1;
+  const showingTo = Math.min(startIndex + paginatedProducts.length, totalProducts);
+
+  const paginationItems = useMemo(() => {
+    const items: Array<number | 'ellipsis'> = [];
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) items.push(i);
+      return items;
+    }
+    items.push(1);
+    if (safePage > 3) items.push('ellipsis');
+    const start = Math.max(2, safePage - 1);
+    const end = Math.min(totalPages - 1, safePage + 1);
+    for (let i = start; i <= end; i++) items.push(i);
+    if (safePage < totalPages - 2) items.push('ellipsis');
+    items.push(totalPages);
+    return items;
+  }, [safePage, totalPages]);
+
+  const handleSelectPageSize = (nextSize: '12' | '24' | '48' | '100' | 'ALL') => {
+    setPageSize(nextSize);
+    setCurrentPage(1);
+    setShowPageSizeMenu(false);
+    try {
+      window.localStorage.setItem('hotm_marketplace_page_size', nextSize);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const handlePageChange = (nextPage: number) => {
+    const clamped = Math.max(1, Math.min(totalPages, nextPage));
+    setCurrentPage(clamped);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col selection:bg-orange-500 selection:text-white">
@@ -331,7 +398,7 @@ export default function HotplaceMarketplacePage() {
           </div>
         ) : viewMode === 'DETAILS' ? (
           <div className="space-y-4">
-            {products.map((item) => (
+            {paginatedProducts.map((item) => (
               <div
                 key={item.id}
                 className={`rounded-2xl border ${item.isSponsored ? 'border-amber-400 ring-1 ring-amber-400/40' : 'border-slate-200 dark:border-slate-800'} bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm hover:shadow-md transition flex flex-col md:flex-row gap-5 items-start md:items-center`}
@@ -411,7 +478,7 @@ export default function HotplaceMarketplacePage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {products.map((item) => (
+            {paginatedProducts.map((item) => (
               <div
                 key={item.id}
                 className={`group rounded-2xl border ${item.isSponsored ? 'border-amber-400 dark:border-amber-500 ring-2 ring-amber-400/40 shadow-lg shadow-amber-500/10' : 'border-slate-200 dark:border-slate-800'} bg-white dark:bg-slate-900 overflow-hidden shadow-sm hover:shadow-xl hover:border-orange-500/50 dark:hover:border-orange-500/50 transition duration-300 flex flex-col justify-between`}
@@ -557,6 +624,112 @@ export default function HotplaceMarketplacePage() {
                 </div>
               </div>
             ))}
+          </div>
+        )}
+
+        {/* 4.5 Barra de Paginação e Quantidade Máxima por Página */}
+        {!isLoading && totalProducts > 0 && (
+          <div className="pt-4 mt-2 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+            {/* Intervalo visível */}
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              A mostrar <span className="font-bold text-slate-800 dark:text-slate-200">{showingFrom} - {showingTo}</span> de{' '}
+              <span className="font-bold text-slate-800 dark:text-slate-200">{totalProducts}</span>
+            </p>
+
+            {/* Navegação de Páginas */}
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => handlePageChange(safePage - 1)}
+                disabled={safePage <= 1}
+                aria-label="Página anterior"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 disabled:opacity-35 disabled:pointer-events-none transition"
+              >
+                ‹
+              </button>
+
+              {paginationItems.map((item, idx) =>
+                item === 'ellipsis' ? (
+                  <span
+                    key={`ellipsis-${idx}`}
+                    className="w-8 h-8 flex items-center justify-center text-xs font-bold text-slate-400 select-none"
+                  >
+                    &hellip;
+                  </span>
+                ) : (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => handlePageChange(item)}
+                    className={`min-w-[32px] h-8 px-2 rounded-lg text-xs font-bold transition ${
+                      item === safePage
+                        ? 'bg-orange-600 text-white shadow-sm'
+                        : 'text-slate-700 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {item}
+                  </button>
+                )
+              )}
+
+              <button
+                type="button"
+                onClick={() => handlePageChange(safePage + 1)}
+                disabled={safePage >= totalPages}
+                aria-label="Próxima página"
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800 disabled:opacity-35 disabled:pointer-events-none transition"
+              >
+                ›
+              </button>
+            </div>
+
+            {/* Seletor de Quantidade por Página (estilo Mostrar 24 / 48 / 100 / Todos) */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowPageSizeMenu((prev) => !prev)}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-orange-500 transition shadow-xs"
+              >
+                <span>{pageSize === 'ALL' ? 'Mostrar Todos' : `Mostrar ${pageSize}`}</span>
+                <svg className="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
+
+              {showPageSizeMenu && (
+                <>
+                  <div
+                    className="fixed inset-0 z-20"
+                    onClick={() => setShowPageSizeMenu(false)}
+                  />
+                  <div className="absolute right-0 bottom-full mb-2 w-40 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl py-1.5 z-30">
+                    {(
+                      [
+                        { value: '12', label: 'Mostrar 12' },
+                        { value: '24', label: 'Mostrar 24' },
+                        { value: '48', label: 'Mostrar 48' },
+                        { value: '100', label: 'Mostrar 100' },
+                        { value: 'ALL', label: 'Mostrar Todos' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => handleSelectPageSize(opt.value)}
+                        className={`w-full px-3.5 py-2 text-left text-xs font-semibold flex items-center justify-between transition ${
+                          pageSize === opt.value
+                            ? 'text-orange-600 dark:text-orange-400 bg-orange-50/70 dark:bg-orange-950/30 font-bold'
+                            : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        }`}
+                      >
+                        <span>{opt.label}</span>
+                        {pageSize === opt.value && <span className="text-orange-600 dark:text-orange-400">✓</span>}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         )}
       </section>
