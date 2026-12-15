@@ -267,7 +267,7 @@ export default function PublicSalesPage({
       <header className="border-b border-slate-800/80 py-3 px-4 bg-slate-950/90 backdrop-blur sticky top-0 z-30">
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <Link href="/marketplace" className="font-black text-lg tracking-tight text-orange-500 shrink-0">
+            <Link href="/" className="font-black text-lg tracking-tight text-orange-500 shrink-0" title="Ir para a página inicial">
               HOT-M
             </Link>
             <span className="hidden sm:inline text-xs text-slate-500 truncate">

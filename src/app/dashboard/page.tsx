@@ -127,7 +127,7 @@ export default function DashboardMainHubPage() {
       <header className="sticky top-0 z-50 w-full border-b border-slate-200 dark:border-slate-800 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-4 min-w-0 flex-1">
-            <Link href="/dashboard" className="flex items-center gap-2 font-black text-xl tracking-tight text-orange-600 shrink-0 whitespace-nowrap">
+            <Link href="/" className="flex items-center gap-2 font-black text-xl tracking-tight text-orange-600 shrink-0 whitespace-nowrap" title="Ir para a página inicial">
               <span className="w-8 h-8 rounded-lg bg-orange-600 text-white flex items-center justify-center font-black text-lg shadow-sm shrink-0">
                 H
               </span>
