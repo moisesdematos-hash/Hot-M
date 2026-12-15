@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
+import { getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import { AdminService } from '@/modules/admin/admin-service';
 
@@ -13,7 +14,12 @@ export async function GET() {
       return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
     }
 
-    const adminService = new AdminService(supabase);
+    if (!session.roles.some((r) => r === 'ADMIN' || r === 'SUPER_ADMIN')) {
+      return NextResponse.json({ error: 'FORBIDDEN: Acesso restrito ao Admin' }, { status: 403 });
+    }
+
+    const adminDb = getAdminOrFallbackClient(supabase);
+    const adminService = new AdminService(adminDb);
     const settings = await adminService.getPlatformSettings(session.id);
 
     return NextResponse.json({
@@ -37,6 +43,10 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
     }
 
+    if (!session.roles.some((r) => r === 'ADMIN' || r === 'SUPER_ADMIN')) {
+      return NextResponse.json({ error: 'FORBIDDEN: Acesso restrito ao Admin' }, { status: 403 });
+    }
+
     const body = await request.json();
     const { key, value, description } = body;
 
@@ -44,7 +54,8 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: 'Parâmetros key e value são obrigatórios.' }, { status: 400 });
     }
 
-    const adminService = new AdminService(supabase);
+    const adminDb = getAdminOrFallbackClient(supabase);
+    const adminService = new AdminService(adminDb);
     const success = await adminService.updatePlatformSetting(session.id, key, value, description);
 
     return NextResponse.json({

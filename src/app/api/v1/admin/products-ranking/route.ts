@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
+import { getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 
 export async function GET() {
@@ -15,7 +16,8 @@ export async function GET() {
       return NextResponse.json({ error: 'Acesso negado: Requer privilégios de Admin' }, { status: 403 });
     }
 
-    const { data: products, error } = await supabase
+    const adminDb = getAdminOrFallbackClient(supabase);
+    const { data: products, error } = await adminDb
       .from('products')
       .select('id, title, slug, product_type, status, cover_image_url, description, created_at, user_profiles(full_name, email)')
       .order('created_at', { ascending: false });
@@ -33,17 +35,17 @@ export async function GET() {
       const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
       const [itemsRes, reviewsRes, affRes] = await Promise.all([
-        supabase
+        adminDb
           .from('order_items')
           .select('product_id, unit_amount_minor, quantity, orders!inner(status, created_at)')
           .in('product_id', productIds),
-        supabase
+        adminDb
           .from('product_reviews')
           .select('product_id, rating')
           .in('product_id', productIds),
-        supabase
+        adminDb
           .from('affiliate_programs')
-          .select('product_id, commission_percent')
+          .select('product_id, commission_percentage')
           .in('product_id', productIds)
           .eq('is_active', true),
       ]);
@@ -80,7 +82,7 @@ export async function GET() {
       }
 
       for (const af of affRes.data || []) {
-        affMap.set(af.product_id, Number(af.commission_percent || 0));
+        affMap.set(af.product_id, Number(af.commission_percentage || 0));
       }
     }
 
@@ -105,7 +107,10 @@ export async function GET() {
           title: p.title,
           slug: p.slug,
           productType: p.product_type,
-          isSaas: p.title.toLowerCase().includes('saas') || p.slug.toLowerCase().includes('saas'),
+          isSaas:
+            p.product_type === 'SAAS' ||
+            p.title.toLowerCase().includes('saas') ||
+            p.slug.toLowerCase().includes('saas'),
           status: p.status,
           creatorName: profile?.full_name || 'Produtor HOT-M',
           creatorEmail: profile?.email || '',

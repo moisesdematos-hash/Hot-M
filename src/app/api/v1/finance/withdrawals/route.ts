@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
+import { getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import { WithdrawalService } from '@/modules/withdrawals/withdrawal-service';
 import { CurrencyCode, Money } from '@/core/fintech/money';
@@ -29,11 +30,14 @@ export async function GET(request: Request) {
         );
       }
 
-      const { data, error } = await supabase
+      const adminDb = getAdminOrFallbackClient(supabase);
+      const { data, error } = await adminDb
         .from('withdrawals')
-        .select('id, user_id, currency, amount_minor, status, reference_code, rejection_reason, requested_at, processed_at, withdrawal_methods(bank_name, iban, account_holder_name)')
-        .order('requested_at', { ascending: false })
-        .limit(50);
+        .select(
+          'id, user_id, currency, amount_minor, status, payout_reference, rejection_reason, created_at, updated_at, withdrawal_methods(bank_name, account_number, holder_name)'
+        )
+        .order('created_at', { ascending: false })
+        .limit(60);
 
       if (error) {
         return NextResponse.json({ error: `Erro ao listar saques globais: ${error.message}` }, { status: 500 });
@@ -44,6 +48,13 @@ export async function GET(request: Request) {
         withdrawals: (data || []).map((w) => {
           const minor = BigInt(String(w.amount_minor || 0));
           const cur = (w.currency || 'AOA') as CurrencyCode;
+          const rawMethod = Array.isArray(w.withdrawal_methods)
+            ? w.withdrawal_methods[0]
+            : w.withdrawal_methods;
+          const m = rawMethod as
+            | { bank_name?: string; account_number?: string; holder_name?: string }
+            | null
+            | undefined;
           return {
             id: w.id,
             userId: w.user_id,
@@ -51,11 +62,18 @@ export async function GET(request: Request) {
             amountMinor: minor.toString(),
             amount: Money.fromMinor(minor, cur).toMajorString(),
             status: w.status,
-            referenceCode: w.reference_code,
+            referenceCode: w.payout_reference,
+            payoutReference: w.payout_reference,
             rejectionReason: w.rejection_reason,
-            requestedAt: w.requested_at,
-            processedAt: w.processed_at,
-            method: w.withdrawal_methods,
+            requestedAt: w.created_at,
+            processedAt: w.updated_at,
+            method: m
+              ? {
+                  bank_name: m.bank_name,
+                  account_number: m.account_number,
+                  holder_name: m.holder_name,
+                }
+              : null,
           };
         }),
       });

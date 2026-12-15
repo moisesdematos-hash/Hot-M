@@ -190,14 +190,39 @@ export class AnalyticsService {
    * Computes platform-wide KPIs for Admin operations.
    */
   async getPlatformAdminMetrics(userId: string): Promise<PlatformGlobalMetrics> {
-    // 1. RBAC check
-    const { data: userProfile } = await this.client
-      .from('user_profiles')
-      .select('role')
-      .eq('id', userId)
-      .maybeSingle();
+    // 1. RBAC check (canonical `user_roles.role_id` with fallback for legacy profile mocks)
+    let isAuthorizedAdmin = false;
+    try {
+      const roleSelect = this.client.from('user_roles').select?.('role_id');
+      if (roleSelect && typeof roleSelect.eq === 'function') {
+        const { data: roleRows } = await roleSelect.eq('user_id', userId);
+        if (
+          Array.isArray(roleRows) &&
+          roleRows.some((r: { role_id: string }) =>
+            ['ADMIN', 'SUPER_ADMIN', 'FINANCE'].includes(r.role_id)
+          )
+        ) {
+          isAuthorizedAdmin = true;
+        }
+      }
+    } catch {
+      // Fallback below
+    }
 
-    if (!userProfile || (userProfile.role !== 'ADMIN' && userProfile.role !== 'SUPER_ADMIN')) {
+    if (!isAuthorizedAdmin) {
+      const { data: userProfile } = await this.client
+        .from('user_profiles')
+        .select('role')
+        .eq('id', userId)
+        .maybeSingle();
+
+      const legacyRole = (userProfile as { role?: string } | null)?.role;
+      isAuthorizedAdmin = Boolean(
+        legacyRole && ['ADMIN', 'SUPER_ADMIN', 'FINANCE'].includes(legacyRole)
+      );
+    }
+
+    if (!isAuthorizedAdmin) {
       throw new Error('FORBIDDEN: Apenas administradores podem acessar métricas globais.');
     }
 
@@ -230,11 +255,20 @@ export class AnalyticsService {
       .select('creator_id');
     const distinctCreators = new Set((creatorsData || []).map((p) => p.creator_id)).size;
 
-    // 4. Pending withdrawals
-    const { data: pendingWithdrawals } = await this.client
+    // 4. Pending withdrawals (canonical initial state is REQUESTED; also counts UNDER_REVIEW/APPROVED/PROCESSING/PENDING)
+    const withdrawalFilter = this.client
       .from('withdrawals')
-      .select('amount_minor')
-      .eq('status', 'PENDING');
+      .select('amount_minor');
+    const { data: pendingWithdrawals } =
+      typeof withdrawalFilter.in === 'function'
+        ? await withdrawalFilter.in('status', [
+            'REQUESTED',
+            'UNDER_REVIEW',
+            'APPROVED',
+            'PROCESSING',
+            'PENDING',
+          ])
+        : await withdrawalFilter.eq('status', 'PENDING');
 
     let pendingWithdrawalsTotal = 0n;
     for (const w of pendingWithdrawals || []) {

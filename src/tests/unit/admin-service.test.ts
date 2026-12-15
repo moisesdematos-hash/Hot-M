@@ -101,30 +101,28 @@ describe('AdminService Unit Tests (Phase 20 - User Management & Platform Setting
     ).rejects.toThrow('FORBIDDEN');
   });
 
-  it('updates user role when executed by SUPER_ADMIN', async () => {
-    const updateSpy = vi.fn().mockReturnValue({
-      eq: vi.fn().mockResolvedValue({ error: null }),
-    });
+  it('updates user role in canonical user_roles when executed by SUPER_ADMIN and blocks self-modification', async () => {
+    const deleteEqSpy = vi.fn().mockResolvedValue({ error: null });
     const upsertSpy = vi.fn().mockResolvedValue({ error: null });
+    const auditInsertSpy = vi.fn().mockResolvedValue({ error: null });
 
     const mockSupabase = {
       from: vi.fn().mockImplementation((table: string) => {
-        if (table === 'user_profiles') {
-          return {
-            select: vi.fn().mockReturnValue({
-              eq: vi.fn().mockReturnValue({
-                maybeSingle: vi.fn().mockResolvedValue({
-                  data: { role: 'SUPER_ADMIN' },
-                  error: null,
-                }),
-              }),
-            }),
-            update: updateSpy,
-          };
-        }
         if (table === 'user_roles') {
           return {
+            select: vi.fn().mockReturnValue({
+              eq: vi.fn().mockResolvedValue({
+                data: [{ role_id: 'SUPER_ADMIN' }],
+                error: null,
+              }),
+            }),
+            delete: vi.fn().mockReturnValue({ eq: deleteEqSpy }),
             upsert: upsertSpy,
+          };
+        }
+        if (table === 'audit_logs') {
+          return {
+            insert: auditInsertSpy,
           };
         }
         return {};
@@ -132,14 +130,75 @@ describe('AdminService Unit Tests (Phase 20 - User Management & Platform Setting
     } as unknown as SupabaseClient;
 
     const service = new AdminService(mockSupabase);
+
+    // Self-modification must be blocked even for SUPER_ADMIN (INV-010)
+    await expect(
+      service.updateUserRole(superAdminId, superAdminId, 'BUYER')
+    ).rejects.toThrow('FORBIDDEN');
+
     const success = await service.updateUserRole(superAdminId, targetUserId, 'ADMIN');
 
     expect(success).toBe(true);
-    expect(updateSpy).toHaveBeenCalledWith({ role: 'ADMIN' });
+    expect(deleteEqSpy).toHaveBeenCalledWith('user_id', targetUserId);
     expect(upsertSpy).toHaveBeenCalledWith(
-      { user_id: targetUserId, role: 'ADMIN' },
-      { onConflict: 'user_id,role' }
+      expect.objectContaining({ user_id: targetUserId, role_id: 'ADMIN', granted_by: superAdminId }),
+      { onConflict: 'user_id,role_id' }
     );
+    expect(auditInsertSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'USER_ROLE_UPDATED',
+        entity: 'user_roles',
+        entity_id: targetUserId,
+      })
+    );
+  });
+
+  it('lists audit logs for ADMIN and blocks non-admin access', async () => {
+    const mockSupabase = {
+      from: vi.fn().mockImplementation((table: string) => {
+        if (table === 'user_roles') {
+          return {
+            select: vi.fn().mockReturnValue({
+              eq: vi.fn().mockImplementation(async (_col: string, uid: string) => ({
+                data: uid === regularAdminId ? [{ role_id: 'ADMIN' }] : [{ role_id: 'BUYER' }],
+                error: null,
+              })),
+            }),
+          };
+        }
+        if (table === 'audit_logs') {
+          return {
+            select: vi.fn().mockReturnValue({
+              order: vi.fn().mockReturnValue({
+                limit: vi.fn().mockResolvedValue({
+                  data: [
+                    {
+                      id: 'log-1',
+                      actor_id: regularAdminId,
+                      actor_role: 'ADMIN',
+                      action: 'WITHDRAWAL_APPROVED',
+                      entity: 'withdrawals',
+                      entity_id: 'w-1',
+                      reason: 'Aprovado',
+                      created_at: new Date().toISOString(),
+                    },
+                  ],
+                  error: null,
+                }),
+              }),
+            }),
+          };
+        }
+        return {};
+      }),
+    } as unknown as SupabaseClient;
+
+    const service = new AdminService(mockSupabase);
+    await expect(service.listAuditLogs(buyerId)).rejects.toThrow('FORBIDDEN');
+
+    const logs = await service.listAuditLogs(regularAdminId);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]?.action).toBe('WITHDRAWAL_APPROVED');
   });
 
   it('retrieves and updates platform settings', async () => {

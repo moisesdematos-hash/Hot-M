@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
+import { getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import { RefundService } from '@/modules/refunds/refund-service';
 
@@ -28,7 +29,8 @@ export async function POST(
       );
     }
 
-    const refundService = new RefundService(supabase);
+    const adminDb = getAdminOrFallbackClient(supabase);
+    const refundService = new RefundService(adminDb);
     const result = await refundService.approveRefund(id, session.id);
 
     return NextResponse.json({

@@ -8,6 +8,7 @@ interface UserSession {
   id: string;
   email: string;
   role?: string;
+  roles?: string[];
   fullName?: string;
 }
 
@@ -106,6 +107,11 @@ export default function DashboardMainHubPage() {
     loadDashboardOverview();
   }, []);
 
+  const isAdminOrFinance = Boolean(
+    user?.roles?.some((r) => ['ADMIN', 'SUPER_ADMIN', 'FINANCE'].includes(r)) ||
+      (user?.role && ['ADMIN', 'SUPER_ADMIN', 'FINANCE'].includes(user.role))
+  );
+
   const handleLogout = async () => {
     try {
       await fetch('/api/v1/auth/logout', { method: 'POST' });
@@ -162,9 +168,11 @@ export default function DashboardMainHubPage() {
               <Link href="/dashboard/support" className="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition">
                 Suporte
               </Link>
-              <Link href="/dashboard/admin" className="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-                Admin
-              </Link>
+              {isAdminOrFinance && (
+                <Link href="/dashboard/admin" className="px-3 py-1.5 rounded-lg text-cyan-600 dark:text-cyan-400 font-bold hover:bg-cyan-50 dark:hover:bg-cyan-950/30 transition">
+                  🛡️ Admin
+                </Link>
+              )}
               <Link href="/dashboard/profile" className="px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition">
                 Perfil
               </Link>
@@ -505,27 +513,29 @@ export default function DashboardMainHubPage() {
               </div>
             </Link>
 
-            {/* Module 7: Admin Ops */}
-            <Link
-              href="/dashboard/admin"
-              className="group p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-orange-500 dark:hover:border-orange-500 hover:shadow-md transition flex flex-col justify-between"
-            >
-              <div>
-                <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center text-2xl font-bold mb-4 group-hover:scale-105 transition">
-                  ⚙️
+            {/* Module 7: Admin Ops (visível apenas para ADMIN / SUPER_ADMIN / FINANCE) */}
+            {isAdminOrFinance && (
+              <Link
+                href="/dashboard/admin"
+                className="group p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-orange-500 dark:hover:border-orange-500 hover:shadow-md transition flex flex-col justify-between"
+              >
+                <div>
+                  <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center text-2xl font-bold mb-4 group-hover:scale-105 transition">
+                    ⚙️
+                  </div>
+                  <h3 className="font-bold text-lg text-slate-900 dark:text-white group-hover:text-slate-600 transition">
+                    Painel de Administração
+                  </h3>
+                  <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
+                    Supervisão de GMV global da plataforma, auditoria de usuários, comissões globais e taxas de câmbio multi-moeda.
+                  </p>
                 </div>
-                <h3 className="font-bold text-lg text-slate-900 dark:text-white group-hover:text-slate-600 transition">
-                  Painel de Administração
-                </h3>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
-                  Supervisão de GMV global da plataforma, auditoria de usuários, comissões globais e taxas de câmbio multi-moeda.
-                </p>
-              </div>
-              <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800/60 flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300">
-                <span>Configurações avançadas</span>
-                <span>&rarr;</span>
-              </div>
-            </Link>
+                <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800/60 flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  <span>Configurações avançadas</span>
+                  <span>&rarr;</span>
+                </div>
+              </Link>
+            )}
 
             {/* Module 8: Área de Membros LMS */}
             <Link

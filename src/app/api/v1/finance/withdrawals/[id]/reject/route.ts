@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
+import { getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import { WithdrawalService } from '@/modules/withdrawals/withdrawal-service';
 import { RBACManager } from '@/core/security/rbac';
@@ -28,7 +29,8 @@ export async function POST(
     const body = await request.json().catch(() => ({}));
     const reason = body.reason || 'Rejeição financeira';
 
-    const withdrawalService = new WithdrawalService(supabase);
+    const adminDb = getAdminOrFallbackClient(supabase);
+    const withdrawalService = new WithdrawalService(adminDb);
     await withdrawalService.rejectWithdrawal(id, reason, session.id);
 
     return NextResponse.json({

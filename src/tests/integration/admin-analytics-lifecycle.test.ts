@@ -62,7 +62,24 @@ describe('Admin & Analytics Lifecycle (Phase 20 - Performance Analytics & Platfo
 
       if (table === 'user_roles') {
         return {
-          upsert: vi.fn().mockResolvedValue({ error: null }),
+          select: vi.fn().mockReturnValue({
+            eq: vi.fn().mockImplementation(async (_col: string, val: string) => {
+              const user = usersStore.get(val);
+              return { data: user ? [{ role_id: user.role }] : [], error: null };
+            }),
+            in: vi.fn().mockResolvedValue({
+              data: Array.from(usersStore.values()).map((u) => ({ user_id: u.id, role_id: u.role })),
+              error: null,
+            }),
+          }),
+          delete: vi.fn().mockReturnValue({
+            eq: vi.fn().mockResolvedValue({ error: null }),
+          }),
+          upsert: vi.fn().mockImplementation(async (rec: { user_id: string; role_id: string }) => {
+            const u = usersStore.get(rec.user_id);
+            if (u) u.role = rec.role_id;
+            return { error: null };
+          }),
         };
       }
 

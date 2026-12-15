@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
+import { getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import { AnalyticsService } from '@/modules/analytics/analytics-service';
 
@@ -13,7 +14,16 @@ export async function GET() {
       return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
     }
 
-    const analyticsService = new AnalyticsService(supabase);
+    const isAllowed = session.roles.some((r) => ['ADMIN', 'SUPER_ADMIN', 'FINANCE'].includes(r));
+    if (!isAllowed) {
+      return NextResponse.json(
+        { error: 'FORBIDDEN: Apenas administradores podem acessar métricas globais.' },
+        { status: 403 }
+      );
+    }
+
+    const adminDb = getAdminOrFallbackClient(supabase);
+    const analyticsService = new AnalyticsService(adminDb);
     const metrics = await analyticsService.getPlatformAdminMetrics(session.id);
 
     return NextResponse.json({

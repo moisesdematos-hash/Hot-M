@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
+import { getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import { RefundService } from '@/modules/refunds/refund-service';
 
@@ -31,7 +32,8 @@ export async function POST(
     const body = await request.json().catch(() => ({}));
     const reason = body.reason || 'Reembolso recusado pela equipe de moderação';
 
-    const refundService = new RefundService(supabase);
+    const adminDb = getAdminOrFallbackClient(supabase);
+    const refundService = new RefundService(adminDb);
     await refundService.rejectRefund(id, reason, session.id);
 
     return NextResponse.json({

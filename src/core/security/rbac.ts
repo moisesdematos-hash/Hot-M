@@ -78,6 +78,7 @@ const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
   ],
   ADMIN: [
     'order:read_any',
+    'product:publish',
     'product:suspend_any',
     'kyc:review',
     'kyc:approve',

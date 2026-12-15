@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
+import { getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import { ProductService } from '@/modules/products/product-service';
 import { transitionProductStatusSchema } from '@/modules/products/schemas';
@@ -29,7 +30,12 @@ export async function POST(
       );
     }
 
-    const productService = new ProductService(supabase);
+    const isModerator = session.roles.some((r) =>
+      ['ADMIN', 'SUPER_ADMIN', 'COMPLIANCE'].includes(r)
+    );
+    const productService = new ProductService(
+      isModerator ? getAdminOrFallbackClient(supabase) : supabase
+    );
     const requestId = crypto.randomUUID();
 
     let updated;

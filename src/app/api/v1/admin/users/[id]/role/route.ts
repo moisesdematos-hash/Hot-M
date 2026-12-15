@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
+import { getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import { AdminService } from '@/modules/admin/admin-service';
 import { UserRole } from '@/core/security/rbac';
@@ -18,6 +19,13 @@ export async function PATCH(
       return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
     }
 
+    if (!session.roles.includes('SUPER_ADMIN')) {
+      return NextResponse.json(
+        { error: 'FORBIDDEN: Apenas Super Administradores podem alterar papéis RBAC.' },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json();
     const { role } = body;
 
@@ -25,7 +33,8 @@ export async function PATCH(
       return NextResponse.json({ error: 'Papel (role) é obrigatório.' }, { status: 400 });
     }
 
-    const adminService = new AdminService(supabase);
+    const adminDb = getAdminOrFallbackClient(supabase);
+    const adminService = new AdminService(adminDb);
     const success = await adminService.updateUserRole(session.id, id, role as UserRole);
 
     return NextResponse.json({
