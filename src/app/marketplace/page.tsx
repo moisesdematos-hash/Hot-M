@@ -220,6 +220,27 @@ export default function HotplaceMarketplacePage() {
               <span>HOT-M</span>
             </Link>
 
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => router.back()}
+                title="Voltar"
+                aria-label="Voltar"
+                className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-xs font-bold transition"
+              >
+                ←
+              </button>
+              <button
+                type="button"
+                onClick={() => router.forward()}
+                title="Avançar"
+                aria-label="Avançar"
+                className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-xs font-bold transition"
+              >
+                →
+              </button>
+            </div>
+
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-orange-100 dark:bg-orange-950/70 border border-orange-200 dark:border-orange-900 text-orange-700 dark:text-orange-400 text-xs font-black tracking-wide uppercase">
               <span>🔥</span>
               <span>HOTPLACE</span>

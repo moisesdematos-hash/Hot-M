@@ -239,7 +239,7 @@ export default function StudentCourseClassroomPage({
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       {/* Top Navigation Bar */}
-      <header className="bg-slate-900/90 backdrop-blur border-b border-slate-800 sticky top-0 z-40 px-4 sm:px-6 py-3.5 flex items-center justify-between">
+      <header className="bg-slate-900/90 backdrop-blur border-b border-slate-800 sticky top-11 z-40 px-4 sm:px-6 py-3.5 flex items-center justify-between">
         <div className="flex items-center space-x-4">
           <Link
             href="/library"

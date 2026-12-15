@@ -134,6 +134,27 @@ export default function DashboardMainHubPage() {
               <span>HOT-M</span>
             </Link>
 
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => router.back()}
+                title="Voltar"
+                aria-label="Voltar"
+                className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-xs font-bold transition"
+              >
+                ←
+              </button>
+              <button
+                type="button"
+                onClick={() => router.forward()}
+                title="Avançar"
+                aria-label="Avançar"
+                className="w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-xs font-bold transition"
+              >
+                →
+              </button>
+            </div>
+
             <nav className="hidden md:flex items-center gap-1 text-xs xl:text-sm font-medium overflow-x-auto scrollbar-none py-1">
               <Link href="/dashboard" className="px-2.5 py-1.5 rounded-lg bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 font-semibold whitespace-nowrap shrink-0">
                 Painel Geral

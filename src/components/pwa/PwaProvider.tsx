@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { HotmAssistantWidget } from '@/components/chat/HotmAssistantWidget';
+import { GlobalQuickNav } from '@/components/nav/GlobalQuickNav';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -106,6 +107,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <>
+      <GlobalQuickNav />
       {children}
       <HotmAssistantWidget />
 

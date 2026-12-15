@@ -266,10 +266,30 @@ export default function PublicSalesPage({
       {/* Top Bar */}
       <header className="border-b border-slate-800/80 py-3 px-4 bg-slate-950/90 backdrop-blur sticky top-0 z-30">
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <Link href="/" className="font-black text-lg tracking-tight text-orange-500 shrink-0" title="Ir para a página inicial">
               HOT-M
             </Link>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => router.back()}
+                title="Voltar"
+                aria-label="Voltar"
+                className="w-7 h-7 rounded-lg border border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white flex items-center justify-center text-xs font-bold transition"
+              >
+                ←
+              </button>
+              <button
+                type="button"
+                onClick={() => router.forward()}
+                title="Avançar"
+                aria-label="Avançar"
+                className="w-7 h-7 rounded-lg border border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white flex items-center justify-center text-xs font-bold transition"
+              >
+                →
+              </button>
+            </div>
             <span className="hidden sm:inline text-xs text-slate-500 truncate">
               / {product.title}
             </span>
