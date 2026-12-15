@@ -11,13 +11,22 @@ interface BeforeInstallPromptEvent extends Event {
 export function PwaProvider({ children }: { children: React.ReactNode }) {
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isStandalone, setIsStandalone] = useState(false);
-  const [isDismissed, setIsDismissed] = useState(false);
+  const [isDismissed, setIsDismissed] = useState(true);
   const [isOffline, setIsOffline] = useState(false);
   const [justReconnected, setJustReconnected] = useState(false);
   const [isInstalled, setIsInstalled] = useState(false);
   const [showHelpModal, setShowHelpModal] = useState(false);
 
   useEffect(() => {
+    // 0. Verificar se o utilizador já fechou o aviso anteriormente
+    try {
+      if (window.localStorage.getItem('hotm_pwa_dismissed') !== '1') {
+        setIsDismissed(false);
+      }
+    } catch {
+      setIsDismissed(false);
+    }
+
     // 1. Checagem de modo standalone (app já instalado)
     const checkStandalone =
       window.matchMedia('(display-mode: standalone)').matches ||
@@ -116,44 +125,40 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Banner Flutuante de Instalação PWA (Fixo no canto inferior) */}
+      {/* Pílula Discreta de Instalação PWA (Canto inferior esquerdo, sem cobrir o Assistente) */}
       {!isStandalone && !isInstalled && !isDismissed && (
         <div
-          style={{ bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}
-          className="fixed right-3 left-3 sm:left-auto sm:right-4 sm:max-w-md z-50 bg-slate-900/95 border border-slate-700 text-white rounded-2xl p-4 shadow-2xl backdrop-blur-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4"
+          style={{ bottom: 'calc(0.85rem + env(safe-area-inset-bottom, 0px))' }}
+          className="fixed left-3 z-40 bg-slate-900/95 border border-slate-700/80 text-white rounded-full pl-2 pr-1.5 py-1.5 shadow-lg backdrop-blur-md flex items-center gap-2"
         >
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-orange-600 text-white flex items-center justify-center text-lg sm:text-xl font-black shadow-md shrink-0">
-              H
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <h4 className="font-bold text-sm text-white">Instalar App HOT-M</h4>
-                <span className="px-1.5 py-0.5 rounded text-[9px] font-black bg-orange-500/20 text-orange-400 border border-orange-500/30">
-                  PWA
-                </span>
-              </div>
-              <p className="text-xs text-slate-400 mt-0.5 leading-snug">
-                Instale no seu telefone para abrir em tela cheia com acesso rápido e offline.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-end gap-2 w-full sm:w-auto shrink-0 pt-1 sm:pt-0 border-t border-slate-800 sm:border-0">
-            <button
-              onClick={() => setIsDismissed(true)}
-              className="text-xs text-slate-400 hover:text-slate-200 px-3 py-2 font-medium transition"
-            >
-              Depois
-            </button>
-            <button
-              onClick={handleInstallClick}
-              className="bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-md transition transform active:scale-95 flex items-center justify-center gap-1.5 flex-1 sm:flex-initial"
-            >
-              <span>📲</span>
-              <span>Instalar</span>
-            </button>
-          </div>
+          <span className="w-6 h-6 rounded-full bg-orange-600 text-white flex items-center justify-center text-xs font-black shrink-0">
+            H
+          </span>
+          <span className="text-xs font-semibold whitespace-nowrap hidden sm:inline">
+            App HOT-M
+          </span>
+          <button
+            onClick={handleInstallClick}
+            className="bg-orange-600 hover:bg-orange-500 text-white text-[11px] font-bold px-2.5 py-1 rounded-full transition active:scale-95 flex items-center gap-1 whitespace-nowrap"
+          >
+            <span>📲</span>
+            <span>Instalar</span>
+          </button>
+          <button
+            onClick={() => {
+              setIsDismissed(true);
+              try {
+                window.localStorage.setItem('hotm_pwa_dismissed', '1');
+              } catch {
+                // ignore storage errors
+              }
+            }}
+            aria-label="Fechar aviso de instalação"
+            title="Fechar"
+            className="w-6 h-6 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 flex items-center justify-center text-xs font-bold transition"
+          >
+            ✕
+          </button>
         </div>
       )}
 
@@ -180,7 +185,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
                   <span>💻</span> No Google Chrome ou Microsoft Edge (Computador):
                 </p>
                 <p>
-                  1. Olhe na barra de endereços (onde fica o link <code>localhost:2009</code>).
+                  1. Olhe na barra de endereços (onde fica o link <code>hot-m.vercel.app</code>).
                 </p>
                 <p>
                   2. No lado direito, clique no ícone de <strong>computador com seta para baixo (ou monitor)</strong> que diz <em>&quot;Instalar aplicativo HOT-M&quot;</em>.
