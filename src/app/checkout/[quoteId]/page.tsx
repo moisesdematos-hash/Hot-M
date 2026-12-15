@@ -270,11 +270,14 @@ export default function CheckoutPage({
 
     try {
       const utmParams = getStoredUtmParams();
+      const storedRef =
+        typeof window !== 'undefined' ? sessionStorage.getItem('hotm_aff_ref')?.trim() : undefined;
       const res = await fetch('/api/v1/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           quoteId: quote.quoteId,
+          ...(storedRef ? { affiliateCode: storedRef } : {}),
           ...utmParams,
         }),
       });

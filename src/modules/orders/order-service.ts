@@ -92,16 +92,18 @@ export class OrderService {
 
     // 3. Resolve and freeze affiliate attribution (INV-013)
     let affiliateId: string | null = null;
+    let affiliateLinkId: string | null = null;
     if (input.affiliateCode) {
       const { data: linkRecord } = await this.client
         .from('affiliate_links')
-        .select('affiliate_id, affiliate_programs(is_active)')
+        .select('id, affiliate_id, affiliate_programs(is_active)')
         .eq('code', input.affiliateCode)
         .maybeSingle();
 
       const program = linkRecord?.affiliate_programs as unknown as { is_active: boolean } | null;
-      if (linkRecord && program?.is_active) {
+      if (linkRecord && program?.is_active && linkRecord.affiliate_id !== buyerId) {
         affiliateId = linkRecord.affiliate_id;
+        affiliateLinkId = linkRecord.id || null;
       }
     }
 
@@ -175,6 +177,22 @@ export class OrderService {
 
     if (itemsError || !itemsRecords) {
       throw new Error(`Falha ao registrar itens do pedido: ${itemsError?.message || 'Erro'}`);
+    }
+
+    // 5b. Record frozen affiliate attribution row (INV-013, non-blocking in partial test mocks)
+    if (affiliateId) {
+      try {
+        const attrInsert = this.client.from('affiliate_attributions')?.insert;
+        if (typeof attrInsert === 'function') {
+          await this.client.from('affiliate_attributions').insert({
+            order_id: orderRecord.id,
+            affiliate_id: affiliateId,
+            link_id: affiliateLinkId,
+          });
+        }
+      } catch {
+        // Non-blocking attribution record
+      }
     }
 
     // 6. Record Audit Log

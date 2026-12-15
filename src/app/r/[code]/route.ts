@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
+import { getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import { AffiliateService } from '@/modules/affiliates/affiliate-service';
 
 export async function GET(
@@ -9,14 +10,15 @@ export async function GET(
   try {
     const { code } = await context.params;
     const supabase = await createServerSupabaseClient();
-    const affiliateService = new AffiliateService(supabase);
+    const adminDb = getAdminOrFallbackClient(supabase);
+    const affiliateService = new AffiliateService(adminDb);
 
     const result = await affiliateService.resolveReferralCode(code);
 
-    // Target redirect URL (product landing or checkout)
+    // Target redirect URL: canonical public product sales/detail page /p/[slug]
     const redirectUrl = result.productSlug
-      ? `/products/${result.productSlug}?ref=${result.code}`
-      : `/?ref=${result.code}`;
+      ? `/p/${result.productSlug}?ref=${encodeURIComponent(result.code)}`
+      : `/marketplace?ref=${encodeURIComponent(result.code)}`;
 
     const response = NextResponse.redirect(new URL(redirectUrl, _request.url));
 

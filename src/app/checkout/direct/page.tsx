@@ -115,10 +115,18 @@ function DirectCheckoutContent() {
       }
 
       // 3. Cria o Pedido Real no banco de dados (orders + order_items) e segue para /pay/[orderId]
+      const urlRef = searchParams.get('ref')?.trim();
+      const storedRef =
+        typeof window !== 'undefined' ? sessionStorage.getItem('hotm_aff_ref')?.trim() : undefined;
+      const affiliateCode = urlRef || storedRef || undefined;
+
       const orderRes = await fetch('/api/v1/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ quoteId: quoteData.quoteId }),
+        body: JSON.stringify({
+          quoteId: quoteData.quoteId,
+          ...(affiliateCode ? { affiliateCode } : {}),
+        }),
       });
       const orderData = await orderRes.json();
       if (!orderRes.ok || !orderData.order?.id) {

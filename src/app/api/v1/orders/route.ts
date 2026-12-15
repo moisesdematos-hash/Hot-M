@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
+import { cookies } from 'next/headers';
 import crypto from 'crypto';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
+import { getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import { OrderService } from '@/modules/orders/order-service';
 import { createOrderSchema } from '@/modules/orders/schemas';
@@ -50,14 +52,57 @@ export async function POST(request: Request) {
       );
     }
 
+    let affiliateCode = parsed.data.affiliateCode?.trim() || undefined;
+    if (!affiliateCode) {
+      try {
+        const cookieStore = await cookies();
+        const affRaw = cookieStore.get('hotm_aff')?.value;
+        if (affRaw) {
+          const affObj = JSON.parse(affRaw) as { code?: string };
+          if (affObj?.code) affiliateCode = String(affObj.code).trim();
+        }
+      } catch {
+        // Ignore malformed cookie
+      }
+    }
+
     const orderService = new OrderService(supabase);
     const requestId = crypto.randomUUID();
 
     const result = await orderService.createOrder({
       buyerId: session!.id,
-      input: parsed.data,
+      input: {
+        ...parsed.data,
+        ...(affiliateCode ? { affiliateCode } : {}),
+      },
       requestId,
     });
+
+    // Ensure attribution is persisted even under strict RLS on affiliate_attributions
+    if (result.order.affiliate_id && affiliateCode) {
+      try {
+        const adminDb = getAdminOrFallbackClient(supabase);
+        const { data: linkRow } = await adminDb
+          .from('affiliate_links')
+          .select('id')
+          .eq('code', affiliateCode)
+          .maybeSingle();
+        const { data: existingAttr } = await adminDb
+          .from('affiliate_attributions')
+          .select('id')
+          .eq('order_id', result.order.id)
+          .maybeSingle();
+        if (!existingAttr) {
+          await adminDb.from('affiliate_attributions').insert({
+            order_id: result.order.id,
+            affiliate_id: result.order.affiliate_id,
+            link_id: linkRow?.id || null,
+          });
+        }
+      } catch {
+        // Non-blocking attribution fallback
+      }
+    }
 
     return NextResponse.json(
       {

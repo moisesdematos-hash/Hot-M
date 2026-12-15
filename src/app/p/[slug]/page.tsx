@@ -179,6 +179,15 @@ export default function PublicSalesPage({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const refCode = new URLSearchParams(window.location.search).get('ref');
+      if (refCode && refCode.trim()) {
+        sessionStorage.setItem('hotm_aff_ref', refCode.trim());
+      }
+    }
+  }, []);
+
+  useEffect(() => {
     async function load() {
       try {
         const res = await fetch(`/api/v1/sales-pages/${encodeURIComponent(slug)}`);

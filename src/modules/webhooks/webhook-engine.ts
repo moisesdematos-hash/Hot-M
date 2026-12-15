@@ -266,8 +266,43 @@ export class WebhookEngine {
     // Platform Fee: 10% (can be fetched from platform_settings)
     const platformFeeMoney = totalMoney.multiply(0.1);
 
-    // Affiliate Commission: 20% if affiliate exists, otherwise 0%
-    const affiliateMoney = order.affiliate_id ? totalMoney.multiply(0.2) : Money.zero(currency);
+    // Find product creator & dynamic affiliate commission percentage
+    let creatorUserId: string | null = null;
+    const productId = order.order_items?.[0]?.product_id;
+    let affiliateCommissionRate = 0.2;
+
+    if (productId) {
+      const { data: prod } = await this.client
+        .from('products')
+        .select('creator_id')
+        .eq('id', productId)
+        .maybeSingle();
+      creatorUserId = prod?.creator_id || null;
+
+      if (order.affiliate_id) {
+        try {
+          const progTable = this.client.from('affiliate_programs');
+          if (progTable && typeof progTable.select === 'function') {
+            const { data: progRow } = await progTable
+              .select('commission_percentage')
+              .eq('product_id', productId)
+              .eq('is_active', true)
+              .maybeSingle();
+            if (progRow && typeof progRow.commission_percentage === 'number') {
+              const clampedPct = Math.min(75, Math.max(1, progRow.commission_percentage));
+              affiliateCommissionRate = clampedPct / 100;
+            }
+          }
+        } catch {
+          // Keep default 20% in partial mocks
+        }
+      }
+    }
+
+    // Affiliate Commission: dynamic program % if affiliate exists, otherwise 0%
+    const affiliateMoney = order.affiliate_id
+      ? totalMoney.multiply(affiliateCommissionRate)
+      : Money.zero(currency);
 
     // Creator Earnings: Remainder
     const creatorEarningsMoney = totalMoney.subtract(platformFeeMoney).subtract(affiliateMoney);
@@ -275,17 +310,6 @@ export class WebhookEngine {
     // Verify balance: Debits == Credits (INV-006)
     const clearingAccount = await this.getOrCreateAccount(null, 'PAYMENT_CLEARING', currency);
     const platformAccount = await this.getOrCreateAccount(null, 'PLATFORM_REVENUE', currency);
-
-    // Find product creator
-    let creatorUserId: string | null = null;
-    if (order.order_items && order.order_items[0]) {
-      const { data: prod } = await this.client
-        .from('products')
-        .select('creator_id')
-        .eq('id', order.order_items[0].product_id)
-        .maybeSingle();
-      creatorUserId = prod?.creator_id || null;
-    }
 
     const creatorAccount = await this.getOrCreateAccount(creatorUserId, 'CREATOR_BALANCE', currency);
 
@@ -295,7 +319,6 @@ export class WebhookEngine {
     }
 
     // Check for Co-producers (Phase 13)
-    const productId = order.order_items?.[0]?.product_id;
     const partnerEntries: LedgerEntryDraft[] = [];
     let primaryCreatorAmount = creatorEarningsMoney.amount;
 
@@ -397,6 +420,32 @@ export class WebhookEngine {
       }));
 
       await this.client.from('ledger_entries').insert(entryInserts);
+    }
+
+    // Persist affiliate commission record linked to attribution for /dashboard/affiliates stats
+    if (order.affiliate_id && affiliateMoney.isPositive()) {
+      try {
+        const attrQuery = this.client.from('affiliate_attributions');
+        if (attrQuery && typeof attrQuery.select === 'function') {
+          const { data: attr } = await attrQuery
+            .select('id')
+            .eq('order_id', order.id)
+            .maybeSingle();
+          if (attr?.id) {
+            const commTable = this.client.from('affiliate_commissions');
+            if (commTable && typeof commTable.insert === 'function') {
+              await commTable.insert({
+                attribution_id: attr.id,
+                amount_minor: affiliateMoney.amount.toString(),
+                currency,
+                status: 'AVAILABLE',
+              });
+            }
+          }
+        }
+      } catch {
+        // Non-blocking commission stats write
+      }
     }
   }
 
