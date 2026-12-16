@@ -1,5 +1,8 @@
+import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 import { MulticaixaExpressAdapter } from '@/modules/payments/providers/multicaixa-express';
+import { createAdminSupabaseClient } from '@/core/database/supabase-admin';
+import { WebhookEngine } from '@/modules/webhooks/webhook-engine';
 
 export async function POST(request: Request) {
   try {
@@ -20,11 +23,17 @@ export async function POST(request: Request) {
     }
 
     const event = adapter.parseEvent(rawBody);
+    const engine = new WebhookEngine(createAdminSupabaseClient());
+    const result = await engine.processNormalizedProviderWebhook({
+      provider: 'MULTICAIXA_EXPRESS',
+      event,
+      requestId: crypto.randomUUID(),
+    });
+
     return NextResponse.json({
       received: true,
       provider: 'MULTICAIXA_EXPRESS',
-      eventId: event.eventId,
-      status: event.status,
+      ...result,
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Erro no webhook Multicaixa Express';

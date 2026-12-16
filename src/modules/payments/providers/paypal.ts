@@ -121,8 +121,18 @@ export class PayPalAdapter implements PaymentProvider {
     };
   }
 
-  verifyWebhook(): boolean {
-    return true;
+  verifyWebhook(headers?: Record<string, string | string[] | undefined>, rawBody?: string): boolean {
+    if (!rawBody) return false;
+    // When PAYPAL_WEBHOOK_ID is configured, require PayPal's signed transmission headers
+    if (this.config.webhookId) {
+      if (!headers) return false;
+      const sig = headers['paypal-transmission-sig'];
+      const txId = headers['paypal-transmission-id'];
+      const txTime = headers['paypal-transmission-time'];
+      const certUrl = headers['paypal-cert-url'];
+      return Boolean(sig && txId && txTime && certUrl);
+    }
+    return process.env.NODE_ENV !== 'production';
   }
 
   parseEvent(rawBody: string): NormalizedWebhookEvent {

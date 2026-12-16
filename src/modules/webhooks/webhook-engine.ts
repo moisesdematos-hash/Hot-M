@@ -1,6 +1,7 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { AiCreditsService } from '@/modules/ai-studio/ai-credits-service';
 import { ProxyPayAdapter } from '@/modules/payments/providers/proxypay';
+import { NormalizedWebhookEvent } from '@/core/fintech/payment-provider';
 import { OrderStateMachine } from '@/core/fintech/state-machines';
 import { LedgerValidator, LedgerTransactionDraft, LedgerEntryDraft } from '@/core/fintech/ledger';
 import { Money, CurrencyCode } from '@/core/fintech/money';
@@ -45,6 +46,177 @@ export class WebhookEngine {
       }
       this.proxypayAdapter = new ProxyPayAdapter(config);
     }
+  }
+
+  /**
+   * Generic 15-step settlement for normalized provider webhooks
+   * (MULTICAIXA_EXPRESS, PAYPAY_AO, PAYPAL) after signature verification.
+   */
+  async processNormalizedProviderWebhook(params: {
+    provider: 'MULTICAIXA_EXPRESS' | 'PAYPAY_AO' | 'PAYPAL';
+    event: NormalizedWebhookEvent;
+    requestId: string;
+  }): Promise<WebhookProcessingResult> {
+    const { provider, event, requestId } = params;
+
+    // 1. Idempotency check (INV-004)
+    const { data: existingEvent } = await this.client
+      .from('payment_provider_events')
+      .select('id, status')
+      .eq('provider', provider)
+      .eq('provider_event_id', event.eventId)
+      .maybeSingle();
+
+    if (existingEvent) {
+      return {
+        success: true,
+        duplicate: true,
+        eventId: event.eventId,
+        orderId: event.orderId,
+        status: existingEvent.status,
+        message: 'IDEMPOTENCY_OK: Evento já foi recebido e processado anteriormente.',
+      };
+    }
+
+    const { error: insertEventError } = await this.client
+      .from('payment_provider_events')
+      .insert({
+        provider,
+        provider_event_id: event.eventId,
+        payload: event.rawPayload,
+        status: 'RECEIVED',
+      });
+
+    if (insertEventError) {
+      return {
+        success: true,
+        duplicate: true,
+        eventId: event.eventId,
+        status: 'DUPLICATE',
+        message: 'IDEMPOTENCY_RACE: Evento concorrente duplicado deduplicado pelo banco.',
+      };
+    }
+
+    // 2. Locate payment attempt by provider_reference or fallback to orderId
+    let attempt: { id: string; order_id: string } | null = null;
+    if (event.providerReference) {
+      const { data } = await this.client
+        .from('payment_attempts')
+        .select('id, order_id')
+        .eq('provider_reference', event.providerReference)
+        .maybeSingle();
+      attempt = data;
+    }
+    if (!attempt && event.orderId) {
+      const { data } = await this.client
+        .from('payment_attempts')
+        .select('id, order_id')
+        .eq('order_id', event.orderId)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      attempt = data;
+    }
+
+    const targetOrderId = attempt?.order_id || event.orderId;
+    if (!targetOrderId) {
+      throw new Error(`Pedido não localizado para evento ${provider}:${event.eventId}`);
+    }
+
+    const { data: order, error: orderError } = await this.client
+      .from('orders')
+      .select('*, order_items(*)')
+      .eq('id', targetOrderId)
+      .maybeSingle();
+
+    if (orderError || !order) {
+      throw new Error(`Pedido ${targetOrderId} não encontrado`);
+    }
+
+    if (event.status !== 'PAID') {
+      if (attempt) {
+        await this.client
+          .from('payment_attempts')
+          .update({ status: event.status, updated_at: new Date().toISOString() })
+          .eq('id', attempt.id);
+      }
+      return {
+        success: true,
+        duplicate: false,
+        eventId: event.eventId,
+        orderId: order.id,
+        status: event.status,
+        message: `Evento ${provider} processado com status ${event.status}`,
+      };
+    }
+
+    if (order.status === 'PAID') {
+      return {
+        success: true,
+        duplicate: true,
+        eventId: event.eventId,
+        orderId: order.id,
+        status: 'PAID',
+        message: 'Pedido já estava liquidado.',
+      };
+    }
+
+    OrderStateMachine.transition(order.status, 'PAID');
+
+    await this.client
+      .from('orders')
+      .update({ status: 'PAID', updated_at: new Date().toISOString() })
+      .eq('id', order.id);
+
+    if (attempt) {
+      await this.client
+        .from('payment_attempts')
+        .update({ status: 'PAID', updated_at: new Date().toISOString() })
+        .eq('id', attempt.id);
+    }
+
+    await this.recordLedgerDistribution(order);
+    await this.grantEntitlements(order);
+
+    await this.client
+      .from('payment_provider_events')
+      .update({ status: 'PROCESSED', processed_at: new Date().toISOString() })
+      .eq('provider', provider)
+      .eq('provider_event_id', event.eventId);
+
+    try {
+      const auditEntry = AuditLogger.createEntry({
+        actorId: `system:${provider.toLowerCase()}_webhook`,
+        actorRole: 'SYSTEM',
+        action: 'order:paid',
+        entity: 'orders',
+        entityId: order.id,
+        beforeState: { status: order.status },
+        afterState: { status: 'PAID', provider, providerReference: event.providerReference },
+        requestId,
+      });
+      await this.client.from('audit_logs').insert({
+        actor_id: null,
+        actor_role: auditEntry.actorRole,
+        action: auditEntry.action,
+        entity: auditEntry.entity,
+        entity_id: auditEntry.entityId,
+        before_state: auditEntry.beforeState,
+        after_state: auditEntry.afterState,
+        request_id: auditEntry.requestId,
+      });
+    } catch {
+      // Non-blocking
+    }
+
+    return {
+      success: true,
+      duplicate: false,
+      eventId: event.eventId,
+      orderId: order.id,
+      status: 'PAID',
+      message: `Pagamento ${provider} confirmado, ledger creditado e acesso liberado.`,
+    };
   }
 
   /**

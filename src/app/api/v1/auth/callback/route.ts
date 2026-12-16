@@ -70,7 +70,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(loginErrUrl);
   }
 
-  // Ensure new Google OAuth users immediately have a complete HOT-M creator profile
+  // Ensure new Google OAuth / email users immediately have a canonical user_profiles + user_roles entry
   try {
     const admin = createAdminSupabaseClient();
     const user = data.user;
@@ -82,19 +82,25 @@ export async function GET(request: NextRequest) {
           'Produtor HOT-M'
       ).slice(0, 120);
 
-    const { data: existingProfile } = await admin
-      .from('profiles')
-      .select('id')
-      .eq('id', user.id)
-      .maybeSingle();
-
-    if (!existingProfile) {
-      await admin.from('profiles').insert({
+    await admin.from('user_profiles').upsert(
+      {
         id: user.id,
         email: user.email || '',
         full_name: fullName,
-        role: 'CREATOR',
-        country: 'AO',
+      },
+      { onConflict: 'id', ignoreDuplicates: true }
+    );
+
+    const { data: existingRoles } = await admin
+      .from('user_roles')
+      .select('role_id')
+      .eq('user_id', user.id)
+      .limit(1);
+
+    if (!existingRoles || existingRoles.length === 0) {
+      await admin.from('user_roles').insert({
+        user_id: user.id,
+        role_id: 'CREATOR',
       });
     }
   } catch {

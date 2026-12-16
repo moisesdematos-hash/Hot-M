@@ -13,7 +13,7 @@ export interface MarketplaceProduct {
   slug: string;
   description: string;
   category: string;
-  productType: 'COURSE' | 'DIGITAL_DOWNLOAD';
+  productType: 'COURSE' | 'DIGITAL_DOWNLOAD' | 'SAAS' | 'WEBSITE' | 'AI_AGENT' | 'SUBSCRIPTION';
   isSaas?: boolean;
   isBundle?: boolean;
   isFree?: boolean;
@@ -346,13 +346,17 @@ export async function GET(request: Request) {
           const isPermanentSponsored = Boolean(sponsorTier?.isPermanent);
           const sponsorshipPriority = sponsorTier?.priority ?? 0;
           const isSaas =
-            p.title.toLowerCase().includes('saas') || p.slug.toLowerCase().includes('saas');
+            p.product_type === 'SAAS' ||
+            p.product_type === 'WEBSITE' ||
+            p.title.toLowerCase().includes('saas') ||
+            p.slug.toLowerCase().includes('saas');
           const isTemplate =
             p.title.toLowerCase().includes('[template') ||
             p.slug.toLowerCase().startsWith('template-') ||
             p.title.toLowerCase().includes('template') ||
             p.title.toLowerCase().includes('planilha');
           const isAiAgent =
+            p.product_type === 'AI_AGENT' ||
             p.title.toLowerCase().includes('[agente') ||
             p.slug.toLowerCase().startsWith('agente-') ||
             p.title.toLowerCase().includes('agente ia') ||
@@ -401,7 +405,13 @@ export async function GET(request: Request) {
             slug: p.slug,
             description: p.description || 'Produto oficial HOT-M disponível com entrega instantânea.',
             category: inferredCategory,
-            productType: (p.product_type === 'COURSE' ? 'COURSE' : 'DIGITAL_DOWNLOAD') as 'COURSE' | 'DIGITAL_DOWNLOAD',
+            productType: (
+              ['COURSE', 'DIGITAL_DOWNLOAD', 'SAAS', 'WEBSITE', 'AI_AGENT', 'SUBSCRIPTION'].includes(
+                String(p.product_type)
+              )
+                ? p.product_type
+                : 'DIGITAL_DOWNLOAD'
+            ) as MarketplaceProduct['productType'],
             isSaas,
             isBundle,
             isFree,

@@ -2,9 +2,13 @@ import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
 import { AuthService } from '@/modules/auth/auth-service';
 import { passwordRecoverySchema } from '@/modules/auth/schemas';
+import { checkRateLimit, rateLimitExceededResponse } from '@/core/security/rate-limiter';
 
 export async function POST(request: Request) {
   try {
+    const rl = checkRateLimit(request, { bucket: 'auth_recover', limit: 5, windowMs: 60_000 });
+    if (!rl.allowed) return rateLimitExceededResponse(rl.retryAfterSeconds);
+
     const json = await request.json();
     const parsed = passwordRecoverySchema.safeParse(json);
 
@@ -19,7 +23,7 @@ export async function POST(request: Request) {
     const authService = new AuthService(supabase);
 
     const origin = request.headers.get('origin') || process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
-    const callbackUrl = `${origin}/auth/reset-password`;
+    const callbackUrl = `${origin}/api/v1/auth/callback?next=/dashboard/profile`;
 
     await authService.sendPasswordRecovery(parsed.data, callbackUrl);
 
