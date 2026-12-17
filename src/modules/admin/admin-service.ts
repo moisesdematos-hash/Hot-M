@@ -176,6 +176,32 @@ export class AdminService {
       throw new Error('FORBIDDEN: Um Super Administrador não pode alterar o próprio papel de segurança (INV-010).');
     }
 
+    // Protecção da conta fundadora (Moisés Figueiredo) contra rebaixamento
+    if (newRole !== 'SUPER_ADMIN') {
+      try {
+        const profileQuery = this.client.from('user_profiles').select?.('email, full_name');
+        if (profileQuery && typeof profileQuery.eq === 'function') {
+          const { data: targetProfile } = await profileQuery.eq('id', targetUserId).maybeSingle();
+          const email = String((targetProfile as { email?: string } | null)?.email || '').toLowerCase();
+          const fullName = String((targetProfile as { full_name?: string } | null)?.full_name || '').toLowerCase();
+          const isFounder =
+            email === 'moisesdefigueiredo575@gmail.com' ||
+            fullName.includes('moisés figueiredo') ||
+            fullName.includes('moises figueiredo');
+          if (isFounder) {
+            throw new Error(
+              'FORBIDDEN: A conta fundadora (Moisés Figueiredo) é protegida e deve permanecer como SUPER_ADMIN.'
+            );
+          }
+        }
+      } catch (err: unknown) {
+        if (err instanceof Error && err.message.startsWith('FORBIDDEN:')) {
+          throw err;
+        }
+        // Optional in partial test mocks
+      }
+    }
+
     // Remove previous roles cleanly so demotions take effect immediately
     try {
       const delBuilder = this.client.from('user_roles').delete?.();
