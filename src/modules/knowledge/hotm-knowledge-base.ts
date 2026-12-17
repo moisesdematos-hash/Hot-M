@@ -913,6 +913,69 @@ Ao clicar em **Comprar** em qualquer produto do Hotplace, o comprador escolhe o 
       'Quais são as taxas e comissões da plataforma HOT-M?',
     ],
   },
+
+  // 21. NOVIDADES UX 2026 — AMAZON/ALIEXPRESS DETAILS, BOLINHAS (?), CTRL+K, CARTAZ STORIES, LINK DA BIO & PLACAS
+  {
+    id: 'hotm-ux-2026-suite',
+    category: 'GENERAL',
+    title: '✨ Novidades UX 2026 — Hotplace Amazon/AliExpress, Bolinhas (?), Ctrl+K, Cartaz Stories, Link da Bio & Placas',
+    keywords: [
+      'novidades',
+      'bolinha',
+      'interrogacao',
+      'ctrl+k',
+      'tema escuro',
+      'modo escuro',
+      'economia de dados',
+      'flash deals',
+      'ofertas relampago',
+      'favoritos',
+      'lista de desejos',
+      'comparador',
+      'comparar',
+      'cartaz',
+      'stories',
+      'melhorar titulo',
+      'calculadora de lucro',
+      'simular compra',
+      'ver como cliente',
+      'duplicar produto',
+      'link da bio',
+      'loja pessoal',
+      'placas',
+      'anotacoes',
+      'certificado qr',
+    ],
+    intentPatterns: [
+      /ofertas? rel[aâ]mpago|flash deals|favoritos|lista de desejos|comparar produtos|comparador/i,
+      /cartaz|stories|status.*whatsapp|duplicar produto|melhorar t[ií]tulo|calculadora de lucro/i,
+      /bolinha.*ajuda|interroga[cç][aã]o|ctrl\+k|modo escuro|tema claro|economia de dados/i,
+      /link da bio|loja pessoal|placas? hot-?m|anota[cç][oõ]es.*aula|simular compra|ver como cliente/i,
+    ],
+    summary: 'Guia completo dos novos recursos de produtividade, conversão e experiência de compra estilo Amazon/AliExpress na HOT-M.',
+    answer: `A HOT-M foi actualizada com um pacote completo de experiência de utilizador para Angola & CPLP:
+
+1. **🔥 Hotplace estilo Amazon / AliExpress (\`/marketplace\`):**
+   - **Vista \`☰ Detalhes\` em 3 colunas** com **Buy Box**, **Modal Ficha de Produto** (4 abas), **⚡ Ofertas Relâmpago do Dia** com cronómetro até à meia-noite, **❤️ Lista de Desejos (\`♡ Guardar\`)** e **⚖️ Comparador Lado a Lado** (até 3 produtos).
+2. **📦 Meus Produtos & Edição (\`/dashboard/products\`):**
+   - Botão exclusivo **\`🚀 Publicar\`**, **Pesquisa & Filtros**, **\`📋 Duplicar\`** em 1 clique e **\`📲 Partilhar\`** (WhatsApp, QR Code e **\`🎨 Baixar Cartaz Stories\`** em PNG).
+   - Em **✏️ Editar Produto**: **\`✨ Melhorar Título & Descrição com IA\`**, **Checklist "Pronto para Publicar" + Score (0–100%)**, **Calculadora de Lucro Líquido (AOA)**, **\`👁️ Ver Como Cliente\`** e **\`🧪 Testar Compra (Simular)\`**.
+3. **🏆 Crescimento, LMS & Controlos Rápidos:**
+   - **🏪 Loja Pessoal / Link da Bio (\`/creator/[id]\`)** e **🏆 Placas de Facturação HOT-M** (100k, 500k, 1M, 5M Kz) no Painel Geral (\`/dashboard\`).
+   - **🎓 Biblioteca (\`/library\`):** **Anotações Privadas por Aula** exportáveis em \`.txt\` e **Certificado PDF com QR Code** verificável.
+   - **Barra Superior:** **\`🔍 Ctrl+K\`**, **\`? Ajuda ON/OFF\`** (bolinhas de explicação nos botões), **\`☀️/🌙\` Tema** e **\`📶 Eco\`** (Modo Economia de Dados 3G/4G).`,
+    actionLinks: [
+      { label: '🔥 Abrir Hotplace', href: '/marketplace' },
+      { label: '📦 Meus Produtos', href: '/dashboard/products' },
+      { label: '🚀 Painel & Placas', href: '/dashboard' },
+      { label: '🎓 Minha Biblioteca', href: '/library' },
+    ],
+    suggestedFollowUps: [
+      'Como gerar o Cartaz PNG para WhatsApp Status e Stories?',
+      'Como comparar produtos e usar Favoritos no Hotplace?',
+      'Como anunciar a minha marca na HOT-M (HOT-M Ads)?',
+    ],
+  },
 ];
 
 /**
@@ -927,19 +990,19 @@ export function searchKnowledgeBase(query: string): AssistantAnswer {
       topicId: 'welcome',
       title: 'Olá! Sou o Assistente Inteligente HOT-M ✨',
       category: 'GENERAL',
-      content: `Olá! Sou o **Assistente Oficial HOT-M 2026** (com memória persistente, mensagens recolhíveis e modo offline). Conheço todas as abas reais do painel: **🤖 Agentes (12 especialistas + Mosaico/Linhas)**, **✨ Estúdio IA (Whiteboard 2.0, eBooks + Publicar direto)**, **Produtos & Publicação Direta**, **💎 Planos PRO/Studio com devolução automática de créditos**, **Finanças (Ledger Atómico & Saque Express 24h)**, **Métricas**, **Afiliados**, **🔥 Hotplace** e **📣 HOT-M Ads (Publicidade Nativa)**.
+      content: `Olá! Sou o **Assistente Oficial HOT-M 2026**. Conheço todas as funcionalidades actualizadas: **🔥 Hotplace estilo Amazon/AliExpress** (Ofertas Relâmpago, Favoritos ❤️, Comparador ⚖️ e Detalhes com Buy Box), **📦 Meus Produtos** (Publicar dedicado, Duplicar, Cartaz PNG p/ Stories, Melhorar Copy com IA e Calculadora de Lucro AOA), **🏪 Link da Bio & Placas HOT-M**, **🤖 12 Agentes IA**, **✨ Estúdio IA**, **📣 HOT-M Ads** e **controlos rápidos (\`Ctrl+K\`, bolinhas \`?\`, Tema e \`📶 Eco\`)**.
 
 Como posso ajudar hoje? Escolha um atalho ou escreva a sua dúvida!`,
       actionLinks: [
-        { label: '🤖 Agentes IA', href: '/dashboard/agents' },
+        { label: '🔥 Hotplace', href: '/marketplace' },
+        { label: '📦 Meus Produtos', href: '/dashboard/products' },
         { label: '✨ Estúdio IA', href: '/dashboard/ai-studio' },
-        { label: '➕ Criar Produto', href: '/dashboard/products/new' },
-        { label: '💎 Planos PRO', href: '/dashboard/billing' },
+        { label: '🤖 Agentes IA', href: '/dashboard/agents' },
       ],
       suggestedFollowUps: [
-        'Quais são as abas do painel e onde fica o botão Publicar?',
-        'Como usar o Super Agente CEO e os 11 especialistas?',
-        'Como funciona o Saque Express 24h e os Planos PRO?',
+        'Quais são as novidades do Hotplace, Favoritos e Comparador?',
+        'Como gerar o Cartaz PNG para WhatsApp Status e Stories?',
+        'Como melhorar o título e descrição do produto com IA?',
         'Como anunciar a minha marca na HOT-M (HOT-M Ads)?',
       ],
       confidence: 1.0,

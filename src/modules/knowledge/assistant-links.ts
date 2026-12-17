@@ -26,7 +26,7 @@ const MODULE_RULES: Array<{ pattern: RegExp; href: string; label: string }> = [
     label: '➕ Criar Produto',
   },
   {
-    pattern: /meus produtos|aba produtos|publicar curso|preparar em 1 clique|impulsionar|impulsionamento|1[ªa]\s*p[aá]gina|remover da loja|order bump|upsell|cupons?|pixels?|webhooks?|co-?produ[cç][aã]o/i,
+    pattern: /meus produtos|aba produtos|publicar curso|preparar em 1 clique|impulsionar|impulsionamento|1[ªa]\s*p[aá]gina|remover da loja|order bump|upsell|cupons?|pixels?|webhooks?|co-?produ[cç][aã]o|duplicar produto|cartaz stories|melhorar t[ií]tulo|calculadora de lucro|simular compra/i,
     href: '/dashboard/products',
     label: '📦 Produtos',
   },
@@ -51,7 +51,7 @@ const MODULE_RULES: Array<{ pattern: RegExp; href: string; label: string }> = [
     label: '💰 Finanças',
   },
   {
-    pattern: /hotplace|marketplace|combos?\/?bundles?|iscas? digitais?/i,
+    pattern: /hotplace|marketplace|combos?\/?bundles?|iscas? digitais?|ofertas? rel[aâ]mpago|flash deals|favoritos|lista de desejos|comparador|economia de dados/i,
     href: '/marketplace',
     label: '🔥 Hotplace',
   },
@@ -66,7 +66,7 @@ const MODULE_RULES: Array<{ pattern: RegExp; href: string; label: string }> = [
     label: '🤝 Afiliados',
   },
   {
-    pattern: /minha biblioteca|biblioteca|área de membros|area de membros|\blms\b/i,
+    pattern: /minha biblioteca|biblioteca|área de membros|area de membros|\blms\b|anota[cç][oõ]es.*aula|certificado pdf/i,
     href: '/library',
     label: '🎓 Minha Biblioteca',
   },
@@ -121,7 +121,7 @@ const MODULE_RULES: Array<{ pattern: RegExp; href: string; label: string }> = [
     label: '🔐 Entrar / Login',
   },
   {
-    pattern: /^painel( geral| do produtor)?$|^dashboard$/i,
+    pattern: /^painel( geral| do produtor)?$|^dashboard$|placas? hot-?m|link da bio|minha loja/i,
     href: '/dashboard',
     label: '🚀 Painel Geral',
   },
