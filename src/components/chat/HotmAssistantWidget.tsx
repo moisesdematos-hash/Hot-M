@@ -353,65 +353,71 @@ export function HotmAssistantWidget() {
 
   return (
     <>
-      {/* Botão Flutuante (Launcher — enrola-se em círculo após 2 min sem uso e desliza na borda direita) */}
+      {/* Botão Flutuante (Launcher — enrola-se em círculo após 2 min sem uso e desliza de baixo para cima na borda direita) */}
       {!isOpen && (
-        <button
-          type="button"
-          onClick={() => {
-            setIsIdleOrb(false);
-            setIsOpen(true);
-            setIsMinimized(false);
-          }}
+        <div
           style={{ bottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))' }}
-          className={`fixed z-40 group flex items-center bg-gradient-to-br from-orange-600 via-orange-500 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white rounded-full shadow-2xl transition-all duration-1000 ease-in-out active:scale-95 print:hidden ${
-            isIdleOrb
-              ? 'right-1.5 w-[52px] h-[52px] p-0 justify-center gap-0 ring-2 ring-orange-300/70 shadow-[0_0_24px_rgba(234,88,12,0.55)] hotm-assistant-orb-glide'
-              : 'right-4 px-4 py-3 gap-2.5 hover:shadow-orange-600/30 hover:scale-105'
+          className={`fixed z-40 print:hidden ${
+            isIdleOrb ? 'right-1.5 hotm-assistant-orb-glide' : 'right-4'
           }`}
-          title="Assistente HOT-M (clique para abrir)"
-          aria-label="Abrir Assistente HOT-M"
         >
-          <span
-            className={`flex h-3 w-3 shrink-0 transition-all duration-700 ${
-              isIdleOrb ? 'absolute -top-0.5 -right-0.5' : 'relative'
+          <button
+            type="button"
+            onClick={() => {
+              setIsIdleOrb(false);
+              setIsOpen(true);
+              setIsMinimized(false);
+            }}
+            className={`relative group flex items-center bg-gradient-to-br from-orange-600 via-orange-500 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white rounded-full shadow-2xl transition-[width,height,padding,box-shadow] duration-1000 ease-in-out active:scale-95 ${
+              isIdleOrb
+                ? 'w-[52px] h-[52px] p-0 justify-center gap-0 ring-2 ring-orange-300/70 shadow-[0_0_24px_rgba(234,88,12,0.55)]'
+                : 'px-4 py-3 gap-2.5 hover:shadow-orange-600/30 hover:scale-105'
             }`}
+            title="Assistente HOT-M (clique para abrir)"
+            aria-label="Abrir Assistente HOT-M"
           >
             <span
-              className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                isOnline ? 'bg-emerald-300' : 'bg-amber-200'
+              className={`flex h-3 w-3 shrink-0 transition-all duration-700 ${
+                isIdleOrb ? 'absolute -top-0.5 -right-0.5' : 'relative'
               }`}
-            />
+            >
+              <span
+                className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                  isOnline ? 'bg-emerald-300' : 'bg-amber-200'
+                }`}
+              />
+              <span
+                className={`relative inline-flex rounded-full h-3 w-3 ${
+                  isOnline ? 'bg-emerald-400' : 'bg-white'
+                }`}
+              />
+            </span>
+
             <span
-              className={`relative inline-flex rounded-full h-3 w-3 ${
-                isOnline ? 'bg-emerald-400' : 'bg-white'
+              className={`text-xl leading-none shrink-0 inline-flex items-center justify-center ${
+                isIdleOrb ? 'hotm-assistant-orb-roll' : ''
               }`}
-            />
-          </span>
+            >
+              💬
+            </span>
 
-          <span
-            className={`text-xl leading-none shrink-0 inline-flex items-center justify-center ${
-              isIdleOrb ? 'hotm-assistant-orb-roll' : ''
-            }`}
-          >
-            💬
-          </span>
+            <span
+              className={`text-xs font-black tracking-wide whitespace-nowrap overflow-hidden transition-all duration-700 ease-in-out hidden sm:inline-block ${
+                isIdleOrb ? 'max-w-0 opacity-0 pr-0' : 'max-w-[160px] opacity-100 pr-1'
+              }`}
+            >
+              Assistente HOT-M
+            </span>
 
-          <span
-            className={`text-xs font-black tracking-wide whitespace-nowrap overflow-hidden transition-all duration-700 ease-in-out hidden sm:inline-block ${
-              isIdleOrb ? 'max-w-0 opacity-0 pr-0' : 'max-w-[160px] opacity-100 pr-1'
-            }`}
-          >
-            Assistente HOT-M
-          </span>
-
-          <span
-            className={`rounded-md text-[9px] font-black uppercase whitespace-nowrap overflow-hidden transition-all duration-700 ease-in-out ${
-              isOnline ? 'bg-emerald-400 text-emerald-950' : 'bg-white/20 text-white'
-            } ${isIdleOrb ? 'max-w-0 opacity-0 px-0 py-0' : 'max-w-[90px] opacity-100 px-2 py-0.5'}`}
-          >
-            {isOnline ? '✨ IA Online' : '⚡ Offline'}
-          </span>
-        </button>
+            <span
+              className={`rounded-md text-[9px] font-black uppercase whitespace-nowrap overflow-hidden transition-all duration-700 ease-in-out ${
+                isOnline ? 'bg-emerald-400 text-emerald-950' : 'bg-white/20 text-white'
+              } ${isIdleOrb ? 'max-w-0 opacity-0 px-0 py-0' : 'max-w-[90px] opacity-100 px-2 py-0.5'}`}
+            >
+              {isOnline ? '✨ IA Online' : '⚡ Offline'}
+            </span>
+          </button>
+        </div>
       )}
 
       {/* Barra Compacta Minimizada */}

@@ -62,19 +62,19 @@ body {
   scrollbar-width: none;
 }
 
-/* Animação do Assistente HOT-M em repouso (2 min): enrola-se em círculo e desliza suavemente na borda direita */
+/* Animação do Assistente HOT-M em repouso (2 min): enrola-se em círculo e desliza de baixo para cima na borda direita */
 @keyframes hotmAssistantOrbGlide {
-  0% {
-    transform: translate3d(0, 0, 0);
+  0%, 100% {
+    transform: translateY(0px);
   }
-  100% {
-    transform: translate3d(0, calc(-100dvh + 10.5rem), 0);
+  50% {
+    transform: translateY(calc(-100vh + 132px));
   }
 }
 
 @keyframes hotmAssistantOrbRoll {
   0% {
-    transform: rotate(0deg) scale(1.06);
+    transform: rotate(0deg) scale(1.08);
   }
   100% {
     transform: rotate(360deg) scale(1);
@@ -83,21 +83,14 @@ body {
 
 .hotm-assistant-orb-glide {
   will-change: transform;
-  animation: hotmAssistantOrbGlide 18s ease-in-out 1.1s infinite alternate;
+  animation: hotmAssistantOrbGlide 14s ease-in-out 0.9s infinite;
 }
 
 .hotm-assistant-orb-glide:hover,
-.hotm-assistant-orb-glide:focus-visible {
+.hotm-assistant-orb-glide:focus-within {
   animation-play-state: paused;
 }
 
 .hotm-assistant-orb-roll {
   animation: hotmAssistantOrbRoll 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hotm-assistant-orb-glide,
-  .hotm-assistant-orb-roll {
-    animation: none !important;
-  }
 }
