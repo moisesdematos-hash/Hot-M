@@ -123,13 +123,13 @@ Assim que o banco liquida o valor, o motor de eventos do HOT-M:
     summary: 'Transferência de lucros para conta bancária angolana (IBAN AO06...).',
     answer: `Você pode transferir os seus ganhos em Kwanzas diretamente para qualquer conta bancária em Angola (BAI, BFA, BIC, BCI, Standard Bank, Millennium Atlântico, etc.):
 
-1. Acesse o menu **Finanças ➔ Carteira** no seu painel.
-2. Clique no botão **"Solicitar Saque"** (ou acesse \`/dashboard/finance/withdraw\`).
+1. Acesse a aba **Finanças** (\`/dashboard/finance\`) no menu superior do painel.
+2. Clique no botão **"Solicitar Saque"** (ou acesse diretamente \`/dashboard/finance/withdraw\`).
 3. Cadastre o seu **IBAN angolano** (começa com \`AO06...\`) e titular da conta.
-4. Digite o valor que deseja levantar (respeitando o saldo disponível).
+4. Escolha entre **Saque Padrão (0% taxa)** ou **⚡ Saque Express 24h (3% taxa)** e digite o valor (respeitando o Saldo Disponível).
 5. Clique em **Confirmar Solicitação**.
 
-> 🛡️ **Segurança Contábil:** O HOT-M opera com livro-razão de partidas dobradas (*double-entry ledger*). No momento em que você solicita o saque, o valor é reservado de forma imutável para impedir duplicidade de saldo.`,
+> 🛡️ **Segurança Contábil:** O HOT-M opera com **Ledger Atómico** de partidas dobradas (*double-entry ledger*). No momento em que você solicita o saque, o valor é reservado de forma imutável na base de dados para impedir duplicidade de saldo.`,
     actionLinks: [
       { label: '💰 Ver Minha Carteira', href: '/dashboard/finance' },
       { label: '💸 Solicitar Saque Agora', href: '/dashboard/finance/withdraw' },
@@ -180,18 +180,19 @@ Assim que o banco liquida o valor, o motor de eventos do HOT-M:
       /adicionar produto/i,
     ],
     summary: 'Passo a passo para publicar infoprodutos e cursos com vídeo e materiais.',
-    answer: `Cadastrar seu produto no HOT-M leva menos de 2 minutos:
+    answer: `Cadastrar e publicar o seu produto no HOT-M leva menos de 2 minutos:
 
-1. Acesse o **Painel Geral** e clique no botão **"+ Criar Novo Produto"** (ou vá em \`/dashboard/products/new\`).
-2. Preencha as informações básicas:
-   - **Título e Descrição do Produto**.
-   - **Tipo:** Escolha entre **Curso em Vídeo (LMS)** ou **Arquivo Digital / E-book (Download)**.
-   - **Preço Principal:** Defina o valor em Kwanzas (ex: \`25.000 Kz\`) ou em outras moedas (USD, EUR, BRL).
-3. Faça upload da imagem de capa de alta resolução.
-4. Para cursos: cadastre os **Módulos e Aulas** (com links de vídeos e anexos).
-5. Clique em **Publicar Produto**!
+1. No **Painel Geral** (\`/dashboard\`), clique em **"+ Criar Novo Produto"** (ou acesse \`/dashboard/products/new\`).
+2. Preencha as informações principais:
+   - **Título, Formato e Descrição** (Curso em Vídeo LMS, Arquivo Digital/E-book, Mentoria, SaaS ou Combo).
+   - **Preço em Kwanzas (AOA):** Defina o valor (ex: \`25.000 Kz\` ou \`0\` para Isca Digital Gratuita).
+   - **Capa (Imagem ou Vídeo Curto 8s MP4/WebM)** e **Arquivo de Entrega** (quando aplicável).
+3. Escolha como finalizar diretamente no rodapé da página:
+   - **🚀 Publicar Agora:** Cria e já publica no Hotplace (se tiver preço e entrega válidos).
+   - **✨ Guardar e Abrir no Estúdio IA:** Cria o produto e abre no Estúdio IA para gerar eBook/Whiteboard.
+   - **Salvar como Rascunho (DRAFT):** Guarda para editar depois na aba **Produtos** (\`/dashboard/products\`).
 
-Seu link de checkout já é gerado automaticamente para você compartilhar no Instagram, WhatsApp ou anúncios!`,
+Você também encontra botões diretos **🚀 Publicar** na aba **✨ Estúdio IA** (\`/dashboard/ai-studio\`), em **Produtos** (\`/dashboard/products\`) e no **Gestor de Curso (LMS)** (\`/dashboard/products/[id]/course\`).`,
     actionLinks: [
       { label: '➕ Criar Novo Produto Agora', href: '/dashboard/products/new' },
       { label: '📦 Ver Meus Produtos', href: '/dashboard/products' },
@@ -256,7 +257,7 @@ Seu link de checkout já é gerado automaticamente para você compartilhar no In
    - Logo após o pagamento principal ser confirmado, o cliente é direcionado para uma página especial de oferta irresistível.
    - O cliente pode aceitar a oferta sem ter que preencher todo o cadastro novamente.
 
-Você configura ambos diretamente na página de edição do produto no menu **Produtos ➔ Gerenciar**.`,
+Você configura ambos na aba **Produtos** (\`/dashboard/products\`), clicando em **Funil / Order Bump** ou **Editar** no produto desejado.`,
     actionLinks: [
       { label: '📦 Gerenciar Meus Produtos', href: '/dashboard/products' },
     ],
@@ -288,8 +289,8 @@ Você configura ambos diretamente na página de edição do produto no menu **Pr
    - Seu produto passa a aparecer no **Mercado de Afiliação** para que centenas de pessoas vendam para você.
 
 2. **Para Afiliados:**
-   - Acesse **Afiliados ➔ Mercado de Afiliação** (\`/dashboard/affiliates\`).
-   - Escolha o produto desejado e clique em **"Afiliar-se Agora"**.
+   - Acesse a aba **Afiliados** (\`/dashboard/affiliates\`), com visualização em **⊞ Mosaico** ou **☰ Linhas em Detalhes**.
+   - Escolha o produto desejado na vitrine do **Mercado de Afiliação** e clique em **"Afiliar-se Agora"**.
    - Você recebe um link exclusivo encurtado no formato \`/r/[seu_codigo]\`.
    - Divulgue o link nas suas redes. Quando alguém compra, o sistema usa **cookies seguros de 30 dias** e credita sua comissão automaticamente no seu extrato!
 
@@ -490,7 +491,7 @@ Você configura ambos diretamente na página de edição do produto no menu **Pr
       /est[uú]dio/i,
     ],
     summary: 'Whiteboard Studio 2.0 (mão virtual, 8 estilos, voz neural HD, MP4 4K), Estúdio Editorial, Hybrid Studio e Templates & Agentes.',
-    answer: `O **Estúdio IA HOT-M** (acesso em 1 clique pelo botão **✨ Estúdio IA** no topo do painel ou em \`/dashboard/ai-studio\`) reúne 5 ferramentas profissionais:
+    answer: `O **Estúdio IA HOT-M** (aba **✨ Estúdio IA** no topo do painel ou em \`/dashboard/ai-studio\`) reúne o **Project Hub** (com alternador **⊞ Mosaico / ☰ Linhas em Detalhes** e botão direto **🚀 Publicar** para projetos ligados a produto) e 4 modos principais:
 
 1. **✏️ Whiteboard Studio 2.0 (Destaque):** Crie vídeos animados a partir de **Ideia**, **Texto**, **Documento (PDF/DOCX/TXT)** ou **Roteiro**, com **mão virtual realista**, **8 estilos visuais**, **Timeline Multi-Faixas**, **Voz Neural HD de Estúdio** (embutida no MP4), música de fundo masterizada e **Exportação MP4 real (720p, 1080p e 4K)** + ZIP de PNGs.
 2. **📘 Estúdio Editorial (eBooks + YouTube → eBook AI):** 10 temas editoriais, Editor Visual em 3 painéis, Estúdio de Capas, importação DOCX/PDF/TXT e exportação **PDF, EPUB 3 e DOCX**.
@@ -504,7 +505,7 @@ Você configura ambos diretamente na página de edição do produto no menu **Pr
     suggestedFollowUps: [
       'Como criar um eBook a partir de um vídeo do YouTube?',
       'Como gerar Voz Neural HD e exportar MP4 no Whiteboard 2.0?',
-      'Quais são os 8 Agentes de IA da HOT-M?',
+      'Como usar o Super Agente CEO e os 11 especialistas?',
     ],
   },
 
@@ -534,43 +535,34 @@ Você configura ambos diretamente na página de edição do produto no menu **Pr
     ],
     suggestedFollowUps: [
       'Como usar o Whiteboard Studio 2.0?',
-      'Quais são os 8 Agentes de IA da HOT-M?',
+      'Como usar o Super Agente CEO e os 11 especialistas?',
       'Como cadastrar um SaaS ou Site na HOT-M?',
     ],
   },
 
-  // 11B. CENTRO DE AGENTES IA (8 ESPECIALISTAS) & GATEWAY API
+  // 11B. API & IA (DEVELOPER / AGENT GATEWAY / MCP)
   {
-    id: 'ai-agents-center',
+    id: 'developer-api-agent-gateway',
     category: 'AI_STUDIO',
-    title: 'Centro de Agentes IA (8 Especialistas) & API para Agentes',
-    keywords: ['agente', 'agentes', 'centro de agentes', 'copywriter', 'cfo', 'trafego', 'ads', 'recuperacao', 'api', 'claude', 'skill'],
+    title: '🔌 API & IA — Chaves API, Agent Gateway e Integração MCP',
+    keywords: ['api', 'api key', 'developer', 'desenvolvedor', 'claude', 'mcp', 'agent-gateway', 'integracao', 'webhook'],
     intentPatterns: [
-      /agentes?/i,
-      /centro de agentes/i,
-      /cfo|tr[aá]fego|copywriter/i,
-      /claude|api key|gateway/i,
+      /api key|agent-gateway|claude|mcp|desenvolvedor|aba api/i,
+      /integrar (agente|sistema|api)/i,
     ],
-    summary: '8 Agentes Especialistas de IA no painel e Gateway API para automação externa.',
-    answer: `O **Centro de Agentes IA (\`/dashboard/agents\`)** disponibiliza **8 agentes especialistas** para acelerar o seu negócio:
+    summary: 'Gere chaves API na aba API & IA (/dashboard/developer) para integrar agentes externos e MCP.',
+    answer: `Na aba **🔌 API & IA** (\`/dashboard/developer\`) você integra agentes externos e automações à sua conta HOT-M:
 
-1. **Copywriter & Páginas de Vendas**
-2. **Arquiteto de Funis & Order Bump**
-3. **Agente de Suporte ao Cliente**
-4. **Estrategista de Lançamentos**
-5. **Agente de Recuperação de Vendas (WhatsApp/Email)**
-6. **Caçador de Afiliados (Affiliate Scout)**
-7. **Gestor de Tráfego & Ads**
-8. **CFO de Precificação & Margens (AOA/USD)**
-
-Também pode gerar **API Keys** em \`/dashboard/developer\` para que agentes externos operem a sua conta via \`/api/v1/agent-gateway\`.`,
+- **Chaves API (API Keys):** Crie e revogue chaves com permissões controladas para automações externas.
+- **Agent Gateway (\`/api/v1/agent-gateway\`):** Endpoint oficial para ligar o **Claude / MCP** ou outros agentes externos à operação da sua conta com segurança.
+- **Webhooks de Produto:** Para receber notificações de vendas por produto, acesse a aba **Produtos** (\`/dashboard/products\`) e abra **Webhooks** no produto desejado.`,
     actionLinks: [
-      { label: '🤖 Abrir Centro de Agentes IA', href: '/dashboard/agents' },
-      { label: '🔌 API & Chaves de Desenvolvedor', href: '/dashboard/developer' },
+      { label: '🔌 Abrir API & IA', href: '/dashboard/developer' },
+      { label: '🤖 Abrir Agentes IA', href: '/dashboard/agents' },
     ],
     suggestedFollowUps: [
+      'Como usar o Super Agente CEO e os 11 especialistas?',
       'Como usar o Whiteboard Studio 2.0?',
-      'Como cadastrar um SaaS ou Site na HOT-M?',
     ],
   },
 
@@ -646,10 +638,10 @@ Ao clicar em **Comprar** em qualquer produto do Hotplace, o comprador escolhe o 
 
 - **🚀 SaaS & Planos Recorrentes:** Cadastre planos mensais/anuais na aba de Assinaturas do produto; os clientes gerem tudo em **Minha Biblioteca (\`/library\`)**.
 - **🔥 Ranking & Temperatura (0°–150°C):** O Hotplace exibe a posição no ranking (#1 até o último), **Temperatura**, **Blueprint %** e **Comissão de Afiliados**, com alternância entre visualização **⊞ Mosaico** e **☰ Detalhes**.
-- **📈 Gráficos por Produto & Analytics Pro:** Em **Meus Produtos**, clique em **📊 Gráfico** em qualquer item para ver a curva de vendas desde a criação, ou abra **Analytics do Produtor** (\`/dashboard/analytics\`) para KPIs completos.`,
+- **📈 Gráficos por Produto & Métricas:** Na aba **Produtos** (\`/dashboard/products\`), clique em **📊 Gráfico** em qualquer item para ver a curva de vendas desde a criação, ou abra a aba **Métricas** (\`/dashboard/analytics\`) para KPIs completos.`,
     actionLinks: [
-      { label: '📈 Abrir Analytics do Produtor', href: '/dashboard/analytics' },
-      { label: '📦 Ver Meus Produtos & Gráficos', href: '/dashboard/products' },
+      { label: '📈 Abrir Métricas', href: '/dashboard/analytics' },
+      { label: '📦 Ver Produtos & Gráficos', href: '/dashboard/products' },
       { label: '🔥 Ver Ranking no Hotplace', href: '/marketplace' },
     ],
     suggestedFollowUps: [
@@ -683,7 +675,7 @@ Ao clicar em **Comprar** em qualquer produto do Hotplace, o comprador escolhe o 
       /whatsapp.*agente|aplicar copy/i,
     ],
     summary: 'O Centro de Agentes conta com 12 agentes reais ligados ao Supabase, liderados pelo Super Agente CEO.',
-    answer: `O **Centro de Agentes HOT-M (\`/dashboard/agents\`)** agora possui **12 agentes ligados em tempo real ao seu Supabase**:
+    answer: `A aba **🤖 Agentes** (\`/dashboard/agents\`) possui **12 agentes reais ligados ao seu Supabase** — com visualização configurável entre **⊞ Mosaico** e **☰ Linhas em Detalhes**:
 
 - **👑 Super Agente CEO (Orquestrador Geral):** Recebe a sua meta (ex: *"Faturar 500.000 Kz esta semana"*), mobiliza automaticamente de 3 a 5 especialistas, cruza dados reais e gera um **Plano Executivo 360°**.
 - **11 Especialistas:** **✍️ Copywriter & Ofertas**, **🔎 Radar de Nichos**, **🛡️ Retenção & LTV**, **💼 Closer 24/7**, **🔥 Recuperador Multicaixa**, **🤝 Caçador de Afiliados**, **📊 Tráfego & Ads**, **💰 CFO Precificação**, **📈 Growth**, **🎓 Tutor LMS** e **🛡️ Operações Admin**.
@@ -825,6 +817,54 @@ Ao clicar em **Comprar** em qualquer produto do Hotplace, o comprador escolhe o 
       'Como usar o Super Agente CEO e os 11 especialistas?',
     ],
   },
+
+  // 19. MAPA OFICIAL DAS ABAS, VISUALIZAÇÃO MOSAICO/LINHAS & PUBLICAÇÃO DIRECTA
+  {
+    id: 'panel-navigation-views-publish',
+    category: 'GENERAL',
+    title: '🧭 Mapa Oficial das Abas do Painel, Modos Mosaico/Linhas & Botão Publicar',
+    keywords: [
+      'abas',
+      'menu',
+      'navegacao',
+      'onde fica',
+      'mosaico',
+      'linhas em detalhes',
+      'modo detalhes',
+      'botao publicar',
+      'publicar agora',
+      'publicar curso',
+      'perfil',
+      'notificacoes',
+      'ranking',
+      'recuperar vendas',
+    ],
+    intentPatterns: [
+      /quais (s[aã]o as )?abas|onde fica|como encontro|mapa do painel/i,
+      /mosaico|linhas em detalhes|modo detalhes|modo lista/i,
+      /bot[aã]o publicar|onde (eu )?publico|publicar (produto|curso|projeto)/i,
+    ],
+    summary: 'Lista exata das abas reais do Painel HOT-M, alternância Mosaico/Linhas em Detalhes e onde publicar produtos e cursos.',
+    answer: `As **abas reais do menu superior do Painel HOT-M** são:
+
+- **Painel Geral** (\`/dashboard\`) — KPIs e atalhos (**+ Criar Novo Produto**, **Solicitar Saque**, **💬 Recuperar Vendas** em \`/dashboard/recovery\`, **🏆 Ranking & XP** em \`/dashboard/leaderboard\`, **🔔 Notificações** em \`/dashboard/notifications\`).
+- **✨ Estúdio IA** (\`/dashboard/ai-studio\`) — Project Hub (**⊞ Mosaico / ☰ Linhas em Detalhes** + botão **🚀 Publicar**), Whiteboard 2.0, Estúdio Editorial, Hybrid e Templates.
+- **🔥 Hotplace** (\`/marketplace\`), **Produtos** (\`/dashboard/products\`), **Finanças** (\`/dashboard/finance\`), **💎 Planos PRO** (\`/dashboard/billing\`), **Métricas** (\`/dashboard/analytics\`), **Afiliados** (\`/dashboard/affiliates\`), **🤖 Agentes** (\`/dashboard/agents\`), **🔌 API & IA** (\`/dashboard/developer\`), **Suporte** (\`/dashboard/support\`), **Perfil** (\`/dashboard/profile\`) e **🎓 Minha Biblioteca** (\`/library\`).
+
+**Modos ⊞ Mosaico / ☰ Linhas em Detalhes:** disponíveis em **Hotplace**, **Produtos**, **🤖 Agentes**, **✨ Estúdio IA**, **Afiliados** e **Minha Biblioteca**.
+**Botão 🚀 Publicar:** disponível em \`/dashboard/products/new\` (**Publicar Agora**), \`/dashboard/ai-studio\`, \`/dashboard/products\` e \`/dashboard/products/[id]/course\` (**Publicar Curso**).`,
+    actionLinks: [
+      { label: '🚀 Painel Geral', href: '/dashboard' },
+      { label: '📦 Produtos', href: '/dashboard/products' },
+      { label: '✨ Estúdio IA', href: '/dashboard/ai-studio' },
+      { label: '🤖 Agentes IA', href: '/dashboard/agents' },
+    ],
+    suggestedFollowUps: [
+      'Como cadastrar e publicar um produto novo?',
+      'Como usar o Super Agente CEO e os 11 especialistas?',
+      'Como funciona o Saque Express 24h e os Planos PRO?',
+    ],
+  },
 ];
 
 /**
@@ -839,20 +879,20 @@ export function searchKnowledgeBase(query: string): AssistantAnswer {
       topicId: 'welcome',
       title: 'Olá! Sou o Assistente Inteligente HOT-M ✨',
       category: 'GENERAL',
-      content: `Olá! Sou o **Assistente Oficial HOT-M 2026 (AI Core Gateway + Modo Offline)**. Conheço toda a plataforma atualizada: **👑 Super Agente CEO + 11 Especialistas**, **Whiteboard Studio 2.0 + Vídeo Capa 8s no Hotplace**, **Estúdio Editorial (eBooks + YouTube → eBook)**, **Planos PRO (300 créditos) / Studio (1.200 créditos) com devolução automática em falhas**, **Ledger Bancário Atómico & Saque Express 24h (3%)** e **Multicaixa Express / ProxyPay / PayPay / PayPal**.
+      content: `Olá! Sou o **Assistente Oficial HOT-M 2026** (com memória persistente, mensagens recolhíveis e modo offline). Conheço todas as abas reais do painel: **🤖 Agentes (12 especialistas + Mosaico/Linhas)**, **✨ Estúdio IA (Whiteboard 2.0, eBooks + Publicar direto)**, **Produtos & Publicação Direta**, **💎 Planos PRO/Studio com devolução automática de créditos**, **Finanças (Ledger Atómico & Saque Express 24h)**, **Métricas**, **Afiliados** e **🔥 Hotplace**.
 
-Como posso ajudar você hoje? Escolha um atalho ou escreva a sua dúvida!`,
+Como posso ajudar hoje? Escolha um atalho ou escreva a sua dúvida!`,
       actionLinks: [
-        { label: '👑 Super Agente CEO', href: '/dashboard/agents' },
-        { label: '✨ Abrir Estúdio IA', href: '/dashboard/ai-studio' },
+        { label: '🤖 Agentes IA', href: '/dashboard/agents' },
+        { label: '✨ Estúdio IA', href: '/dashboard/ai-studio' },
+        { label: '➕ Criar Produto', href: '/dashboard/products/new' },
         { label: '💎 Planos PRO', href: '/dashboard/billing' },
       ],
       suggestedFollowUps: [
+        'Quais são as abas do painel e onde fica o botão Publicar?',
         'Como usar o Super Agente CEO e os 11 especialistas?',
-        'Como aparecer na 1ª página do Hotplace com vídeo de 8s?',
         'Como funciona o Saque Express 24h e os Planos PRO?',
         'Como usar o Whiteboard Studio 2.0 com Voz Neural HD?',
-        'Como criar um eBook a partir de um vídeo do YouTube?',
       ],
       confidence: 1.0,
     };
