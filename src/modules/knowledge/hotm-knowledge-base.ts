@@ -865,6 +865,54 @@ Ao clicar em **Comprar** em qualquer produto do Hotplace, o comprador escolhe o 
       'Como funciona o Saque Express 24h e os Planos PRO?',
     ],
   },
+
+  // 20. HOT-M ADS — PUBLICIDADE NATIVA & PATROCÍNIOS DIRECTOS B2B
+  {
+    id: 'hotm-ads-native-sponsorships',
+    category: 'HOTPLACE',
+    title: '📣 HOT-M Ads — Publicidade Nativa, Banners Patrocinados & Como Anunciar',
+    keywords: [
+      'publicidade',
+      'anunciar',
+      'anuncio',
+      'anuncios',
+      'banner',
+      'patrocinado',
+      'patrocinio',
+      'hot-m ads',
+      'parceiro',
+      'marca',
+      'empresa',
+      'ctr',
+    ],
+    intentPatterns: [
+      /publicidade|anunciar|an[uú]ncio|hot-?m ads/i,
+      /banner (patrocinado|no topo)|patroc[ií]nio (directo|direto|b2b)|parceiro oficial/i,
+      /aba publicidade|campanha(s)? de publicidade|ctr/i,
+    ],
+    summary: 'Banners patrocinados nativos no topo do Hotplace e na Biblioteca, vendidos em Kwanzas a marcas e criadores, com impressões, cliques e CTR reais.',
+    answer: `O **HOT-M Ads** é o sistema oficial de **publicidade nativa** da plataforma, pensado para o mercado angolano (100% em **Kwanzas**, sem anúncios externos de terceiros):
+
+1. **📍 Onde os anúncios aparecem:**
+   - **🔥 Topo do Hotplace** (\`/marketplace\`) — banner hero rotativo de maior visibilidade.
+   - **🎓 Minha Biblioteca** (\`/library\`) — banner compacto e discreto.
+   - **Nunca** no Checkout nem dentro de cursos pagos (para não prejudicar as vendas).
+2. **🏢 Para Marcas, Empresas e Criadores (Anunciantes):**
+   - Clique em **"Anunciar na HOT-M"** no rodapé de qualquer banner ou abra um chamado na aba **Suporte** (\`/dashboard/support\`) indicando a marca, a oferta, o link e o período desejado.
+   - Cada campanha recebe relatório com **impressões, cliques e CTR (%)** reais.
+   - Para destacar **um produto próprio** no Hotplace, use também o **🚀 Impulsionamento na 1.ª Página** na aba **Produtos** (\`/dashboard/products\` → Impulsionar).
+3. **🛡️ Para Administradores:** gerem tudo na aba **📣 Publicidade** do **Painel Admin** (\`/dashboard/admin\`): criar campanha (marca, título, oferta, link, imagem, local, tema, valor em Kz e duração em dias), pausar/activar, remover e acompanhar a receita total e o CTR médio.`,
+    actionLinks: [
+      { label: '📣 Anunciar na HOT-M', href: '/dashboard/support' },
+      { label: '🔥 Ver Hotplace', href: '/marketplace' },
+      { label: '🚀 Impulsionar Meu Produto', href: '/dashboard/products' },
+    ],
+    suggestedFollowUps: [
+      'Como aparecer na 1ª página do Hotplace com vídeo de 8s?',
+      'Quais são as abas do painel e onde fica o botão Publicar?',
+      'Quais são as taxas e comissões da plataforma HOT-M?',
+    ],
+  },
 ];
 
 /**
@@ -879,7 +927,7 @@ export function searchKnowledgeBase(query: string): AssistantAnswer {
       topicId: 'welcome',
       title: 'Olá! Sou o Assistente Inteligente HOT-M ✨',
       category: 'GENERAL',
-      content: `Olá! Sou o **Assistente Oficial HOT-M 2026** (com memória persistente, mensagens recolhíveis e modo offline). Conheço todas as abas reais do painel: **🤖 Agentes (12 especialistas + Mosaico/Linhas)**, **✨ Estúdio IA (Whiteboard 2.0, eBooks + Publicar direto)**, **Produtos & Publicação Direta**, **💎 Planos PRO/Studio com devolução automática de créditos**, **Finanças (Ledger Atómico & Saque Express 24h)**, **Métricas**, **Afiliados** e **🔥 Hotplace**.
+      content: `Olá! Sou o **Assistente Oficial HOT-M 2026** (com memória persistente, mensagens recolhíveis e modo offline). Conheço todas as abas reais do painel: **🤖 Agentes (12 especialistas + Mosaico/Linhas)**, **✨ Estúdio IA (Whiteboard 2.0, eBooks + Publicar direto)**, **Produtos & Publicação Direta**, **💎 Planos PRO/Studio com devolução automática de créditos**, **Finanças (Ledger Atómico & Saque Express 24h)**, **Métricas**, **Afiliados**, **🔥 Hotplace** e **📣 HOT-M Ads (Publicidade Nativa)**.
 
 Como posso ajudar hoje? Escolha um atalho ou escreva a sua dúvida!`,
       actionLinks: [
@@ -892,7 +940,7 @@ Como posso ajudar hoje? Escolha um atalho ou escreva a sua dúvida!`,
         'Quais são as abas do painel e onde fica o botão Publicar?',
         'Como usar o Super Agente CEO e os 11 especialistas?',
         'Como funciona o Saque Express 24h e os Planos PRO?',
-        'Como usar o Whiteboard Studio 2.0 com Voz Neural HD?',
+        'Como anunciar a minha marca na HOT-M (HOT-M Ads)?',
       ],
       confidence: 1.0,
     };

@@ -73,9 +73,11 @@ Menu superior do Painel (\`/dashboard\`):
 9. **🤖 Agentes** (\`/dashboard/agents\`) — **12 Agentes reais ligados ao Supabase** (👑 Super Agente CEO + 11 Especialistas), com alternador **⊞ Mosaico / ☰ Linhas em Detalhes** e Histórico de Missões.
 10. **🔌 API & IA** (\`/dashboard/developer\`) — API Keys e Agent Gateway MCP.
 11. **Suporte** (\`/dashboard/support\`) — Chamados, garantia e disputas.
-12. **🛡️ Admin** (\`/dashboard/admin\`) — apenas para administradores.
+12. **🛡️ Admin** (\`/dashboard/admin\`) — apenas para administradores; inclui as sub-abas Telemetria, **📣 Publicidade** (gestão de campanhas HOT-M Ads), Ranking, Utilizadores, Saques, Reembolsos, Auditoria e Parâmetros.
 13. **Perfil** (\`/dashboard/profile\`) — dados da conta.
 14. **🎓 Minha Biblioteca (LMS)** (\`/library\`) — cursos e downloads do aluno, também com alternador **⊞ Mosaico / ☰ Linhas em Detalhes**.
+
+15. **📣 HOT-M Ads (Publicidade Nativa)** — banners patrocinados vendidos em Kwanzas a marcas/criadores, exibidos no **topo do Hotplace** (\`/marketplace\`) e de forma compacta em **Minha Biblioteca** (\`/library\`), com impressões, cliques e CTR reais. Nunca aparecem no Checkout nem dentro de cursos pagos. Anunciantes: clicar em **"Anunciar na HOT-M"** no banner ou abrir chamado em **Suporte** (\`/dashboard/support\`). Para destacar um produto próprio: **🚀 Impulsionar 1.ª Página** em **Produtos**. Admins gerem campanhas em **Admin → 📣 Publicidade**.
 
 Gateways oficiais: Multicaixa Express, Referência ProxyPay, PayPay África e PayPal.
 Modos do Assistente: **Ajuda** (informativo), **Preparar** (rascunhos com especialistas sem alterar dados) e **Executar** (ações autorizadas com confirmação humana).

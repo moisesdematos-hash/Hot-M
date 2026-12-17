@@ -96,6 +96,16 @@ const MODULE_RULES: Array<{ pattern: RegExp; href: string; label: string }> = [
     label: '🎧 Suporte',
   },
   {
+    pattern: /aba publicidade|gerir campanhas|campanhas de publicidade/i,
+    href: '/dashboard/admin',
+    label: '📣 Admin → Publicidade',
+  },
+  {
+    pattern: /anunciar na hot-?m|hot-?m ads|publicidade|banner patrocinado|patroc[ií]nio directo|anunciar a minha marca/i,
+    href: '/dashboard/support',
+    label: '📣 Anunciar na HOT-M',
+  },
+  {
     pattern: /aba admin|painel( de)? admin|super admin/i,
     href: '/dashboard/admin',
     label: '🛡️ Admin',
