@@ -4,6 +4,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { HotplaceMediaPreview } from '@/components/marketplace/HotplaceMediaPreview';
+import { HotmSponsoredBanner } from '@/components/ads/HotmSponsoredBanner';
 
 interface MarketplaceProduct {
   id: string;
@@ -392,6 +393,9 @@ export default function HotplaceMarketplacePage() {
             </span>
           </div>
         </div>
+
+        {/* 3.5. Banner Hero Patrocinado HOT-M Ads (B2B Angola & Lançamentos) */}
+        <HotmSponsoredBanner placement="HOTPLACE_HERO" />
 
         {/* 4. Grid de Produtos do Hotplace */}
         {isLoading ? (

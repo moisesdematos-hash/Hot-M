@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { HotmSponsoredBanner } from '@/components/ads/HotmSponsoredBanner';
 
 interface EntitlementItem {
   id: string;
@@ -178,6 +179,9 @@ export default function BuyerLibraryPage() {
           </Link>
         </div>
       </div>
+
+      {/* Banner Patrocinado Discreto (HOT-M Ads — apenas se houver campanha ativa para Biblioteca) */}
+      <HotmSponsoredBanner placement="LIBRARY_BANNER" compact />
 
       {error && (
         <div className="p-4 rounded-lg bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 text-sm">

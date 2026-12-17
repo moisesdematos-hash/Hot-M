@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import AiHealthAdminPanel from '@/components/admin/AiHealthAdminPanel';
 import AdminTrustSettingsPanel from '@/components/admin/AdminTrustSettingsPanel';
+import AdminAdsPanel from '@/components/admin/AdminAdsPanel';
 
 interface PlatformMetrics {
   totalOrders: number;
@@ -95,6 +96,7 @@ interface AdminAuditLog {
 
 type AdminTab =
   | 'METRICS'
+  | 'ADS'
   | 'RANKING'
   | 'USERS'
   | 'WITHDRAWALS'
@@ -489,9 +491,10 @@ export default function AdminOperationsPage() {
         )}
 
         {/* Segmented Tabs */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 p-1.5 rounded-2xl bg-slate-900/80 border border-slate-800/80 backdrop-blur-md">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 p-1.5 rounded-2xl bg-slate-900/80 border border-slate-800/80 backdrop-blur-md">
           {[
             { id: 'METRICS' as const, label: '📊 Telemetria' },
+            { id: 'ADS' as const, label: '📣 Publicidade' },
             { id: 'RANKING' as const, label: `🏆 Ranking (${rankedProducts.length})` },
             { id: 'USERS' as const, label: `👥 Utilizadores (${users.length})` },
             { id: 'WITHDRAWALS' as const, label: `💸 Saques (${withdrawals.length})` },
@@ -646,6 +649,8 @@ export default function AdminOperationsPage() {
               </div>
             </div>
           </div>
+        ) : activeTab === 'ADS' ? (
+          <AdminAdsPanel />
         ) : activeTab === 'RANKING' ? (
           <div className="p-6 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
