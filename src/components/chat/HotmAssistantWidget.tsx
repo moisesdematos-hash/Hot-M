@@ -8,30 +8,14 @@ import {
   extractAutoActionLinks,
   resolveHotmMentionHref,
 } from '@/modules/knowledge/assistant-links';
+import {
+  clearAssistantMemory,
+  loadAssistantMemory,
+  saveAssistantMemory,
+  type PersistedChatMessage,
+} from '@/components/chat/assistant-memory-store';
 
-interface ConfirmationCardData {
-  confirmationId: string;
-  agentId: string;
-  actionType: string;
-  previewSummary: string;
-  effects: string[];
-  expiresAt: string;
-  status: 'PENDING' | 'EXECUTED' | 'REJECTED' | 'FAILED';
-  result?: Record<string, unknown>;
-  error?: string;
-}
-
-interface ChatMessage {
-  id: string;
-  sender: 'user' | 'assistant';
-  text: string;
-  mode?: 'GROQ_AI' | 'LOCAL_FALLBACK' | 'PREPARE' | 'EXECUTE_PREVIEW';
-  routedAgentId?: string;
-  confirmation?: ConfirmationCardData;
-  actionLinks?: Array<{ label: string; href: string }>;
-  suggestedFollowUps?: string[];
-  timestamp: string;
-}
+type ChatMessage = PersistedChatMessage;
 
 function renderFormattedText(
   text: string,
@@ -131,7 +115,21 @@ export function HotmAssistantWidget() {
   const [assistantMode, setAssistantMode] = useState<'HELP' | 'PREPARE' | 'EXECUTE'>('HELP');
   const [selectedAgent, setSelectedAgent] = useState<string>('AUTO');
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [memoryHydrated, setMemoryHydrated] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const buildWelcomeMessage = (): ChatMessage => {
+    const welcome = searchKnowledgeBase('');
+    return {
+      id: `msg-welcome-${Date.now()}`,
+      sender: 'assistant',
+      text: welcome.content,
+      mode: 'LOCAL_FALLBACK',
+      actionLinks: welcome.actionLinks,
+      suggestedFollowUps: welcome.suggestedFollowUps,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    };
+  };
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -146,21 +144,28 @@ export function HotmAssistantWidget() {
     };
   }, []);
 
-  // Inicializar com mensagem de boas-vindas atualizada
+  // Carregar memória persistente do navegador (ou inicializar com boas-vindas)
   useEffect(() => {
-    const welcome = searchKnowledgeBase('');
-    setMessages([
-      {
-        id: 'msg-welcome',
-        sender: 'assistant',
-        text: welcome.content,
-        mode: 'LOCAL_FALLBACK',
-        actionLinks: welcome.actionLinks,
-        suggestedFollowUps: welcome.suggestedFollowUps,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      },
-    ]);
+    const saved = loadAssistantMemory();
+    if (saved && saved.messages.length > 0) {
+      setMessages(saved.messages);
+      setAssistantMode(saved.assistantMode);
+      setSelectedAgent(saved.selectedAgent);
+    } else {
+      setMessages([buildWelcomeMessage()]);
+    }
+    setMemoryHydrated(true);
   }, []);
+
+  // Persistir automaticamente a conversa e preferências em localStorage
+  useEffect(() => {
+    if (!memoryHydrated || messages.length === 0) return;
+    saveAssistantMemory({
+      messages,
+      assistantMode,
+      selectedAgent,
+    });
+  }, [messages, assistantMode, selectedAgent, memoryHydrated]);
 
   // Rolar para a última mensagem
   useEffect(() => {
@@ -196,9 +201,9 @@ export function HotmAssistantWidget() {
             mode: assistantMode,
             preferredAgentId: selectedAgent !== 'AUTO' ? selectedAgent : undefined,
             currentPath: pathname,
-            history: nextHistory.slice(-6).map((m) => ({
+            history: nextHistory.slice(-8).map((m) => ({
               sender: m.sender,
-              text: m.text,
+              text: m.text.slice(0, 1450),
             })),
           }),
         });
@@ -289,18 +294,16 @@ export function HotmAssistantWidget() {
   };
 
   const handleClearHistory = () => {
-    const welcome = searchKnowledgeBase('');
-    setMessages([
-      {
-        id: `welcome-${Date.now()}`,
-        sender: 'assistant',
-        text: welcome.content,
-        mode: 'LOCAL_FALLBACK',
-        actionLinks: welcome.actionLinks,
-        suggestedFollowUps: welcome.suggestedFollowUps,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      },
-    ]);
+    clearAssistantMemory();
+    setInput('');
+    setConfirmingId(null);
+    const fresh = [buildWelcomeMessage()];
+    setMessages(fresh);
+    saveAssistantMemory({
+      messages: fresh,
+      assistantMode,
+      selectedAgent,
+    });
   };
 
   return (
@@ -368,24 +371,29 @@ export function HotmAssistantWidget() {
                 <p className="text-[11px] text-orange-100 flex items-center gap-1">
                   <span>●</span>{' '}
                   {isOnline
-                    ? 'Groq IA + Base HOT-M 2026 ativa'
-                    : 'Base local instantânea sem internet'}
+                    ? 'AI Core Gateway · Memória persistente'
+                    : 'Base local offline · Memória ativa'}
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-1 text-white">
+            <div className="flex items-center gap-1.5 text-white">
               <button
+                type="button"
                 onClick={handleClearHistory}
-                className="w-8 h-8 rounded-lg hover:bg-white/20 flex items-center justify-center text-xs transition"
-                title="Reiniciar Conversa"
+                className="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-red-600/90 flex items-center gap-1 text-[11px] font-bold transition"
+                title="Apagar conversa e limpar memória"
+                aria-label="Apagar conversa"
               >
-                🔄
+                <span>🗑️</span>
+                <span>Apagar</span>
               </button>
               <button
+                type="button"
                 onClick={() => setIsOpen(false)}
                 className="w-8 h-8 rounded-lg hover:bg-white/20 flex items-center justify-center text-sm font-bold transition"
                 title="Fechar"
+                aria-label="Fechar assistente"
               >
                 ✕
               </button>
@@ -455,10 +463,10 @@ export function HotmAssistantWidget() {
               📘 eBooks &amp; YouTube
             </button>
             <button
-              onClick={() => void handleSend('Quais são os 8 Agentes de IA da HOT-M?')}
+              onClick={() => void handleSend('Como usar o Super Agente CEO e os 11 especialistas?')}
               className="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-orange-600/30 hover:text-orange-400 border border-slate-700 whitespace-nowrap transition"
             >
-              🤖 8 Agentes IA
+              🤖 12 Agentes IA
             </button>
             <button
               onClick={() => void handleSend('Como cadastrar um SaaS, Site ou Assinatura na HOT-M?')}

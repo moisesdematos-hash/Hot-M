@@ -108,24 +108,31 @@ const SAFE_STATIC_ROUTE_PREFIXES = [
  * ou nome de botão/módulo (ex: `Super Agente CEO`, `Saque Express 24h`) em um href seguro.
  */
 export function resolveHotmMentionHref(rawText: string): string | null {
-  const cleaned = rawText.trim().replace(/^[^\p{L}\p{N}/]+/u, '').replace(/[.:,;!?]+$/, '').trim();
+  const cleaned = rawText
+    .trim()
+    .replace(/^[^\p{L}\p{N}/]+/u, '')
+    .replace(/[`'"*.,;:!?)}\]]+$/g, '')
+    .trim();
   if (!cleaned) return null;
 
   // 1. Rota explícita começando com "/"
   if (cleaned.startsWith('/')) {
+    const safeRoute = cleaned.replace(/[^A-Za-z0-9/_[\]-]+$/g, '');
+    if (!safeRoute || !/^\/[A-Za-z0-9/_[\]-]*$/.test(safeRoute)) return null;
+
     // Nunca transformar rotas de API ou placeholders dinâmicos em link quebrado (404)
-    if (cleaned.startsWith('/api/')) {
+    if (safeRoute.startsWith('/api/')) {
       return '/dashboard/developer';
     }
-    if (cleaned.includes('[')) {
-      if (cleaned.includes('ai-studio')) return '/dashboard/ai-studio';
-      if (cleaned.startsWith('/dashboard/products')) return '/dashboard/products';
-      if (cleaned.startsWith('/p/')) return '/marketplace';
-      if (cleaned.startsWith('/library')) return '/library';
+    if (safeRoute.includes('[')) {
+      if (safeRoute.includes('ai-studio')) return '/dashboard/ai-studio';
+      if (safeRoute.startsWith('/dashboard/products')) return '/dashboard/products';
+      if (safeRoute.startsWith('/p/')) return '/marketplace';
+      if (safeRoute.startsWith('/library')) return '/library';
       return '/dashboard';
     }
-    if (SAFE_STATIC_ROUTE_PREFIXES.some((prefix) => cleaned === prefix || cleaned.startsWith(`${prefix}/`))) {
-      return cleaned;
+    if (SAFE_STATIC_ROUTE_PREFIXES.some((prefix) => safeRoute === prefix || safeRoute.startsWith(`${prefix}/`))) {
+      return safeRoute;
     }
     return null;
   }
