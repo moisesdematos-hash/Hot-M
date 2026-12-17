@@ -56,6 +56,7 @@ export default function EditProductPage() {
   const [isDefaultOffer, setIsDefaultOffer] = useState(true);
 
   const [isSaving, setIsSaving] = useState(false);
+  const [isImprovingCopy, setIsImprovingCopy] = useState(false);
   const [isCreatingOffer, setIsCreatingOffer] = useState(false);
   const [isChangingStatus, setIsChangingStatus] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -97,6 +98,36 @@ export default function EditProductPage() {
   useEffect(() => {
     if (productId) void loadAll();
   }, [productId, loadAll]);
+
+  async function handleImproveCopyWithAi() {
+    if (!title.trim()) {
+      setError('Escreva pelo menos um título inicial para a IA melhorar.');
+      return;
+    }
+    setIsImprovingCopy(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const res = await fetch('/api/v1/ai-studio/improve-copy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: title.trim(),
+          description: description.trim(),
+          productType: product?.product_type || 'DIGITAL_DOWNLOAD',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Não foi possível melhorar a copy agora.');
+      if (data.title) setTitle(data.title);
+      if (data.description) setDescription(data.description);
+      setSuccess('✨ Título e descrição melhorados com IA! Revise abaixo e clique em 🚀 Publicar ou 💾 Salvar.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao melhorar copy com IA.');
+    } finally {
+      setIsImprovingCopy(false);
+    }
+  }
 
   async function handleSaveDetails(e: React.FormEvent) {
     e.preventDefault();
@@ -438,7 +469,18 @@ export default function EditProductPage() {
         onSubmit={handleSaveDetails}
         className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-5 shadow-sm"
       >
-        <h2 className="text-lg font-black">1. Informações Gerais, Capa &amp; Entrega</h2>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <h2 className="text-lg font-black">1. Informações Gerais, Capa &amp; Entrega</h2>
+          <button
+            type="button"
+            disabled={isImprovingCopy || !title.trim()}
+            onClick={handleImproveCopyWithAi}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-black shadow transition disabled:opacity-50"
+          >
+            <span>✨</span>
+            <span>{isImprovingCopy ? 'A melhorar com IA...' : 'Melhorar Título & Descrição com IA'}</span>
+          </button>
+        </div>
 
         <div>
           <label className="block text-xs font-bold text-slate-500 mb-1">Nome do Produto *</label>

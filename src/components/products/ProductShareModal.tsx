@@ -5,11 +5,18 @@ import React, { useState } from 'react';
 interface ProductShareModalProps {
   title: string;
   slug: string;
+  priceLabel?: string;
   onClose: () => void;
 }
 
-export function ProductShareModal({ title, slug, onClose }: ProductShareModalProps) {
+export function ProductShareModal({
+  title,
+  slug,
+  priceLabel,
+  onClose,
+}: ProductShareModalProps) {
   const [copied, setCopied] = useState(false);
+  const [generatingPoster, setGeneratingPoster] = useState(false);
 
   const origin =
     typeof window !== 'undefined' && window.location?.origin
@@ -31,6 +38,119 @@ export function ProductShareModal({ title, slug, onClose }: ProductShareModalPro
       window.setTimeout(() => setCopied(false), 2500);
     } catch {
       // Fallback
+    }
+  };
+
+  // #3 Gerador Automático de Cartaz Vertical PNG (1080x1920) para Status WhatsApp & Instagram Stories
+  const handleDownloadStoryPoster = () => {
+    setGeneratingPoster(true);
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1080;
+      canvas.height = 1920;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      // Fundo gradiente premium HOT-M
+      const bg = ctx.createLinearGradient(0, 0, 1080, 1920);
+      bg.addColorStop(0, '#0f172a');
+      bg.addColorStop(0.45, '#1e1b4b');
+      bg.addColorStop(1, '#9a3412');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 1080, 1920);
+
+      // Círculos decorativos subtis
+      ctx.fillStyle = 'rgba(249, 115, 22, 0.16)';
+      ctx.beginPath();
+      ctx.arc(920, 260, 290, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.12)';
+      ctx.beginPath();
+      ctx.arc(160, 1620, 320, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Selo HOT-M Oficial no topo
+      ctx.fillStyle = '#ea580c';
+      ctx.beginPath();
+      ctx.roundRect(330, 130, 420, 78, 39);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 34px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('🔥 OFERTA OFICIAL HOT-M', 540, 181);
+
+      // Cartão central branco translúcido
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.strokeStyle = 'rgba(251, 146, 60, 0.55)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(80, 310, 920, 960, 48);
+      ctx.fill();
+      ctx.stroke();
+
+      // Título do produto com quebra de linha automática
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 64px sans-serif';
+      ctx.textAlign = 'center';
+      const words = title.split(/\s+/);
+      const lines: string[] = [];
+      let currentLine = '';
+      for (const word of words) {
+        const test = currentLine ? `${currentLine} ${word}` : word;
+        if (ctx.measureText(test).width > 800 && currentLine) {
+          lines.push(currentLine);
+          currentLine = word;
+        } else {
+          currentLine = test;
+        }
+      }
+      if (currentLine) lines.push(currentLine);
+
+      let y = 470;
+      for (const line of lines.slice(0, 5)) {
+        ctx.fillText(line, 540, y);
+        y += 84;
+      }
+
+      // Badge de Preço / Acesso
+      ctx.fillStyle = '#10b981';
+      ctx.beginPath();
+      ctx.roundRect(220, 930, 640, 110, 28);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 46px sans-serif';
+      ctx.fillText(priceLabel ? `⚡ ${priceLabel}` : '⚡ ACESSO IMEDIATO', 540, 1000);
+
+      // Benefícios / Gateways Angola
+      ctx.fillStyle = '#fed7aa';
+      ctx.font = 'bold 32px sans-serif';
+      ctx.fillText('✓ Multicaixa Express  •  ✓ Referência ATM', 540, 1125);
+      ctx.fillText('✓ PayPay África  •  ✓ Entrega Automática', 540, 1185);
+
+      // Rodapé com link directo
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.beginPath();
+      ctx.roundRect(90, 1380, 900, 190, 36);
+      ctx.fill();
+      ctx.fillStyle = '#fde68a';
+      ctx.font = 'bold 34px sans-serif';
+      ctx.fillText('📲 GARANTA AGORA NO LINK:', 540, 1455);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 30px monospace';
+      const shortDisplayUrl = shareUrl.replace(/^https?:\/\//, '').slice(0, 44);
+      ctx.fillText(shortDisplayUrl, 540, 1525);
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+      ctx.font = 'bold 28px sans-serif';
+      ctx.fillText('HOT-M • Plataforma Oficial de Infoprodutos de Angola', 540, 1780);
+
+      const dataUrl = canvas.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = `cartaz-stories-${slug}.png`;
+      a.click();
+    } finally {
+      setGeneratingPoster(false);
     }
   };
 
@@ -85,16 +205,27 @@ export function ProductShareModal({ title, slug, onClose }: ProductShareModalPro
             </div>
           </div>
 
-          {/* Botão WhatsApp */}
-          <a
-            href={whatsappHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center justify-center gap-2 shadow transition"
-          >
-            <span>💬</span>
-            <span>Enviar Agora pelo WhatsApp</span>
-          </a>
+          {/* Botão WhatsApp + #3 Gerador de Cartaz PNG p/ Stories */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <a
+              href={whatsappHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow transition"
+            >
+              <span>💬</span>
+              <span>Enviar no WhatsApp</span>
+            </a>
+            <button
+              type="button"
+              disabled={generatingPoster}
+              onClick={handleDownloadStoryPoster}
+              className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow transition disabled:opacity-50"
+            >
+              <span>🎨</span>
+              <span>{generatingPoster ? 'A gerar PNG...' : 'Baixar Cartaz Stories'}</span>
+            </button>
+          </div>
 
           {/* QR Code */}
           <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex flex-col items-center gap-2.5">

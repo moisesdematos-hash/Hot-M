@@ -6,6 +6,10 @@ import { useRouter } from 'next/navigation';
 import { HotplaceMediaPreview } from '@/components/marketplace/HotplaceMediaPreview';
 import { HotmSponsoredBanner } from '@/components/ads/HotmSponsoredBanner';
 import { UxQuickControls } from '@/components/ux/UxQuickControls';
+import {
+  HotplaceCompareModal,
+  HotplaceFlashDealsStrip,
+} from '@/components/marketplace/HotplaceFlashDealsAndCompare';
 
 interface MarketplaceProduct {
   id: string;
@@ -55,6 +59,44 @@ export default function HotplaceMarketplacePage() {
   const [showPageSizeMenu, setShowPageSizeMenu] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<MarketplaceProduct | null>(null);
   const [detailModalTab, setDetailModalTab] = useState<'OVERVIEW' | 'INCLUDES' | 'SPECS' | 'GUARANTEE'>('OVERVIEW');
+  const [wishlistIds, setWishlistIds] = useState<string[]>([]);
+  const [wishlistOnly, setWishlistOnly] = useState(false);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [compareOpen, setCompareOpen] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem('hotm_wishlist_v1');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) setWishlistIds(parsed.filter((x) => typeof x === 'string'));
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const toggleWishlist = (productId: string) => {
+    setWishlistIds((prev) => {
+      const next = prev.includes(productId)
+        ? prev.filter((id) => id !== productId)
+        : [...prev, productId];
+      try {
+        window.localStorage.setItem('hotm_wishlist_v1', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const toggleCompare = (productId: string) => {
+    setCompareIds((prev) => {
+      if (prev.includes(productId)) return prev.filter((id) => id !== productId);
+      if (prev.length >= 3) return [...prev.slice(1), productId];
+      return [...prev, productId];
+    });
+  };
   const [isProcessingCheckout, setIsProcessingCheckout] = useState<string | null>(null);
   const [freeClaimUpsell, setFreeClaimUpsell] = useState<{
     message: string;
@@ -155,22 +197,32 @@ export default function HotplaceMarketplacePage() {
     }
   };
 
+  const visibleProducts = useMemo(() => {
+    if (!wishlistOnly) return products;
+    return products.filter((p) => wishlistIds.includes(p.id));
+  }, [products, wishlistOnly, wishlistIds]);
+
+  const compareProducts = useMemo(
+    () => products.filter((p) => compareIds.includes(p.id)),
+    [products, compareIds]
+  );
+
   const filteredCountText = useMemo(() => {
     if (isLoading) return 'Carregando vitrine...';
-    if (products.length === 1) return '1 produto encontrado';
-    return `${products.length} produtos disponíveis`;
-  }, [isLoading, products.length]);
+    if (visibleProducts.length === 1) return '1 produto encontrado';
+    return `${visibleProducts.length} produtos disponíveis`;
+  }, [isLoading, visibleProducts.length]);
 
-  const totalProducts = products.length;
+  const totalProducts = visibleProducts.length;
   const effectivePageSize = pageSize === 'ALL' ? Math.max(totalProducts, 1) : Number(pageSize);
   const totalPages = Math.max(1, Math.ceil(totalProducts / effectivePageSize));
   const safePage = Math.min(currentPage, totalPages);
   const startIndex = (safePage - 1) * effectivePageSize;
 
   const paginatedProducts = useMemo(() => {
-    if (pageSize === 'ALL') return products;
-    return products.slice(startIndex, startIndex + effectivePageSize);
-  }, [products, pageSize, startIndex, effectivePageSize]);
+    if (pageSize === 'ALL') return visibleProducts;
+    return visibleProducts.slice(startIndex, startIndex + effectivePageSize);
+  }, [visibleProducts, pageSize, startIndex, effectivePageSize]);
 
   const showingFrom = totalProducts === 0 ? 0 : startIndex + 1;
   const showingTo = Math.min(startIndex + paginatedProducts.length, totalProducts);
@@ -379,9 +431,12 @@ export default function HotplaceMarketplacePage() {
               ].map((cat) => (
                 <button
                   key={cat.id}
-                  onClick={() => setSelectedCategory(cat.id)}
+                  onClick={() => {
+                    setWishlistOnly(false);
+                    setSelectedCategory(cat.id);
+                  }}
                   className={`px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition shrink-0 ${
-                    selectedCategory === cat.id
+                    !wishlistOnly && selectedCategory === cat.id
                       ? 'bg-orange-600 text-white shadow-sm'
                       : 'bg-slate-100 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800'
                   }`}
@@ -389,6 +444,20 @@ export default function HotplaceMarketplacePage() {
                   {cat.label}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setWishlistOnly((prev) => !prev);
+                  setCurrentPage(1);
+                }}
+                className={`px-3 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition shrink-0 ${
+                  wishlistOnly
+                    ? 'bg-rose-600 text-white shadow-sm'
+                    : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 hover:bg-rose-100'
+                }`}
+              >
+                ❤️ Favoritos ({wishlistIds.length})
+              </button>
             </div>
 
             <span className="hidden sm:inline-block text-xs font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
@@ -399,6 +468,20 @@ export default function HotplaceMarketplacePage() {
 
         {/* 3.5. Banner Hero Patrocinado HOT-M Ads (B2B Angola & Lançamentos) */}
         <HotmSponsoredBanner placement="HOTPLACE_HERO" />
+
+        {/* 3.6. #1 Ofertas Relâmpago do Dia (Flash Deals com cronómetro real) */}
+        {!isLoading && products.length > 0 && !wishlistOnly && (
+          <HotplaceFlashDealsStrip
+            products={products}
+            onSelectProduct={(deal) => {
+              const found = products.find((p) => p.id === deal.id);
+              if (found) {
+                setDetailModalTab('OVERVIEW');
+                setSelectedProduct(found);
+              }
+            }}
+          />
+        )}
 
         {/* 4. Grid de Produtos do Hotplace */}
         {isLoading ? (
@@ -608,6 +691,31 @@ export default function HotplaceMarketplacePage() {
                           Ver Página ↗
                         </Link>
                       </div>
+
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => toggleWishlist(item.id)}
+                          className={`py-1.5 px-2 rounded-xl text-[11px] font-bold border transition ${
+                            wishlistIds.includes(item.id)
+                              ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-300'
+                              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          {wishlistIds.includes(item.id) ? '❤️ Guardado' : '♡ Guardar'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleCompare(item.id)}
+                          className={`py-1.5 px-2 rounded-xl text-[11px] font-bold border transition ${
+                            compareIds.includes(item.id)
+                              ? 'bg-indigo-600 border-indigo-600 text-white'
+                              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                          }`}
+                        >
+                          {compareIds.includes(item.id) ? '✓ Comparando' : '⚖️ Comparar'}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -664,6 +772,42 @@ export default function HotplaceMarketplacePage() {
                         {item.badge}
                       </div>
                     )}
+
+                    {/* Botões rápidos Favorito (♡) e Comparar (⚖️) no card Mosaico */}
+                    <div className="absolute bottom-2.5 left-2.5 z-20 flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          toggleWishlist(item.id);
+                        }}
+                        title={wishlistIds.includes(item.id) ? 'Remover dos Favoritos' : 'Guardar nos Favoritos'}
+                        className={`px-2 py-1 rounded-full text-[11px] font-black backdrop-blur-sm shadow transition ${
+                          wishlistIds.includes(item.id)
+                            ? 'bg-rose-600 text-white'
+                            : 'bg-black/70 text-white hover:bg-rose-600'
+                        }`}
+                      >
+                        {wishlistIds.includes(item.id) ? '❤️' : '♡'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          toggleCompare(item.id);
+                        }}
+                        title="Adicionar ao Comparador lado a lado"
+                        className={`px-2 py-1 rounded-full text-[10px] font-black backdrop-blur-sm shadow transition ${
+                          compareIds.includes(item.id)
+                            ? 'bg-indigo-600 text-white'
+                            : 'bg-black/70 text-white hover:bg-indigo-600'
+                        }`}
+                      >
+                        ⚖️ {compareIds.includes(item.id) ? '✓' : ''}
+                      </button>
+                    </div>
 
                     {/* Barra Inferior Limpa (Sem Sobreposição): Formato à esquerda + Vendas/Blueprint à direita */}
                     <div className="absolute bottom-2.5 left-3 right-3 z-10 flex items-center justify-between gap-2 text-[10px] font-bold">
@@ -1095,6 +1239,55 @@ export default function HotplaceMarketplacePage() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Barra Flutuante do Comparador (quando >= 1 produto seleccionado) */}
+      {compareProducts.length > 0 && (
+        <div
+          data-hotm-help-ui="true"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 rounded-2xl bg-slate-900 text-white border border-indigo-500/50 shadow-2xl px-4 py-2.5 flex items-center gap-3 flex-wrap max-w-[92vw]"
+        >
+          <span className="text-xs font-black">
+            ⚖️ {compareProducts.length}/3 seleccionados para comparar
+          </span>
+          <button
+            type="button"
+            disabled={compareProducts.length < 2}
+            onClick={() => setCompareOpen(true)}
+            className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-xs font-black transition"
+          >
+            Comparar Agora →
+          </button>
+          <button
+            type="button"
+            onClick={() => setCompareIds([])}
+            className="text-xs text-slate-400 hover:text-white font-bold"
+          >
+            Limpar
+          </button>
+        </div>
+      )}
+
+      {/* Modal Comparador Lado a Lado (#2) */}
+      {compareOpen && (
+        <HotplaceCompareModal
+          items={compareProducts}
+          onRemove={(id) => {
+            setCompareIds((prev) => {
+              const next = prev.filter((item) => item !== id);
+              if (next.length < 2) setCompareOpen(false);
+              return next;
+            });
+          }}
+          onBuy={(deal) => {
+            const found = products.find((p) => p.id === deal.id);
+            if (found) {
+              setCompareOpen(false);
+              void handleBuyProduct(found);
+            }
+          }}
+          onClose={() => setCompareOpen(false)}
+        />
       )}
 
       {/* 6. Banner para Produtores */}
