@@ -37,9 +37,16 @@ export default function TemplateAgentBuilderPanel({
     setSuccess(null);
 
     try {
+      const idempotencyKey =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? `tmpl_${crypto.randomUUID()}`
+          : `tmpl_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
       const res = await fetch('/api/v1/ai-studio/template-agent', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Idempotency-Key': idempotencyKey,
+        },
         body: JSON.stringify({
           kind,
           title: title.trim() || productTitle,

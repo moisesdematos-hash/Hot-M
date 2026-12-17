@@ -8,6 +8,13 @@
  * 4. Multi-Cloud automatic backup: Groq -> Google Gemini (GEMINI_API_KEY) -> OpenRouter -> OpenAI.
  */
 
+type AiUsageObserver = (result: GroqChatResult) => Promise<void> | void;
+let aiUsageObserver: AiUsageObserver | null = null;
+
+export function registerAiUsageObserver(observer: AiUsageObserver | null): void {
+  aiUsageObserver = observer;
+}
+
 export interface GroqChatMessage {
   role: 'system' | 'user' | 'assistant';
   content: string;
@@ -24,18 +31,25 @@ export interface GroqChatOptions {
   preferLongFormCloud?: boolean;
 }
 
+export interface AiTokenUsage {
+  promptTokens?: number;
+  completionTokens?: number;
+  totalTokens?: number;
+}
+
 export interface GroqChatResult {
   content: string;
   modelUsed: string;
   providerUsed?: 'GROQ' | 'GEMINI' | 'OPENROUTER' | 'OPENAI';
+  usage?: AiTokenUsage;
 }
 
 const DEFAULT_FALLBACK_MODELS = [
-  'llama-3.3-70b-versatile',
+  'openai/gpt-oss-120b',
   'meta-llama/llama-4-scout-17b-16e-instruct',
   'qwen/qwen3-32b',
+  'llama-3.3-70b-versatile',
   'llama-3.1-8b-instant',
-  'openai/gpt-oss-120b',
 ];
 
 const NON_CHAT_MODEL_PATTERNS = ['whisper', 'tts', 'guard', 'safeguard', 'prompt-guard', 'orpheus', 'playai'];
@@ -334,7 +348,7 @@ async function callBackupCloudProviders(
       provider: 'GEMINI',
       key: process.env.GEMINI_API_KEY,
       endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
-      model: process.env.GEMINI_MODEL || 'gemini-2.0-flash',
+      model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
     },
     {
       provider: 'OPENROUTER',
@@ -346,7 +360,7 @@ async function callBackupCloudProviders(
       provider: 'OPENAI',
       key: process.env.OPENAI_API_KEY,
       endpoint: 'https://api.openai.com/v1/chat/completions',
-      model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
+      model: process.env.OPENAI_MODEL || 'gpt-5-mini',
     },
   ];
 
@@ -379,14 +393,28 @@ async function callBackupCloudProviders(
       if (!res.ok) continue;
       const data = (await res.json()) as {
         choices?: Array<{ message?: { content?: string } }>;
+        usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
       };
       const rawContent = data.choices?.[0]?.message?.content;
       if (rawContent && rawContent.trim()) {
         const finalContent = options.jsonMode ? extractCleanJsonString(rawContent) : rawContent;
+        const usage: AiTokenUsage | undefined = data.usage
+          ? {
+              promptTokens:
+                typeof data.usage.prompt_tokens === 'number' ? data.usage.prompt_tokens : undefined,
+              completionTokens:
+                typeof data.usage.completion_tokens === 'number'
+                  ? data.usage.completion_tokens
+                  : undefined,
+              totalTokens:
+                typeof data.usage.total_tokens === 'number' ? data.usage.total_tokens : undefined,
+            }
+          : undefined;
         return {
           content: finalContent,
           modelUsed: b.model,
           providerUsed: b.provider,
+          usage,
         };
       }
     } catch {
@@ -420,12 +448,13 @@ export async function callGroqChatWithFailover(
       aiTelemetry.lastLatencyMs = elapsed;
       aiTelemetry.lastModelUsed = longFormResult.modelUsed;
       aiTelemetry.lastProviderUsed = longFormResult.providerUsed || 'GEMINI';
+      if (aiUsageObserver) await aiUsageObserver(longFormResult);
       return longFormResult;
     }
   }
 
   if (apiKey && apiKey.trim()) {
-    const preferred = options.preferredModel ?? process.env.GROQ_MODEL ?? 'llama-3.3-70b-versatile';
+    const preferred = options.preferredModel ?? process.env.GROQ_MODEL ?? 'openai/gpt-oss-120b';
     const triedModels = new Set<string>();
 
     const queue: string[] = [];
@@ -438,7 +467,7 @@ export async function callGroqChatWithFailover(
       model: string,
       useStrictJsonFormat: boolean
     ): Promise<
-      | { ok: true; content: string }
+      | { ok: true; content: string; usage?: AiTokenUsage }
       | { ok: false; status: number; deprecated: boolean; retryable: boolean; jsonFailed: boolean; authFailed: boolean }
     > => {
       const bodyPayload: Record<string, unknown> = {
@@ -465,11 +494,24 @@ export async function callGroqChatWithFailover(
       if (res.ok) {
         const data = (await res.json()) as {
           choices?: Array<{ message?: { content?: string } }>;
+          usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
         };
         const rawContent = data.choices?.[0]?.message?.content;
         if (rawContent) {
           const content = options.jsonMode ? extractCleanJsonString(rawContent) : rawContent;
-          return { ok: true, content };
+          const usage: AiTokenUsage | undefined = data.usage
+            ? {
+                promptTokens:
+                  typeof data.usage.prompt_tokens === 'number' ? data.usage.prompt_tokens : undefined,
+                completionTokens:
+                  typeof data.usage.completion_tokens === 'number'
+                    ? data.usage.completion_tokens
+                    : undefined,
+                totalTokens:
+                  typeof data.usage.total_tokens === 'number' ? data.usage.total_tokens : undefined,
+              }
+            : undefined;
+          return { ok: true, content, usage };
         }
         return { ok: false, status: 200, deprecated: false, retryable: true, jsonFailed: false, authFailed: false };
       }
@@ -507,7 +549,14 @@ export async function callGroqChatWithFailover(
           aiTelemetry.lastModelUsed = model;
           aiTelemetry.lastProviderUsed = 'GROQ';
           if (attemptIndex > 1) aiTelemetry.modelFailoverCount += 1;
-          return { content: result.content, modelUsed: model, providerUsed: 'GROQ' };
+          const groqRes: GroqChatResult = {
+            content: result.content,
+            modelUsed: model,
+            providerUsed: 'GROQ',
+            usage: result.usage,
+          };
+          if (aiUsageObserver) await aiUsageObserver(groqRes);
+          return groqRes;
         }
         if (result.status === 429) {
           aiTelemetry.rateLimit429Count += 1;
@@ -544,7 +593,14 @@ export async function callGroqChatWithFailover(
             aiTelemetry.lastModelUsed = discovered;
             aiTelemetry.lastProviderUsed = 'GROQ';
             aiTelemetry.modelFailoverCount += 1;
-            return { content: result.content, modelUsed: discovered, providerUsed: 'GROQ' };
+            const discoveredRes: GroqChatResult = {
+              content: result.content,
+              modelUsed: discovered,
+              providerUsed: 'GROQ',
+              usage: result.usage,
+            };
+            if (aiUsageObserver) await aiUsageObserver(discoveredRes);
+            return discoveredRes;
           }
         } catch {
           // Proceed to multi-cloud backup below
@@ -563,6 +619,7 @@ export async function callGroqChatWithFailover(
     aiTelemetry.lastLatencyMs = elapsed;
     aiTelemetry.lastModelUsed = backupResult.modelUsed;
     aiTelemetry.lastProviderUsed = backupResult.providerUsed || 'BACKUP';
+    if (aiUsageObserver) await aiUsageObserver(backupResult);
     return backupResult;
   }
 

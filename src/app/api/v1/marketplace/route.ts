@@ -291,7 +291,7 @@ export async function GET(request: Request) {
               .in('product_id', productIds),
             supabase
               .from('affiliate_programs')
-              .select('id, product_id, commission_percent, is_active')
+              .select('id, product_id, commission_percentage, is_active')
               .in('product_id', productIds)
               .eq('is_active', true),
           ]);
@@ -315,18 +315,38 @@ export async function GET(request: Request) {
 
           for (const af of affRes.data || []) {
             affMap.set(af.product_id, {
-              percent: Number(af.commission_percent || 0),
+              percent: Number(af.commission_percentage || 0),
               programId: af.id,
             });
           }
         }
 
-        dbProducts = data.map((p) => {
-          type OfferItem = { id: string; is_default: boolean; is_active: boolean; prices?: Array<{ amount_minor: string; currency: string }> };
+        // Filtrar apenas produtos com oferta ativa e preço real explícito (ZERO fallback artificial de 25.000 Kz!)
+        const commerciallyValidRows = data.filter((p) => {
+          type OfferCheck = {
+            id: string;
+            is_default: boolean;
+            is_active: boolean;
+            prices?: Array<{ amount_minor: string | number | null; currency: string; is_active?: boolean }>;
+          };
+          const offers = (p.offers as unknown as OfferCheck[]) || [];
+          const activeOffer =
+            offers.find((o) => o.is_active && o.is_default) || offers.find((o) => o.is_active);
+          const priceObj = activeOffer?.prices?.find((pr) => pr.is_active !== false) || activeOffer?.prices?.[0];
+          if (!activeOffer || !priceObj || priceObj.amount_minor === null || priceObj.amount_minor === undefined) {
+            return false;
+          }
+          const amt = Number(priceObj.amount_minor);
+          return Number.isFinite(amt) && amt >= 0;
+        });
+
+        dbProducts = commerciallyValidRows.map((p) => {
+          type OfferItem = { id: string; is_default: boolean; is_active: boolean; prices?: Array<{ amount_minor: string; currency: string; is_active?: boolean }> };
           const offers = (p.offers as unknown as OfferItem[]) || [];
-          const activeOffer = offers.find((o) => o.is_active && o.is_default) || offers[0];
-          const priceObj = activeOffer?.prices?.[0];
-          const rawAmountMinor = priceObj?.amount_minor !== undefined ? String(priceObj.amount_minor) : '2500000';
+          const activeOffer =
+            offers.find((o) => o.is_active && o.is_default) || offers.find((o) => o.is_active);
+          const priceObj = activeOffer?.prices?.find((pr) => pr.is_active !== false) || activeOffer?.prices?.[0];
+          const rawAmountMinor = String(priceObj!.amount_minor);
           const currency = priceObj?.currency || 'AOA';
           const major = Number(rawAmountMinor) / 100;
           const isFree =

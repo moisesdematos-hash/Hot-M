@@ -1,5 +1,6 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { AiCreditsService } from '@/modules/ai-studio/ai-credits-service';
+import { createTrustedAuthIdentity } from '@/modules/ai-core/context/request-context';
 import { ProxyPayAdapter } from '@/modules/payments/providers/proxypay';
 import { NormalizedWebhookEvent } from '@/core/fintech/payment-provider';
 import { OrderStateMachine } from '@/core/fintech/state-machines';
@@ -163,26 +164,40 @@ export class WebhookEngine {
 
     OrderStateMachine.transition(order.status, 'PAID');
 
-    await this.client
-      .from('orders')
-      .update({ status: 'PAID', updated_at: new Date().toISOString() })
-      .eq('id', order.id);
-
-    if (attempt) {
+    // Caminho oficial atómico PostgreSQL (Bloco 2 / P1)
+    if (typeof this.client.rpc === 'function') {
+      const { error: settleErr } = await this.client.rpc('record_sale_distribution_atomic', {
+        p_order_id: order.id,
+        p_attempt_id: attempt?.id || null,
+        p_provider: provider,
+        p_provider_event_id: event.eventId,
+      });
+      if (settleErr) {
+        throw new Error(`Falha na liquidação atómica do pedido ${order.id}: ${settleErr.message}`);
+      }
+      await this.grantEntitlements(order);
+    } else {
       await this.client
-        .from('payment_attempts')
+        .from('orders')
         .update({ status: 'PAID', updated_at: new Date().toISOString() })
-        .eq('id', attempt.id);
+        .eq('id', order.id);
+
+      if (attempt) {
+        await this.client
+          .from('payment_attempts')
+          .update({ status: 'PAID', updated_at: new Date().toISOString() })
+          .eq('id', attempt.id);
+      }
+
+      await this.recordLedgerDistribution(order);
+      await this.grantEntitlements(order);
+
+      await this.client
+        .from('payment_provider_events')
+        .update({ status: 'PROCESSED', processed_at: new Date().toISOString() })
+        .eq('provider', provider)
+        .eq('provider_event_id', event.eventId);
     }
-
-    await this.recordLedgerDistribution(order);
-    await this.grantEntitlements(order);
-
-    await this.client
-      .from('payment_provider_events')
-      .update({ status: 'PROCESSED', processed_at: new Date().toISOString() })
-      .eq('provider', provider)
-      .eq('provider_event_id', event.eventId);
 
     try {
       const auditEntry = AuditLogger.createEntry({
@@ -348,21 +363,35 @@ export class WebhookEngine {
     // 10 & 11. Atomic State Machine Transition: Order -> PAID
     OrderStateMachine.transition(order.status, 'PAID');
 
-    await this.client
-      .from('orders')
-      .update({ status: 'PAID', updated_at: new Date().toISOString() })
-      .eq('id', order.id);
+    // 10, 11 & 12. Atomic PostgreSQL Settlement (Bloco 2 / P1)
+    if (typeof this.client.rpc === 'function') {
+      const { error: settleErr } = await this.client.rpc('record_sale_distribution_atomic', {
+        p_order_id: order.id,
+        p_attempt_id: attempt.id,
+        p_provider: 'PROXYPAY',
+        p_provider_event_id: event.eventId,
+      });
+      if (settleErr) {
+        throw new Error(`Falha na liquidação atómica ProxyPay do pedido ${order.id}: ${settleErr.message}`);
+      }
+      await this.grantEntitlements(order);
+    } else {
+      await this.client
+        .from('orders')
+        .update({ status: 'PAID', updated_at: new Date().toISOString() })
+        .eq('id', order.id);
 
-    await this.client
-      .from('payment_attempts')
-      .update({ status: 'PAID', updated_at: new Date().toISOString() })
-      .eq('id', attempt.id);
+      await this.client
+        .from('payment_attempts')
+        .update({ status: 'PAID', updated_at: new Date().toISOString() })
+        .eq('id', attempt.id);
 
-    // 12. Double-Entry Ledger Distribution (INV-005, INV-006)
-    await this.recordLedgerDistribution(order);
+      // 12. Double-Entry Ledger Distribution (INV-005, INV-006)
+      await this.recordLedgerDistribution(order);
 
-    // 13. Generate Entitlements for Buyer (INV-007)
-    await this.grantEntitlements(order);
+      // 13. Generate Entitlements for Buyer (INV-007)
+      await this.grantEntitlements(order);
+    }
 
     // 14. Record Audit Log
     try {
@@ -670,8 +699,14 @@ export class WebhookEngine {
         // Non-blocking if product_bundles table is absent in isolated unit tests
       }
 
-      // 2. Entrega Automática de Créditos / Plano Pro do HOT-M AI Studio
+      // 2. Entrega Automática de Créditos / Plano Pro do HOT-M AI Studio (M2-D: atómica, verificável e idempotente)
       try {
+        const webhookIdentity = createTrustedAuthIdentity({
+          userId: 'system:webhook-engine',
+          roles: ['FINANCE'],
+          authSource: 'SERVER_VERIFIED',
+        });
+
         if (item.product_id === 'e0000001-0000-0000-0000-000000000001') {
           await AiCreditsService.grantCredits({
             supabase: this.client,
@@ -679,6 +714,17 @@ export class WebhookEngine {
             amount: 300,
             reason: `ORDER_${order.id}_AI_PRO`,
             planTier: 'PRO',
+            grantType: 'ORDER_FULFILLMENT',
+            actorIdentity: webhookIdentity,
+            idempotencyKey: `order:${order.id}:${item.product_id}`,
+            billingProof: {
+              kind: 'ORDER',
+              referenceId: order.id,
+            },
+            metadata: {
+              orderId: order.id,
+              productId: item.product_id,
+            },
           });
         } else if (item.product_id === 'e0000001-0000-0000-0000-000000000002') {
           await AiCreditsService.grantCredits({
@@ -686,6 +732,17 @@ export class WebhookEngine {
             userId: order.buyer_id,
             amount: 100,
             reason: `ORDER_${order.id}_AI_RECHARGE_100`,
+            grantType: 'ORDER_FULFILLMENT',
+            actorIdentity: webhookIdentity,
+            idempotencyKey: `order:${order.id}:${item.product_id}`,
+            billingProof: {
+              kind: 'ORDER',
+              referenceId: order.id,
+            },
+            metadata: {
+              orderId: order.id,
+              productId: item.product_id,
+            },
           });
         }
       } catch {

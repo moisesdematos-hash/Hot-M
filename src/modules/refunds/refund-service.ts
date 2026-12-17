@@ -146,6 +146,47 @@ export class RefundService {
     refundRequestId: string,
     reviewerId: string
   ): Promise<ApproveRefundResult> {
+    // Caminho oficial atómico PostgreSQL (Bloco 2 / P1 — espelho histórico 1:1 da SALE)
+    if (typeof this.client.rpc === 'function') {
+      const { data, error } = await this.client.rpc('approve_refund_atomic', {
+        p_refund_request_id: refundRequestId,
+        p_reviewer_id: reviewerId,
+      });
+      if (error) {
+        throw new Error(`Falha ao aprovar reembolso: ${error.message}`);
+      }
+      const row = (Array.isArray(data) ? data[0] : data) as
+        | {
+            outcome?: string;
+            refund_id?: string | null;
+            order_id?: string | null;
+            reversed_amount_minor?: string | number | null;
+            currency?: string | null;
+          }
+        | null;
+      if (!row || typeof row.outcome !== 'string') {
+        throw new Error('Falha ao aprovar reembolso: resposta inválida da RPC.');
+      }
+      switch (row.outcome) {
+        case 'REFUNDED':
+          return {
+            refundId: String(row.refund_id),
+            orderId: String(row.order_id),
+            status: 'COMPLETED',
+            reversedAmountMinor: BigInt(String(row.reversed_amount_minor ?? 0)),
+            currency: String(row.currency || 'AOA') as CurrencyCode,
+          };
+        case 'REFUND_REQUEST_NOT_FOUND':
+          throw new Error('REFUND_REQUEST_NOT_FOUND: Solicitação de reembolso não encontrada');
+        case 'ALREADY_REFUNDED':
+        case 'INVALID_STATUS':
+          throw new Error(`INVALID_STATUS: Solicitação não pode ser aprovada (${row.outcome})`);
+        case 'ORIGINAL_SALE_LEDGER_NOT_FOUND':
+          throw new Error('ORIGINAL_SALE_LEDGER_NOT_FOUND: Lançamento original da venda não encontrado no Ledger.');
+        default:
+          throw new Error(`Falha ao aprovar reembolso: ${row.outcome}`);
+      }
+    }
     const { data: req, error: reqError } = await this.client
       .from('refund_requests')
       .select('id, order_id, buyer_id, status, reason')

@@ -1,6 +1,13 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { Money, CurrencyCode } from '@/core/fintech/money';
 
+export class LedgerQueryError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'LedgerQueryError';
+  }
+}
+
 export interface UserBalanceSummary {
   currency: CurrencyCode;
   availableAmount: string;
@@ -13,6 +20,8 @@ export interface UserBalanceSummary {
   reservedAmountMinor: bigint;
   withdrawnAmountMinor: bigint;
   totalEarningsMinor: bigint;
+  netBalanceMinor?: bigint;
+  debtAmountMinor?: bigint;
 }
 
 export interface StatementItem {
@@ -46,7 +55,10 @@ export class LedgerService {
       .eq('owner_id', userId)
       .eq('currency', currency);
 
-    if (accError || !accounts || accounts.length === 0) {
+    if (accError) {
+      throw new LedgerQueryError(`LEDGER_ACCOUNTS_QUERY_FAILED: ${accError.message || 'Erro ao consultar contas'}`);
+    }
+    if (!accounts || accounts.length === 0) {
       return this.emptyBalanceSummary(currency);
     }
 
@@ -59,7 +71,10 @@ export class LedgerService {
       .in('account_id', accountIds)
       .order('created_at', { ascending: false });
 
-    if (entriesError || !entries || entries.length === 0) {
+    if (entriesError) {
+      throw new LedgerQueryError(`LEDGER_ENTRIES_QUERY_FAILED: ${entriesError.message || 'Erro ao consultar lançamentos'}`);
+    }
+    if (!entries || entries.length === 0) {
       return this.emptyBalanceSummary(currency);
     }
 
@@ -102,11 +117,12 @@ export class LedgerService {
       }
     }
 
-    // Net balance in accounts = Total Credits - Total Debits
-    const netBalance = totalCredits > totalDebits ? totalCredits - totalDebits : 0n;
+    // Net balance com sinal (nunca trunca saldo devedor antes de calcular disponível)
+    const signedNetBalance = totalCredits - totalDebits;
+    const debtAmountMinor = signedNetBalance < 0n ? -signedNetBalance : 0n;
 
-    // Available = Net Balance - Pending Credits (funds still under warranty)
-    const availableMinor = netBalance > pendingCredits ? netBalance - pendingCredits : 0n;
+    // Available = max(0, signedNetBalance - Pending Credits)
+    const availableMinor = signedNetBalance > pendingCredits ? signedNetBalance - pendingCredits : 0n;
 
     const availableMoney = Money.fromMinor(availableMinor, currency);
     const pendingMoney = Money.fromMinor(pendingCredits, currency);
@@ -126,6 +142,8 @@ export class LedgerService {
       reservedAmountMinor: reservedDebits,
       withdrawnAmountMinor: withdrawnDebits,
       totalEarningsMinor: totalCredits,
+      netBalanceMinor: signedNetBalance,
+      debtAmountMinor,
     };
   }
 
@@ -137,12 +155,15 @@ export class LedgerService {
     currency: CurrencyCode = 'AOA',
     limit = 50
   ): Promise<StatementItem[]> {
-    const { data: accounts } = await this.client
+    const { data: accounts, error: accError } = await this.client
       .from('ledger_accounts')
       .select('id')
       .eq('owner_id', userId)
       .eq('currency', currency);
 
+    if (accError) {
+      throw new LedgerQueryError(`LEDGER_ACCOUNTS_QUERY_FAILED: ${accError.message || 'Erro ao consultar contas'}`);
+    }
     if (!accounts || accounts.length === 0) return [];
 
     const accountIds = accounts.map((a) => a.id);
@@ -154,7 +175,10 @@ export class LedgerService {
       .order('created_at', { ascending: false })
       .limit(limit);
 
-    if (error || !entries) return [];
+    if (error) {
+      throw new LedgerQueryError(`LEDGER_ENTRIES_QUERY_FAILED: ${error.message || 'Erro ao consultar extracto'}`);
+    }
+    if (!entries) return [];
 
     return entries.map((entry) => {
       const tx = entry.ledger_transactions as unknown as {

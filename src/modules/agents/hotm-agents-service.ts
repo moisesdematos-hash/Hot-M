@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { callGroqChatWithFailover } from '@/core/ai/groq-client';
+import { callGroqChatWithFailover, type GroqChatOptions } from '@/core/ai/groq-client';
 import { AffiliateService } from '@/modules/affiliates/affiliate-service';
 import { LedgerService } from '@/modules/ledger/ledger-service';
 
@@ -224,6 +224,7 @@ export interface RunAgentInput {
   affiliateAction?: {
     programId: string;
   };
+  executeLlm?: (options: GroqChatOptions) => Promise<{ content: string; modelUsed?: string } | null>;
 }
 
 export interface MobilizedSubAgent {
@@ -395,7 +396,8 @@ export class HotmAgentsService {
     // =========================================================================
     const agentMeta = HOTM_AGENTS_CATALOG.find((a) => a.id === input.agentId)!;
 
-    const groqRes = await callGroqChatWithFailover({
+    const runLlm = input.executeLlm ?? callGroqChatWithFailover;
+    const groqRes = await runLlm({
       temperature: 0.5,
       maxTokens: 1300,
       messages: [
@@ -502,7 +504,8 @@ Responda em Português claro, direto, executivo e acionável, usando tópicos cu
       summary: `Consolidação executiva de ${dossiers.length} dossiê(s) reais do Supabase`,
     });
 
-    const groqRes = await callGroqChatWithFailover({
+    const runLlm = input.executeLlm ?? callGroqChatWithFailover;
+    const groqRes = await runLlm({
       temperature: 0.45,
       maxTokens: 1800,
       messages: [

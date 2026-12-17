@@ -1,10 +1,20 @@
 import { NextResponse } from 'next/server';
+import { z } from 'zod';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
+import { getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import {
   SalesPageService,
   upsertSalesPageSchema,
 } from '@/modules/sales-pages/sales-page-service';
+import {
+  AiCoreError,
+  AiCoreGateway,
+  createTrustedAuthIdentity,
+  normalizeAiError,
+} from '@/modules/ai-core';
+
+const productIdParamSchema = z.string().uuid();
 
 export async function GET(
   _request: Request,
@@ -78,10 +88,19 @@ export async function POST(
   try {
     const { id: productId } = await params;
     const supabase = await createServerSupabaseClient();
-    const authService = new AuthService(supabase);
-    const session = await authService.getCurrentSession();
+    const [{ data: authData }, session] = await Promise.all([
+      supabase.auth.getUser(),
+      new AuthService(supabase).getCurrentSession(),
+    ]);
 
-    if (!session) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
+    const authenticatedUserId = authData?.user?.id ?? null;
+    if (!authenticatedUserId || !session || session.id !== authenticatedUserId) {
+      return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
+    }
+
+    if (!productIdParamSchema.safeParse(productId).success) {
+      return NextResponse.json({ error: 'Identificador de produto inválido' }, { status: 400 });
+    }
 
     const { data: product } = await supabase
       .from('products')
@@ -89,18 +108,70 @@ export async function POST(
       .eq('id', productId)
       .maybeSingle();
 
-    if (!product || product.creator_id !== session.id) {
+    if (!product || product.creator_id !== authenticatedUserId) {
       return NextResponse.json({ error: 'Produto não encontrado ou sem permissão' }, { status: 403 });
     }
 
-    const generated = await SalesPageService.generateAiSalesCopy({
-      title: product.title,
-      description: product.description,
+    const db = getAdminOrFallbackClient(supabase);
+    const identity = createTrustedAuthIdentity({
+      userId: authenticatedUserId,
+      roles: session.roles,
+      authSource: 'SUPABASE_AUTH',
     });
+    const configuredGroqModel = process.env.GROQ_MODEL?.trim() || undefined;
+
+    const generated = await SalesPageService.generateAiSalesCopy(
+      {
+        title: product.title,
+        description: product.description,
+      },
+      {
+        executeLlm: async (llmOpts) => {
+          try {
+            const gatewayResult = await AiCoreGateway.execute(
+              {
+                module: 'sales-pages',
+                operation: 'SALES_PAGE_COPY',
+                messages: llmOpts.messages,
+                temperature: llmOpts.temperature,
+                jsonMode: llmOpts.jsonMode,
+                ...(configuredGroqModel ? { preferredModel: configuredGroqModel } : {}),
+                productId,
+                projectId: null,
+                metadata: { route: 'products/sales-page' },
+              },
+              {
+                identity,
+                supabaseClient: db,
+                creditsConsumed: 0,
+              }
+            );
+            return { content: gatewayResult.content };
+          } catch (gatewayErr: unknown) {
+            const normalized = normalizeAiError(gatewayErr);
+            // Fallback local permitido APENAS em indisponibilidade ou timeout do fornecedor
+            if (normalized.code === 'PROVIDER_UNAVAILABLE' || normalized.code === 'PROVIDER_TIMEOUT') {
+              return null;
+            }
+            // Erros de segurança, autorização, validação ou inesperados NUNCA acionam fallback
+            throw normalized;
+          }
+        },
+      }
+    );
 
     return NextResponse.json({ success: true, copy: generated });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Erro ao gerar copy com IA';
-    return NextResponse.json({ error: message }, { status: 400 });
+    const normalized = err instanceof AiCoreError ? err : normalizeAiError(err);
+    const publicErr = normalized.toPublicError();
+    const status =
+      normalized.code === 'AUTHENTICATION_ERROR'
+        ? 401
+        : normalized.code === 'AUTHORIZATION_ERROR'
+        ? 403
+        : normalized.code === 'VALIDATION_ERROR' || normalized.code === 'POLICY_VIOLATION'
+        ? 400
+        : 500;
+    return NextResponse.json({ error: publicErr.message, code: publicErr.code }, { status });
   }
 }

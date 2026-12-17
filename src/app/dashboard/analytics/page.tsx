@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import ProductSalesChartModal from '@/components/analytics/ProductSalesChartModal';
+import ProductEconomicsPanel from '@/components/analytics/ProductEconomicsPanel';
 
 interface ProductPerformanceItem {
   productId: string;
@@ -307,6 +308,9 @@ export default function CreatorAnalyticsPage() {
           </div>
         )}
       </div>
+
+      {/* Product Economics — Custos Reais de IA & Margem de Contribuição */}
+      <ProductEconomicsPanel currency={currency} />
 
       {chartProduct && (
         <ProductSalesChartModal

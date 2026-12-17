@@ -1,12 +1,22 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
+import { getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
+import {
+  AiCoreError,
+  AiCoreGateway,
+  createTrustedAuthIdentity,
+  normalizeAiError,
+} from '@/modules/ai-core';
+import type { GroqChatOptions } from '@/core/ai/groq-client';
 import {
   HOTM_AGENTS_CATALOG,
   HotmAgentsService,
   type HotmAgentId,
 } from '@/modules/agents/hotm-agents-service';
+
+const AGENT_MISSION_ALLOWED_ROLES = new Set(['CREATOR', 'ADMIN', 'SUPER_ADMIN']);
 
 const runAgentSchema = z.object({
   agentId: z.enum([
@@ -36,6 +46,8 @@ const runAgentSchema = z.object({
       programId: z.string().uuid(),
     })
     .optional(),
+  productId: z.string().uuid().optional(),
+  projectId: z.string().uuid().optional(),
 });
 
 export async function GET() {
@@ -99,11 +111,37 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const supabase = await createServerSupabaseClient();
-    const authService = new AuthService(supabase);
-    const session = await authService.getCurrentSession();
-    if (!session) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
+    const [{ data: authData }, session] = await Promise.all([
+      supabase.auth.getUser(),
+      new AuthService(supabase).getCurrentSession(),
+    ]);
 
-    const body = await request.json();
+    const authenticatedUserId = authData?.user?.id ?? null;
+    if (!authenticatedUserId || !session || session.id !== authenticatedUserId) {
+      return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
+    }
+
+    const identity = createTrustedAuthIdentity({
+      userId: authenticatedUserId,
+      roles: session.roles,
+      authSource: 'SUPABASE_AUTH',
+    });
+
+    const isAllowedRole = identity.roles.some((r) => AGENT_MISSION_ALLOWED_ROLES.has(r));
+    if (!isAllowedRole) {
+      return NextResponse.json(
+        { error: 'Acesso negado. Apenas criadores ou administradores podem executar agentes.', code: 'AUTHORIZATION_ERROR' },
+        { status: 403 }
+      );
+    }
+
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: 'Corpo JSON inválido.', code: 'VALIDATION_ERROR' }, { status: 400 });
+    }
+
     const parsed = runAgentSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -112,14 +150,48 @@ export async function POST(request: Request) {
       );
     }
 
+    const db = getAdminOrFallbackClient(supabase);
+    const resolvedProductId = parsed.data.productId ?? parsed.data.couponAction?.productId ?? null;
+    const resolvedProjectId = parsed.data.projectId ?? null;
+
+    const executeLlm = async (llmOpts: GroqChatOptions): Promise<{ content: string; modelUsed?: string } | null> => {
+      try {
+        const gwRes = await AiCoreGateway.execute(
+          {
+            module: 'agents',
+            operation: 'AGENT_MISSION',
+            messages: llmOpts.messages,
+            temperature: llmOpts.temperature,
+            maxTokens: llmOpts.maxTokens,
+            productId: resolvedProductId,
+            projectId: resolvedProjectId,
+            metadata: { route: 'agents/run', agentId: parsed.data.agentId },
+          },
+          {
+            identity,
+            supabaseClient: db,
+            creditsConsumed: 0,
+          }
+        );
+        return { content: gwRes.content, modelUsed: gwRes.modelUsed };
+      } catch (gwErr: unknown) {
+        const normalized = normalizeAiError(gwErr);
+        if (normalized.code === 'PROVIDER_UNAVAILABLE' || normalized.code === 'PROVIDER_TIMEOUT') {
+          return null;
+        }
+        throw normalized;
+      }
+    };
+
     const result = await HotmAgentsService.runAgent({
       supabase,
-      userId: session.id,
-      roles: session.roles,
+      userId: authenticatedUserId,
+      roles: [...identity.roles],
       agentId: parsed.data.agentId as HotmAgentId,
       prompt: parsed.data.prompt,
       couponAction: parsed.data.couponAction,
       affiliateAction: parsed.data.affiliateAction,
+      executeLlm,
     });
 
     const agentMeta = HOTM_AGENTS_CATALOG.find((a) => a.id === parsed.data.agentId);
@@ -128,7 +200,7 @@ export async function POST(request: Request) {
       const { data: inserted } = await supabase
         .from('agent_mission_history')
         .insert({
-          user_id: session.id,
+          user_id: authenticatedUserId,
           agent_id: parsed.data.agentId,
           agent_name: agentMeta?.name || parsed.data.agentId,
           agent_emoji: agentMeta?.emoji || '🤖',
@@ -150,6 +222,18 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true, ...result, savedMission });
   } catch (err: unknown) {
+    if (err instanceof AiCoreError) {
+      const pub = err.toPublicError();
+      const status =
+        err.code === 'AUTHENTICATION_ERROR'
+          ? 401
+          : err.code === 'AUTHORIZATION_ERROR'
+          ? 403
+          : err.code === 'VALIDATION_ERROR' || err.code === 'POLICY_VIOLATION'
+          ? 400
+          : 500;
+      return NextResponse.json({ error: pub.message, code: pub.code }, { status });
+    }
     const message = err instanceof Error ? err.message : 'Erro ao executar agente';
     const status = message.startsWith('FORBIDDEN:') ? 403 : 400;
     return NextResponse.json({ error: message }, { status });

@@ -1,11 +1,47 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { callGroqChatWithFailover } from '@/core/ai/groq-client';
+import { createServerSupabaseClient } from '@/core/database/supabase-server';
+import { getAdminOrFallbackClient } from '@/core/database/supabase-admin';
+import { AuthService } from '@/modules/auth/auth-service';
+import { callGroqChatWithFailover, type GroqChatOptions } from '@/core/ai/groq-client';
+import {
+  AiCoreError,
+  AiCoreGateway,
+  createTrustedAuthIdentity,
+  normalizeAiError,
+} from '@/modules/ai-core';
 import { searchKnowledgeBase } from '@/modules/knowledge/hotm-knowledge-base';
 import { checkRateLimit, rateLimitExceededResponse } from '@/core/security/rate-limiter';
+import {
+  AssistantOrchestrator,
+  detectProhibitedOperation,
+  executableActionPayloadSchema,
+  routeToSpecialist,
+} from '@/modules/agents/assistant-orchestrator';
+import type { HotmAgentId } from '@/modules/agents/hotm-agents-service';
 
 const assistantChatSchema = z.object({
   message: z.string().min(1).max(1500),
+  mode: z.enum(['HELP', 'PREPARE', 'EXECUTE']).optional().default('HELP'),
+  preferredAgentId: z
+    .enum([
+      'SUPER_CEO_AGENT',
+      'COPYWRITER_OFFER_AGENT',
+      'MARKET_RADAR_AGENT',
+      'RETENTION_LTV_AGENT',
+      'CLOSER_AGENT',
+      'RECOVERY_AGENT',
+      'AFFILIATE_SCOUT_AGENT',
+      'TRAFFIC_ADS_AGENT',
+      'CFO_PRICING_AGENT',
+      'GROWTH_AGENT',
+      'TUTOR_AGENT',
+      'ADMIN_OPS_AGENT',
+    ])
+    .optional(),
+  actionPayload: executableActionPayloadSchema.optional(),
+  externalContent: z.string().max(4000).optional(),
+  idempotencyKey: z.string().min(4).max(120).optional(),
   currentPath: z.string().max(240).optional().default('/'),
   history: z
     .array(
@@ -25,84 +61,314 @@ Responda sempre em Português claro, prestativo, objetivo e bem formatado (máxi
 
 O QUE A PLATAFORMA HOT-M 2026 POSSUI (conhecimento oficial atualizado):
 1. **👑 Centro de Agentes IA (\`/dashboard/agents\`) & API (\`/dashboard/developer\`):**
-   - **12 Agentes conectados ao Supabase real:** **👑 Super Agente CEO (Orquestrador Geral)** que mobiliza automaticamente de 3 a 5 dos **11 Especialistas** (**✍️ Copywriter & Arquiteto de Ofertas**, **🔎 Radar de Nichos & Mercado**, **🛡️ Retenção, Reembolso Zero & LTV**, **💼 Closer 24/7**, **🔥 Recuperador Multicaixa**, **🤝 Caçador de Afiliados**, **📊 Tráfego & Ads**, **💰 CFO Precificação**, **📈 Growth**, **🎓 Tutor LMS** e **🛡️ Operações Admin**).
-   - **Execução em 1 Clique & Histórico:** **📲 Abrir no WhatsApp (+244 automático)**, **✍️ Aplicar Copy diretamente na Página de Vendas**, **🎬 Gerar Vídeo Capa 8s**, **🚀 Impulsionar 1.ª Página** e **🗂️ Histórico Persistente de Missões Salvas** (\`agent_mission_history\`).
-   - Gateway API (\`/api/v1/agent-gateway\`) para agentes externos (Claude/OpenAI) via API Key.
-2. **✨ Hub Central do Estúdio IA (\`/dashboard/ai-studio\` — botão ✨ Estúdio IA no topo do Painel e em Meus Produtos):**
-   - **Whiteboard Studio 2.0:** 4 modos (**Ideia**, **Texto**, **Documento PDF/DOCX/TXT**, **Roteiro**), mão virtual desenhando 21 ilustrações vetoriais, **8 estilos visuais**, **Voz Neural HD de Estúdio** (\`DuarteNeural\`/\`RaquelNeural\`, \`FranciscaNeural\`, EN/ES/FR), **Exportação MP4 real (720p, 1080p, 4K)** + ZIP PNG, botão **🚀 Vincular MP4 à Aula** e gerador **🔥 Vídeo Capa 8s (Hotplace)** em 1 clique.
-   - **Estúdio Editorial Inteligente (eBooks + YouTube → eBook AI):** 10 estilos editoriais, Editor Visual 3 painéis, Estúdio de Capas, importação DOCX/PDF/TXT/MD, exportação **PDF vetorial, EPUB 3 e DOCX** e **YouTube → eBook AI** em 2 modos (Original 100% ou Conversão Autorizada).
-   - **Hybrid Studio, Avatar Studio & Templates/Agentes Builder:** Cursos completos + pacotes Notion/CSV/SKILL.md + botão **⚡ Preparar em 1 Clique**.
-3. **🔥 Hotplace (\`/marketplace\`) — Vídeo Autoplay 8s & Destaque na 1.ª Página:**
-   - **Vídeos Autoplay de 8 segundos** nos cards de produto (upload MP4/WebM até 20 MB ou gerados no Whiteboard Studio 2.0).
-   - **Impulsionamento na 1.ª Página (\`/dashboard/products/[id]/sponsor\`):** planos flexíveis por **6 Horas, 24 Horas, 3 Dias, 7 Dias, 2 Semanas, 15 Dias, 30 Dias e Permanente** (limite de 5 vagas Permanentes + rotação justa de 6 espaços na 1.ª página).
-   - Ranking (#1+), Temperatura (0°–150°C), Blueprint %, Afiliados, **Combos/Bundles** e **Iscas Digitais Gratuitas (0 Kz)**.
-4. **💎 Planos PRO/Studio, Créditos IA & Saque Express 24h:**
-   - **Planos & Créditos IA (\`/dashboard/billing\`):** Starter (Grátis), **HOT-M PRO (9.900 Kz/mês — 250 créditos)**, **HOT-M Studio (24.900 Kz/mês — 1.000 créditos)** e recargas avulsas (**50 créditos por 2.500 Kz** ou **200 créditos por 8.000 Kz**).
-   - **Saques em Kwanzas (\`/dashboard/finance/withdraw\`):** **Saque Padrão (0% taxa, 2–5 dias úteis)** ou **⚡ Saque Express 24h (taxa 3%)** para qualquer IBAN angolano (\`AO06...\`).
-5. **6 Formatos de Produto (\`/dashboard/products/new\`) & 4 Gateways:**
-   - **Download Digital**, **Curso Online**, **SaaS / App**, **Site / Loja**, **Agente IA** e **Assinatura VIP**.
-   - Pagamentos via **Multicaixa Express**, **Referência ProxyPay**, **PayPay África** e **PayPal**, Analytics Pro (\`/dashboard/analytics\`) e Login com Google.
+   - **12 Agentes conectados ao Supabase real:** **👑 Super Agente CEO (Orquestrador Geral)** que coordena os **11 Especialistas** (**✍️ Copywriter & Arquiteto de Ofertas**, **🔎 Radar de Nichos & Mercado**, **🛡️ Retenção, Reembolso Zero & LTV**, **💼 Closer 24/7**, **🔥 Recuperador Multicaixa**, **🤝 Caçador de Afiliados**, **📊 Tráfego & Ads**, **💰 CFO Precificação**, **📈 Growth**, **🎓 Tutor LMS** e **🛡️ Operações Admin**).
+   - **3 Modos no Assistente HOT-M:** **Ajuda** (informativo), **Preparar** (rascunhos e análises pelos especialistas sem alterar dados) e **Executar** (ações autorizadas com pré-visualização, confirmação humana e auditoria).
+2. **✨ Project Hub & Estúdio IA (\`/dashboard/ai-studio\`):**
+   - Projetos independentes conversíveis em produto sem duplicação + **Biblioteca Partilhada entre Studios** (eBook → Whiteboard 2.0, Whiteboard → Preview/LMS, Studios → Página de Vendas/Entrega).
+   - **Whiteboard Studio 2.0**, **Estúdio Editorial (eBooks + YouTube → eBook AI)**, **Hybrid Studio**, **Avatar Studio** e **Templates & Agentes**.
+3. **🔥 Hotplace (\`/marketplace\`):**
+   - Vídeos preview 8s, Destaque 1.ª Página, Paginação configurável, Combos/Bundles e Iscas Gratuitas.
+4. **💎 Planos PRO/Studio, Saques em Kwanzas & 4 Gateways:**
+   - Multicaixa Express, Referência ProxyPay, PayPay África e PayPal.
 
 REGRAS:
-- Se o utilizador estiver numa página específica (indicada em "Página atual"), adapte a ajuda ao contexto dessa página.
+- No modo AJUDA nunca finja que executou uma alteração de dados.
 - Nunca invente funcionalidades que não existem. Indique sempre o caminho ou botão exato no painel.`;
 
 export async function POST(request: Request) {
   try {
-    const rl = checkRateLimit(request, { bucket: 'assistant_chat', limit: 20, windowMs: 60_000 });
-    if (!rl.allowed) return rateLimitExceededResponse(rl.retryAfterSeconds);
-
-    const body = await request.json();
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json({ error: 'Corpo JSON inválido', code: 'VALIDATION_ERROR' }, { status: 400 });
+    }
     const parsed = assistantChatSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: 'Mensagem inválida' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Pedido inválido', details: parsed.error.format() },
+        { status: 400 }
+      );
     }
 
-    const { message, currentPath, history } = parsed.data;
+    const {
+      message,
+      mode,
+      preferredAgentId,
+      actionPayload,
+      externalContent,
+      idempotencyKey,
+      currentPath,
+      history,
+    } = parsed.data;
 
-    // Always compute local KB match to enrich with verified actionLinks & follow-ups
+    // Rate limit separado por modo (segurança e proteção contra abuso)
+    const rl = checkRateLimit(request, {
+      bucket: `assistant_${mode.toLowerCase()}`,
+      limit: mode === 'EXECUTE' ? 5 : mode === 'PREPARE' ? 10 : 20,
+      windowMs: 60_000,
+    });
+    if (!rl.allowed) return rateLimitExceededResponse(rl.retryAfterSeconds);
+
+    // =========================================================================
+    // MODO PREPARAR / MODO EXECUTAR (Exigem autenticação e passam pelo Orquestrador)
+    // =========================================================================
+    if (mode === 'PREPARE' || mode === 'EXECUTE') {
+      const supabase = await createServerSupabaseClient();
+      const [{ data: authData }, session] = await Promise.all([
+        supabase.auth.getUser(),
+        new AuthService(supabase).getCurrentSession(),
+      ]);
+
+      const authenticatedUserId = authData?.user?.id ?? null;
+      if (!authenticatedUserId || !session || session.id !== authenticatedUserId) {
+        return NextResponse.json(
+          {
+            error: `Faça login na sua conta HOT-M para utilizar o modo ${mode === 'EXECUTE' ? 'EXECUTAR' : 'PREPARAR'} com o Super Agent CEO e os 11 especialistas.`,
+          },
+          { status: 401 }
+        );
+      }
+
+      const identity = createTrustedAuthIdentity({
+        userId: authenticatedUserId,
+        roles: session.roles,
+        authSource: 'SUPABASE_AUTH',
+      });
+
+      const adminDb = getAdminOrFallbackClient(supabase);
+      const orchestrator = new AssistantOrchestrator(supabase, adminDb);
+
+      if (mode === 'PREPARE') {
+        const isAllowedPrepare = identity.roles.some(
+          (r) => r === 'CREATOR' || r === 'ADMIN' || r === 'SUPER_ADMIN'
+        );
+        if (!isAllowedPrepare) {
+          return NextResponse.json(
+            {
+              error: 'Acesso negado. Apenas criadores ou administradores podem utilizar o modo PREPARAR.',
+              code: 'AUTHORIZATION_ERROR',
+            },
+            { status: 403 }
+          );
+        }
+
+        const executePrepareLlm = async (
+          llmOpts: GroqChatOptions
+        ): Promise<{ content: string; modelUsed?: string } | null> => {
+          try {
+            const gwRes = await AiCoreGateway.execute(
+              {
+                module: 'assistant',
+                operation: 'ASSISTANT_PREPARE',
+                messages: llmOpts.messages,
+                temperature: llmOpts.temperature,
+                maxTokens: llmOpts.maxTokens,
+                productId: null,
+                projectId: null,
+                metadata: { route: 'assistant/chat', mode: 'PREPARE', currentPath },
+              },
+              {
+                identity,
+                supabaseClient: adminDb,
+                creditsConsumed: 0,
+              }
+            );
+            return { content: gwRes.content, modelUsed: gwRes.modelUsed };
+          } catch (gwErr: unknown) {
+            const normalized = normalizeAiError(gwErr);
+            if (normalized.code === 'PROVIDER_UNAVAILABLE' || normalized.code === 'PROVIDER_TIMEOUT') {
+              return null;
+            }
+            throw normalized;
+          }
+        };
+
+        const prepared = await orchestrator.runPrepareMode({
+          userId: authenticatedUserId,
+          roles: [...identity.roles],
+          prompt: message,
+          preferredAgentId: preferredAgentId as HotmAgentId | undefined,
+          externalContent,
+          executeLlm: executePrepareLlm,
+        });
+
+        return NextResponse.json({
+          success: true,
+          mode: 'PREPARE',
+          routedAgentId: prepared.routedAgentId,
+          routingReason: prepared.routingReason,
+          reply: prepared.mission.reply,
+          skillsExecuted: prepared.mission.skillsExecuted,
+          subAgentsMobilized: prepared.mission.subAgentsMobilized || [],
+          actionLinks: [{ label: '👑 Abrir Centro de Agentes', href: '/dashboard/agents' }],
+          suggestedFollowUps: [
+            'Quero converter esta proposta numa ação no modo EXECUTAR',
+            'Analise outro produto do meu catálogo',
+          ],
+        });
+      }
+
+      // MODO EXECUTAR: nunca executa sem confirmação humana explícita!
+      const prohibited = detectProhibitedOperation(message);
+      if (prohibited) {
+        return NextResponse.json({ error: `PROHIBITED_OPERATION: ${prohibited}` }, { status: 403 });
+      }
+
+      if (!actionPayload) {
+        return NextResponse.json(
+          {
+            error:
+              'Para executar uma ação no MODO EXECUTAR, selecione uma ação autorizada (CREATE_COUPON, APPLY_SALES_PAGE_COPY ou ENABLE_AFFILIATE_PROGRAM) com o produto e parâmetros válidos. Nenhuma alteração foi feita.',
+          },
+          { status: 400 }
+        );
+      }
+
+      const confirmation = await orchestrator.prepareExecutionProposal({
+        userId: session.id,
+        roles: session.roles,
+        prompt: message,
+        payload: actionPayload,
+        preferredAgentId: preferredAgentId as HotmAgentId | undefined,
+        externalContent,
+        idempotencyKey,
+      });
+
+      return NextResponse.json({
+        success: true,
+        mode: 'EXECUTE_PREVIEW',
+        reply: `Pré-visualização pronta (nenhuma alteração foi aplicada ainda): **${confirmation.previewSummary}**\n\nRevise os efeitos abaixo e clique em **Confirmar Execução** para autorizar.`,
+        confirmation,
+        actionLinks: [{ label: '📊 Abrir Painel', href: '/dashboard' }],
+      });
+    }
+
+    // =========================================================================
+    // MODO AJUDA (Informativo — zero alterações de dados)
+    // =========================================================================
     const localMatch = searchKnowledgeBase(message);
+    const routingHint = routeToSpecialist(message, ['CREATOR'], preferredAgentId as HotmAgentId | undefined);
 
     const recentHistory = history.slice(-6).map((h) => ({
       role: (h.sender === 'user' ? 'user' : 'assistant') as 'user' | 'assistant',
       content: h.text.slice(0, 800),
     }));
 
-    const groqRes = await callGroqChatWithFailover({
-      temperature: 0.45,
-      maxTokens: 700,
-      messages: [
-        {
-          role: 'system',
-          content: `${HOTM_SYSTEM_PROMPT}\n\nPágina atual do utilizador: ${currentPath}`,
-        },
-        ...recentHistory,
-        {
-          role: 'user',
-          content: message,
-        },
-      ],
-    });
+    let helpIdentity: ReturnType<typeof createTrustedAuthIdentity> | null = null;
+    let helpDb: ReturnType<typeof getAdminOrFallbackClient> | null = null;
+    try {
+      const supabase = await createServerSupabaseClient();
+      const [{ data: authData }, helpSession] = await Promise.all([
+        supabase.auth.getUser(),
+        new AuthService(supabase).getCurrentSession(),
+      ]);
+      if (authData?.user?.id && helpSession && helpSession.id === authData.user.id) {
+        helpIdentity = createTrustedAuthIdentity({
+          userId: authData.user.id,
+          roles: helpSession.roles,
+          authSource: 'SUPABASE_AUTH',
+        });
+        helpDb = getAdminOrFallbackClient(supabase);
+      }
+    } catch {
+      // Utilizador anónimo: nunca inventar userId
+    }
+
+    const helpMessages = [
+      {
+        role: 'system' as const,
+        content: `${HOTM_SYSTEM_PROMPT}\n\nPágina atual do utilizador: ${currentPath}\nEspecialista sugerido para o tema: ${routingHint.agentId} (${routingHint.reason})`,
+      },
+      ...recentHistory,
+      {
+        role: 'user' as const,
+        content: message,
+      },
+    ];
+
+    let groqRes: { content: string; modelUsed?: string } | null = null;
+    if (helpIdentity && helpDb) {
+      try {
+        const gwRes = await AiCoreGateway.execute(
+          {
+            module: 'assistant',
+            operation: 'ASSISTANT_HELP',
+            messages: helpMessages,
+            temperature: 0.45,
+            maxTokens: 700,
+            productId: null,
+            projectId: null,
+            metadata: { route: 'assistant/chat', mode: 'HELP', currentPath },
+          },
+          {
+            identity: helpIdentity,
+            supabaseClient: helpDb,
+            creditsConsumed: 0,
+          }
+        );
+        groqRes = { content: gwRes.content, modelUsed: gwRes.modelUsed };
+      } catch (gwErr: unknown) {
+        const normalized = normalizeAiError(gwErr);
+        if (normalized.code !== 'PROVIDER_UNAVAILABLE' && normalized.code !== 'PROVIDER_TIMEOUT') {
+          throw normalized;
+        }
+        groqRes = null;
+      }
+    } else {
+      groqRes = await callGroqChatWithFailover({
+        temperature: 0.45,
+        maxTokens: 700,
+        messages: helpMessages,
+      });
+    }
 
     if (groqRes?.content?.trim()) {
       return NextResponse.json({
         success: true,
         mode: 'GROQ_AI',
+        assistantMode: 'HELP',
+        routedAgentId: routingHint.agentId,
+        modelUsed: groqRes.modelUsed,
         reply: groqRes.content.trim(),
-        actionLinks: localMatch.confidence >= 0.4 ? localMatch.actionLinks : [],
-        suggestedFollowUps: localMatch.suggestedFollowUps.slice(0, 3),
+        actionLinks: localMatch.actionLinks || [],
+        suggestedFollowUps: localMatch.suggestedFollowUps || [],
       });
     }
 
-    // Seamless fallback to local deterministic knowledge base
     return NextResponse.json({
       success: true,
       mode: 'LOCAL_FALLBACK',
+      assistantMode: 'HELP',
+      routedAgentId: routingHint.agentId,
       reply: localMatch.content,
       actionLinks: localMatch.actionLinks || [],
-      suggestedFollowUps: localMatch.suggestedFollowUps.slice(0, 3),
+      suggestedFollowUps: localMatch.suggestedFollowUps || [],
     });
-  } catch {
-    return NextResponse.json({ error: 'Erro no Assistente HOT-M' }, { status: 500 });
+  } catch (err: unknown) {
+    if (err instanceof AiCoreError) {
+      const pub = err.toPublicError();
+      const status =
+        err.code === 'AUTHENTICATION_ERROR'
+          ? 401
+          : err.code === 'AUTHORIZATION_ERROR'
+          ? 403
+          : err.code === 'VALIDATION_ERROR' || err.code === 'POLICY_VIOLATION'
+          ? 400
+          : 500;
+      return NextResponse.json({ error: pub.message, code: pub.code }, { status });
+    }
+    const message = err instanceof Error ? err.message : 'Erro interno no Assistente HOT-M';
+    const status =
+      message.includes('FORBIDDEN') ||
+      message.includes('PROHIBITED_OPERATION') ||
+      message.includes('PROMPT_INJECTION')
+        ? 403
+        : message.includes('NOT_FOUND')
+        ? 404
+        : message.includes('DUPLICATE')
+        ? 409
+        : 400;
+    return NextResponse.json({ error: message }, { status });
   }
 }

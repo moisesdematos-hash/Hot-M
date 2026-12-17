@@ -9,6 +9,7 @@ import {
 describe('SponsorshipService Unit Tests (Phase 22 - Hotplace Ads & Boost)', () => {
   const mockSupabase = {
     from: vi.fn(),
+    rpc: vi.fn(),
   };
 
   let service: SponsorshipService;
@@ -80,16 +81,10 @@ describe('SponsorshipService Unit Tests (Phase 22 - Hotplace Ads & Boost)', () =
   });
 
   it('rejects sponsorship if creator does not own product', async () => {
-    const mockProductQuery = {
-      select: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      maybeSingle: vi.fn().mockResolvedValue({
-        data: { id: 'p-1', title: 'Curso', creator_id: 'other-creator' },
-        error: null,
-      }),
-    };
-
-    mockSupabase.from.mockReturnValue(mockProductQuery);
+    mockSupabase.rpc.mockResolvedValueOnce({
+      data: [{ outcome: 'FORBIDDEN_NOT_OWNER' }],
+      error: null,
+    });
 
     await expect(
       service.createSponsorship({
@@ -101,51 +96,9 @@ describe('SponsorshipService Unit Tests (Phase 22 - Hotplace Ads & Boost)', () =
   });
 
   it('rejects sponsorship when creator balance is insufficient', async () => {
-    // 1. Ownership ok
-    const mockProductQuery = {
-      select: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockReturnThis(),
-      maybeSingle: vi.fn().mockResolvedValue({
-        data: { id: 'p-1', title: 'Curso Top', creator_id: 'c-1' },
-        error: null,
-      }),
-    };
-
-    // 2. Ledger account returns low balance (e.g. 1000 Kz = 100000 minor, needed 500000)
-    const mockAccountsQuery = {
-      select: vi.fn().mockReturnThis(),
-      eq: vi.fn(),
-    };
-    mockAccountsQuery.eq
-      .mockReturnValueOnce(mockAccountsQuery)
-      .mockReturnValueOnce(
-        Promise.resolve({
-          data: [{ id: 'acc-1', account_type: 'CREATOR_BALANCE' }],
-          error: null,
-        })
-      );
-
-    const mockEntriesQuery = {
-      select: vi.fn().mockReturnThis(),
-      in: vi.fn().mockReturnThis(),
-      order: vi.fn().mockResolvedValue({
-        data: [
-          {
-            id: 'e-1',
-            direction: 'CREDIT',
-            amount_minor: 100000,
-            ledger_transactions: { transaction_type: 'SALE' },
-          },
-        ],
-        error: null,
-      }),
-    };
-
-    mockSupabase.from.mockImplementation((table: string) => {
-      if (table === 'products') return mockProductQuery;
-      if (table === 'ledger_accounts') return mockAccountsQuery;
-      if (table === 'ledger_entries') return mockEntriesQuery;
-      return {};
+    mockSupabase.rpc.mockResolvedValueOnce({
+      data: [{ outcome: 'INSUFFICIENT_BALANCE', available_before_minor: 100000 }],
+      error: null,
     });
 
     await expect(

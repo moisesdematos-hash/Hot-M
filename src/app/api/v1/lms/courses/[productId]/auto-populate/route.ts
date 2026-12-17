@@ -1,9 +1,18 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
-import { createAdminSupabaseClient } from '@/core/database/supabase-admin';
+import { getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
+import {
+  AiCoreError,
+  AiCoreGateway,
+  createTrustedAuthIdentity,
+  normalizeAiError,
+} from '@/modules/ai-core';
+import type { GroqChatOptions } from '@/core/ai/groq-client';
 import { AiStudioService } from '@/modules/ai-studio/ai-studio-service';
+
+const AUTO_POPULATE_ALLOWED_ROLES = new Set(['CREATOR', 'ADMIN', 'SUPER_ADMIN']);
 
 const autoPopulateSchema = z.object({
   modulesCount: z.number().int().min(2).max(8).optional().default(4),
@@ -18,9 +27,29 @@ export async function POST(
   try {
     const { productId } = await context.params;
     const supabase = await createServerSupabaseClient();
-    const authService = new AuthService(supabase);
-    const session = await authService.getCurrentSession();
-    if (!session) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
+    const [{ data: authData }, session] = await Promise.all([
+      supabase.auth.getUser(),
+      new AuthService(supabase).getCurrentSession(),
+    ]);
+
+    const authenticatedUserId = authData?.user?.id ?? null;
+    if (!authenticatedUserId || !session || session.id !== authenticatedUserId) {
+      return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
+    }
+
+    const identity = createTrustedAuthIdentity({
+      userId: authenticatedUserId,
+      roles: session.roles,
+      authSource: 'SUPABASE_AUTH',
+    });
+
+    const isAllowedRole = identity.roles.some((r) => AUTO_POPULATE_ALLOWED_ROLES.has(r));
+    if (!isAllowedRole) {
+      return NextResponse.json(
+        { error: 'Sem permissão para gerar grade de curso.', code: 'AUTHORIZATION_ERROR' },
+        { status: 403 }
+      );
+    }
 
     const body = await request.json().catch(() => ({}));
     const parsed = autoPopulateSchema.safeParse(body);
@@ -28,7 +57,8 @@ export async function POST(
       return NextResponse.json({ error: 'Parâmetros inválidos' }, { status: 400 });
     }
 
-    const { data: product } = await supabase
+    const admin = getAdminOrFallbackClient(supabase);
+    const { data: product } = await admin
       .from('products')
       .select('id, title, description, creator_id')
       .eq('id', productId)
@@ -38,23 +68,54 @@ export async function POST(
       return NextResponse.json({ error: 'Produto/curso não encontrado' }, { status: 404 });
     }
 
-    const isAdmin = session.roles.some((r) => r === 'ADMIN' || r === 'SUPER_ADMIN');
-    if (product.creator_id !== session.id && !isAdmin) {
+    const isAdmin = identity.roles.some((r) => r === 'ADMIN' || r === 'SUPER_ADMIN');
+    if (product.creator_id !== authenticatedUserId && !isAdmin) {
       return NextResponse.json({ error: 'Sem permissão para editar este curso' }, { status: 403 });
     }
 
-    // Generate complete, deep curriculum via Groq AI (with automatic failover)
+    // Generate complete, deep curriculum via AiCoreGateway (COURSE_GENERATION)
     const aiStudio = new AiStudioService();
-    const blueprint = await aiStudio.generateCourseBlueprint({
-      topic: product.title,
-      targetAudience: product.description?.slice(0, 180) || 'Alunos e empreendedores em Angola e CPLP',
-      modulesCount: parsed.data.modulesCount,
-      lessonsPerModule: parsed.data.lessonsPerModule,
-      tone: 'DIDATICO',
-      avatarPresetId: 'angola-exec-male',
-    });
+    const executeLlm = async (llmOpts: GroqChatOptions): Promise<{ content: string } | null> => {
+      try {
+        const gwRes = await AiCoreGateway.execute(
+          {
+            module: 'lms',
+            operation: 'COURSE_GENERATION',
+            messages: llmOpts.messages,
+            temperature: llmOpts.temperature,
+            maxTokens: llmOpts.maxTokens,
+            jsonMode: llmOpts.jsonMode,
+            productId,
+            projectId: null,
+            metadata: { route: 'lms/courses/auto-populate' },
+          },
+          {
+            identity,
+            supabaseClient: admin,
+            creditsConsumed: 0,
+          }
+        );
+        return { content: gwRes.content };
+      } catch (gwErr: unknown) {
+        const normalized = normalizeAiError(gwErr);
+        if (normalized.code === 'PROVIDER_UNAVAILABLE' || normalized.code === 'PROVIDER_TIMEOUT') {
+          return null;
+        }
+        throw normalized;
+      }
+    };
 
-    const admin = createAdminSupabaseClient();
+    const blueprint = await aiStudio.generateCourseBlueprint(
+      {
+        topic: product.title,
+        targetAudience: product.description?.slice(0, 180) || 'Alunos e empreendedores em Angola e CPLP',
+        modulesCount: parsed.data.modulesCount,
+        lessonsPerModule: parsed.data.lessonsPerModule,
+        tone: 'DIDATICO',
+        avatarPresetId: 'angola-exec-male',
+      },
+      { executeLlm }
+    );
 
     // Ensure course record exists
     let { data: course } = await admin
@@ -144,6 +205,18 @@ export async function POST(
       message: `🚀 Grade criada com sucesso! ${modulesCreated} módulos e ${lessonsCreated} aulas profundas adicionadas ao curso.`,
     });
   } catch (err: unknown) {
+    if (err instanceof AiCoreError) {
+      const pub = err.toPublicError();
+      const status =
+        err.code === 'AUTHENTICATION_ERROR'
+          ? 401
+          : err.code === 'AUTHORIZATION_ERROR'
+          ? 403
+          : err.code === 'VALIDATION_ERROR' || err.code === 'POLICY_VIOLATION'
+          ? 400
+          : 500;
+      return NextResponse.json({ error: pub.message, code: pub.code }, { status });
+    }
     const message = err instanceof Error ? err.message : 'Erro ao gerar grade completa do curso';
     return NextResponse.json({ error: message }, { status: 400 });
   }

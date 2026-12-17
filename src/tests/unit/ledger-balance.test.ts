@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { LedgerService } from '@/modules/ledger/ledger-service';
+import { LedgerService, LedgerQueryError } from '@/modules/ledger/ledger-service';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 describe('LedgerService Unit Tests (Phase 8 - Ledger & Balance Engine)', () => {
@@ -266,5 +266,49 @@ describe('LedgerService Unit Tests (Phase 8 - Ledger & Balance Engine)', () => {
       amountMinor: 1500000n,
       createdAt: '2026-10-05T12:00:00Z',
     });
+  });
+
+  it('ALG-17: fail-closed — lança LedgerQueryError em falha de consulta de ledger_accounts ou ledger_entries (nunca devolve 0.00)', async () => {
+    const brokenAccounts = {
+      from: vi.fn().mockReturnValue({
+        select: vi.fn().mockReturnValue({
+          eq: vi.fn().mockReturnValue({
+            eq: vi.fn().mockResolvedValue({
+              data: null,
+              error: { message: 'connection reset by peer' },
+            }),
+          }),
+        }),
+      }),
+    } as unknown as SupabaseClient;
+
+    await expect(new LedgerService(brokenAccounts).getUserBalanceSummary(userId, 'AOA')).rejects.toThrow(
+      LedgerQueryError
+    );
+
+    const brokenEntries = {
+      from: vi.fn().mockImplementation((table: string) => {
+        if (table === 'ledger_accounts') {
+          return {
+            select: vi.fn().mockReturnValue({
+              eq: vi.fn().mockReturnValue({
+                eq: vi.fn().mockResolvedValue({ data: [{ id: 'acc-1', account_type: 'CREATOR_BALANCE' }], error: null }),
+              }),
+            }),
+          };
+        }
+        return {
+          select: vi.fn().mockReturnValue({
+            in: vi.fn().mockReturnValue({
+              order: vi.fn().mockResolvedValue({ data: null, error: { message: 'statement timeout' } }),
+            }),
+          }),
+        };
+      }),
+    } as unknown as SupabaseClient;
+
+    await expect(new LedgerService(brokenEntries).getUserBalanceSummary(userId, 'AOA')).rejects.toThrow(
+      LedgerQueryError
+    );
   });
 });

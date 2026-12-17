@@ -3,6 +3,7 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { SharedAssetsLibraryPanel } from '@/components/ai-studio/SharedAssetsLibraryPanel';
 
 interface ProductSummary {
   id: string;
@@ -11,9 +12,25 @@ interface ProductSummary {
   status?: string;
 }
 
+interface StudioProjectSummary {
+  id: string;
+  productId: string | null;
+  title: string;
+  mode: string;
+  topic: string;
+  summary: string | null;
+  niche: string | null;
+  suggestedPriceMinor: number | null;
+  currency: string;
+  productionStatus: string;
+  activeStudios: string[];
+  updatedAt: string;
+}
+
 const STUDIO_MODES = [
   {
     tab: 'WHITEBOARD',
+    mode: 'WHITEBOARD',
     emoji: '✏️',
     title: 'Whiteboard Studio 2.0',
     desc: 'Vídeos animados com mão virtual, 8 estilos, voz neural HD e exportação MP4 até 4K.',
@@ -21,6 +38,7 @@ const STUDIO_MODES = [
   },
   {
     tab: 'EBOOK',
+    mode: 'EBOOK',
     emoji: '📘',
     title: 'Estúdio Editorial (eBook & YouTube)',
     desc: '10 temas editoriais, capas, YouTube → eBook Original e exportação PDF, EPUB e DOCX.',
@@ -28,6 +46,7 @@ const STUDIO_MODES = [
   },
   {
     tab: 'HYBRID',
+    mode: 'HYBRID',
     emoji: '🎬',
     title: 'Hybrid Studio (Cursos + Avatares)',
     desc: 'Gera módulos, aulas, roteiros e vídeos Whiteboard 2.0 prontos para publicar no LMS.',
@@ -35,12 +54,19 @@ const STUDIO_MODES = [
   },
   {
     tab: 'TEMPLATES_AGENTS',
+    mode: 'TEMPLATES',
     emoji: '🧩',
     title: 'Templates & Agentes IA',
     desc: 'Cria pacotes vendáveis de templates Notion/CSV, prompts e SKILL.md em segundos.',
     badge: 'RÁPIDO',
   },
 ] as const;
+
+function mapModeToTab(mode: string): string {
+  if (mode === 'TEMPLATES') return 'TEMPLATES_AGENTS';
+  if (mode === 'EBOOK' || mode === 'HYBRID' || mode === 'WHITEBOARD') return mode;
+  return 'WHITEBOARD';
+}
 
 function AiStudioHubContent() {
   const router = useRouter();
@@ -49,61 +75,129 @@ function AiStudioHubContent() {
 
   const [selectedTab, setSelectedTab] = useState<string>(initialTab);
   const [products, setProducts] = useState<ProductSummary[]>([]);
+  const [projects, setProjects] = useState<StudioProjectSummary[]>([]);
   const [selectedProductId, setSelectedProductId] = useState<string>('');
-  const [quickTitle, setQuickTitle] = useState('');
+  const [projectTitle, setProjectTitle] = useState('');
+  const [projectTopic, setProjectTopic] = useState('');
+  const [projectNiche, setProjectNiche] = useState('BUSINESS');
+  const [suggestedPriceKz, setSuggestedPriceKz] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
+  const [promotingId, setPromotingId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    async function load() {
-      try {
-        const res = await fetch('/api/v1/products');
-        const data = await res.json();
-        if (res.ok && Array.isArray(data.products)) {
-          setProducts(data.products);
-          if (data.products.length > 0) {
-            setSelectedProductId(String(data.products[0].id));
-          }
+  async function loadData() {
+    setIsLoading(true);
+    try {
+      const [prodRes, projRes] = await Promise.all([
+        fetch('/api/v1/products'),
+        fetch('/api/v1/ai-studio/projects'),
+      ]);
+      const prodData = await prodRes.json().catch(() => ({}));
+      const projData = await projRes.json().catch(() => ({}));
+
+      if (prodRes.ok && Array.isArray(prodData.products)) {
+        setProducts(prodData.products);
+        if (prodData.products.length > 0 && !selectedProductId) {
+          setSelectedProductId(String(prodData.products[0].id));
         }
-      } catch {
-        setError('Não foi possível carregar os seus produtos.');
-      } finally {
-        setIsLoading(false);
       }
+      if (projRes.ok && Array.isArray(projData.projects)) {
+        setProjects(projData.projects);
+      }
+    } catch {
+      setError('Não foi possível carregar os seus projetos e produtos.');
+    } finally {
+      setIsLoading(false);
     }
-    void load();
+  }
+
+  useEffect(() => {
+    void loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function openStudio(productId: string, tab = selectedTab) {
     router.push(`/dashboard/products/${productId}/ai-studio?tab=${encodeURIComponent(tab)}`);
   }
 
-  async function handleQuickCreateAndOpen(e: React.FormEvent) {
+  async function handleCreateStandaloneProject(e: React.FormEvent) {
     e.preventDefault();
-    if (!quickTitle.trim()) return;
+    if (!projectTitle.trim()) return;
     setIsCreating(true);
     setError(null);
+    setFeedback(null);
     try {
-      const productType = selectedTab === 'HYBRID' || selectedTab === 'WHITEBOARD' ? 'COURSE' : 'DIGITAL_DOWNLOAD';
-      const res = await fetch('/api/v1/products', {
+      const selectedModeObj = STUDIO_MODES.find((m) => m.tab === selectedTab) || STUDIO_MODES[0];
+      const parsedPriceMajor = suggestedPriceKz.trim() === '' ? null : Number(suggestedPriceKz);
+      if (parsedPriceMajor !== null && (!Number.isFinite(parsedPriceMajor) || parsedPriceMajor < 0)) {
+        throw new Error('Informe um preço sugerido válido (0 ou superior) ou deixe em branco.');
+      }
+
+      const res = await fetch('/api/v1/ai-studio/projects', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          title: quickTitle.trim(),
-          description: `Produto criado diretamente no Estúdio IA HOT-M (${selectedTab}).`,
-          productType,
+          productId: null,
+          title: projectTitle.trim(),
+          topic: (projectTopic.trim() || projectTitle.trim()).slice(0, 240),
+          summary: projectTopic.trim() || null,
+          niche: projectNiche,
+          mode: selectedModeObj.mode,
+          suggestedPriceMinor: parsedPriceMajor !== null ? Math.round(parsedPriceMajor * 100) : null,
+          currency: 'AOA',
+          productionStatus: 'IDEATION',
+          activeStudios: [selectedModeObj.mode],
         }),
       });
       const data = await res.json();
-      if (!res.ok || !data.product?.id) {
-        throw new Error(data.error || 'Falha ao criar produto rápido.');
+      if (!res.ok || !data.project?.id) {
+        throw new Error(data.error || 'Falha ao criar projeto no Project Hub.');
       }
-      openStudio(String(data.product.id), selectedTab);
+      setProjectTitle('');
+      setProjectTopic('');
+      setSuggestedPriceKz('');
+      setFeedback(`Projeto "${data.project.title}" criado no Project Hub! Já pode convertê-lo em produto quando estiver pronto.`);
+      await loadData();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Erro ao criar produto.');
+      setError(err instanceof Error ? err.message : 'Erro ao criar projeto.');
     } finally {
       setIsCreating(false);
+    }
+  }
+
+  async function handlePromoteProject(project: StudioProjectSummary) {
+    setPromotingId(project.id);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/v1/ai-studio/projects/${project.id}/promote-to-product`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          idempotencyKey: `promote:${project.id}`,
+          priceAmountMinor: project.suggestedPriceMinor,
+          currency: (project.currency as 'AOA' | 'USD' | 'EUR' | 'BRL') || 'AOA',
+          enableAffiliate: false,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.productId) {
+        throw new Error(data.error || 'Falha ao converter projeto em produto.');
+      }
+
+      const statusHint =
+        data.commercialReadiness === 'PENDENTE'
+          ? 'Produto em DRAFT (defina o preço real antes de publicar no Hotplace).'
+          : 'Produto criado/sincronizado com oferta e preço reais em DRAFT.';
+
+      setFeedback(`✅ ${statusHint}`);
+      await loadData();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao converter projeto em produto.');
+    } finally {
+      setPromotingId(null);
     }
   }
 
@@ -115,10 +209,10 @@ function AiStudioHubContent() {
             ← Voltar ao Painel Geral
           </Link>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight mt-1">
-            ✨ Estúdio IA HOT-M
+            ✨ Project Hub &amp; Estúdio IA HOT-M
           </h1>
           <p className="text-sm text-slate-500">
-            Escolha a ferramenta de criação e o produto para abrir diretamente o estúdio completo.
+            Crie projetos livres no Estúdio IA, combine múltiplos Studios e converta em produto comercial sem repetir dados.
           </p>
         </div>
         <Link
@@ -130,8 +224,14 @@ function AiStudioHubContent() {
       </div>
 
       {error && (
-        <div className="p-3.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-semibold border border-rose-200">
+        <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-xs font-semibold border border-rose-200 dark:border-rose-900">
           ⚠️ {error}
+        </div>
+      )}
+
+      {feedback && (
+        <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-xs font-semibold border border-emerald-200 dark:border-emerald-900">
+          {feedback}
         </div>
       )}
 
@@ -163,14 +263,170 @@ function AiStudioHubContent() {
         })}
       </div>
 
-      {/* 2. Abrir num Produto Existente */}
+      {/* 2. Criar Projeto Livre (Sem precisar criar produto primeiro) */}
+      <form
+        onSubmit={handleCreateStandaloneProject}
+        className="p-5 rounded-2xl border border-orange-300/80 dark:border-orange-900 bg-orange-50/40 dark:bg-orange-950/20 space-y-3"
+      >
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <h2 className="font-black text-base">1. Criar Projeto no Project Hub (Independente de Produto)</h2>
+          <span className="text-[11px] font-bold text-orange-700 dark:text-orange-300">
+            Sem preço automático fictício
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <input
+            type="text"
+            required
+            value={projectTitle}
+            onChange={(e) => setProjectTitle(e.target.value)}
+            placeholder="Título do projeto (ex: Guia Prático de Finanças BODIVA)"
+            className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm"
+          />
+          <input
+            type="text"
+            value={projectTopic}
+            onChange={(e) => setProjectTopic(e.target.value)}
+            placeholder="Tema / resumo comercial (herdado ao converter em produto)"
+            className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <select
+            value={projectNiche}
+            onChange={(e) => setProjectNiche(e.target.value)}
+            className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm font-semibold"
+          >
+            <option value="BUSINESS">🚀 Negócios &amp; Empreendedorismo</option>
+            <option value="MARKETING">📈 Marketing &amp; Vendas</option>
+            <option value="FINANCE">💰 Finanças &amp; BODIVA</option>
+            <option value="TECH">💻 Tecnologia &amp; IA</option>
+            <option value="EDUCATION">📚 Educação &amp; Idiomas</option>
+          </select>
+
+          <input
+            type="number"
+            min="0"
+            step="100"
+            value={suggestedPriceKz}
+            onChange={(e) => setSuggestedPriceKz(e.target.value)}
+            placeholder="Preço sugerido em Kz (opcional)"
+            className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm"
+          />
+
+          <button
+            type="submit"
+            disabled={isCreating || !projectTitle.trim()}
+            className="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-black shadow-sm transition disabled:opacity-50"
+          >
+            {isCreating ? 'A criar projeto...' : '✨ Criar Projeto no Hub'}
+          </button>
+        </div>
+      </form>
+
+      {/* 3. Os Meus Projetos do Estúdio (Com conversão 1-clique em Produto) */}
       <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4">
-        <h2 className="font-black text-base">1. Abrir num Produto Existente</h2>
+        <div className="flex items-center justify-between">
+          <h2 className="font-black text-base">2. Os Meus Projetos do Estúdio ({projects.length})</h2>
+          <span className="text-xs text-slate-500">Conversão idempotente sem duplicados</span>
+        </div>
+
+        {isLoading ? (
+          <p className="text-xs text-slate-400">A carregar projetos...</p>
+        ) : projects.length === 0 ? (
+          <p className="text-xs text-slate-500">
+            Ainda não tem projetos no Project Hub. Crie o seu primeiro projeto acima.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {projects.map((proj) => {
+              const priceLabel =
+                proj.suggestedPriceMinor !== null
+                  ? `${(proj.suggestedPriceMinor / 100).toLocaleString('pt-AO')} ${proj.currency === 'AOA' ? 'Kz' : proj.currency}`
+                  : 'Sem preço definido (DRAFT)';
+
+              return (
+                <div
+                  key={proj.id}
+                  className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 flex flex-col justify-between gap-3"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                        {proj.activeStudios.join(' + ')}
+                      </span>
+                      <span
+                        className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
+                          proj.productId
+                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                            : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
+                        }`}
+                      >
+                        {proj.productId ? '✓ Produto Associado' : proj.productionStatus}
+                      </span>
+                    </div>
+                    <h3 className="font-bold text-sm text-slate-900 dark:text-white">{proj.title}</h3>
+                    <p className="text-xs text-slate-500 line-clamp-2">{proj.summary || proj.topic}</p>
+                    <p className="text-xs font-semibold text-orange-600 dark:text-orange-400">
+                      💰 {priceLabel}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/80 dark:border-slate-800">
+                    <button
+                      type="button"
+                      disabled={promotingId === proj.id}
+                      onClick={() => handlePromoteProject(proj)}
+                      className="flex-1 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-orange-600 hover:bg-slate-800 dark:hover:bg-orange-500 text-white text-xs font-bold transition disabled:opacity-50"
+                    >
+                      {promotingId === proj.id
+                        ? 'A processar...'
+                        : proj.productId
+                        ? '🔄 Sincronizar Produto'
+                        : '🚀 Converter em Produto'}
+                    </button>
+
+                    {proj.productId && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => openStudio(proj.productId!, mapModeToTab(proj.mode))}
+                          className="px-3 py-1.5 rounded-lg border border-orange-300 dark:border-orange-800 text-orange-700 dark:text-orange-300 text-xs font-bold hover:bg-orange-50 dark:hover:bg-orange-950/30 transition"
+                        >
+                          Abrir Studio
+                        </button>
+                        <Link
+                          href={`/dashboard/products/${proj.productId}/edit`}
+                          className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                        >
+                          Configurar
+                        </Link>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* 4. Biblioteca Partilhada entre Studios */}
+      <SharedAssetsLibraryPanel
+        projects={projects.map((p) => ({ id: p.id, title: p.title }))}
+        products={products.map((p) => ({ id: p.id, title: p.title }))}
+      />
+
+      {/* 5. Abrir Diretamente num Produto Existente */}
+      <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4">
+        <h2 className="font-black text-base">3. Abrir Estúdio num Produto Existente</h2>
         {isLoading ? (
           <p className="text-xs text-slate-400">A carregar os seus produtos...</p>
         ) : products.length === 0 ? (
           <p className="text-xs text-slate-500">
-            Ainda não tem produtos criados. Use a criação rápida abaixo para começar em segundos!
+            Ainda não tem produtos. Crie um projeto acima e clique em &quot;Converter em Produto&quot;.
           </p>
         ) : (
           <div className="flex flex-col sm:flex-row gap-3">
@@ -196,38 +452,13 @@ function AiStudioHubContent() {
           </div>
         )}
       </div>
-
-      {/* 3. Criar Produto Rápido e Entrar Direto no Estúdio */}
-      <form
-        onSubmit={handleQuickCreateAndOpen}
-        className="p-5 rounded-2xl border border-dashed border-orange-300 dark:border-orange-800 bg-orange-50/40 dark:bg-orange-950/20 space-y-3"
-      >
-        <h2 className="font-black text-base">2. Ou Criar Produto Novo e Entrar Direto no Estúdio</h2>
-        <div className="flex flex-col sm:flex-row gap-3">
-          <input
-            type="text"
-            required
-            value={quickTitle}
-            onChange={(e) => setQuickTitle(e.target.value)}
-            placeholder="Ex: Curso Completo de Finanças em Angola ou E-book de Culinária..."
-            className="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm"
-          />
-          <button
-            type="submit"
-            disabled={isCreating || !quickTitle.trim()}
-            className="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-black transition disabled:opacity-50"
-          >
-            {isCreating ? 'A criar...' : '✨ Criar e Abrir Estúdio'}
-          </button>
-        </div>
-      </form>
     </div>
   );
 }
 
 export default function DashboardAiStudioHubPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-sm text-slate-500">A carregar Estúdio IA...</div>}>
+    <Suspense fallback={<div className="p-8 text-center text-sm text-slate-500">A carregar Project Hub...</div>}>
       <AiStudioHubContent />
     </Suspense>
   );

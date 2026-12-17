@@ -1,4 +1,4 @@
-import { callGroqChatWithFailover } from '@/core/ai/groq-client';
+import { callGroqChatWithFailover, type GroqChatOptions } from '@/core/ai/groq-client';
 
 export type SellableTemplateFormat =
   | 'NOTION_WORKSPACE'
@@ -68,6 +68,7 @@ export class TemplateAgentBuilderService {
     format: SellableTemplateFormat;
     targetAudience?: string;
     language?: string;
+    executeLlm?: (options: GroqChatOptions) => Promise<{ content: string } | null>;
   }): Promise<GeneratedSellableTemplate> {
     const audience = input.targetAudience || 'Empreendedores e PMEs em Angola e CPLP';
     const formatMeta: Record<SellableTemplateFormat, { ext: string; mime: string; label: string }> = {
@@ -79,7 +80,8 @@ export class TemplateAgentBuilderService {
 
     const meta = formatMeta[input.format];
 
-    const groqRes = await callGroqChatWithFailover({
+    const runLlm = input.executeLlm ?? callGroqChatWithFailover;
+    const groqRes = await runLlm({
       temperature: 0.55,
       maxTokens: 3500,
       jsonMode: true,
@@ -166,11 +168,13 @@ Responda APENAS JSON válido no formato exato:
     channel?: string;
     targetAudience?: string;
     language?: string;
+    executeLlm?: (options: GroqChatOptions) => Promise<{ content: string } | null>;
   }): Promise<GeneratedSellableAgent> {
     const channel = input.channel || 'WhatsApp Business + Web + HOT-M';
     const audience = input.targetAudience || 'Empresas, lojas e empreendedores em Angola e CPLP';
 
-    const groqRes = await callGroqChatWithFailover({
+    const runLlm = input.executeLlm ?? callGroqChatWithFailover;
+    const groqRes = await runLlm({
       temperature: 0.55,
       maxTokens: 3800,
       jsonMode: true,

@@ -1,17 +1,33 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
+import { getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
+import {
+  AiCoreError,
+  AiCoreGateway,
+  createTrustedAuthIdentity,
+  normalizeAiError,
+  type TrustedAuthIdentity,
+} from '@/modules/ai-core';
+import type { GroqChatOptions } from '@/core/ai/groq-client';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   buildConversionDocumentFromTranscript,
   extractYouTubeVideoId,
   fetchYouTubeMetadata,
   generateOriginalInspirationFromYouTube,
+  InvalidTranscriptTimestampError,
   parseManualTranscriptText,
   tryFetchYouTubeTranscript,
 } from '@/modules/ebook-studio/youtube-service';
 
 export const maxDuration = 60;
+
+const optionalUuidSchema = z.preprocess(
+  (v) => (v === '' ? null : v),
+  z.string().uuid().nullable().optional()
+);
 
 const youtubeRequestSchema = z.discriminatedUnion('action', [
   z.object({
@@ -21,11 +37,15 @@ const youtubeRequestSchema = z.discriminatedUnion('action', [
     language: z.enum(['pt-AO', 'pt-PT', 'en', 'fr', 'es']).optional().default('pt-AO'),
     chaptersCount: z.number().int().min(4).max(12).optional().default(6),
     regenerateTitlesOnly: z.boolean().optional().default(false),
+    productId: optionalUuidSchema,
+    projectId: optionalUuidSchema,
+    studioProjectId: optionalUuidSchema,
   }),
   z.object({
     action: z.literal('fetch_conversion_source'),
     youtubeUrl: z.string().min(5),
     rightsConfirmed: z.literal(true),
+    language: z.enum(['pt-AO', 'pt-PT', 'en', 'fr', 'es']).optional(),
   }),
   z.object({
     action: z.literal('convert_content'),
@@ -39,16 +59,69 @@ const youtubeRequestSchema = z.discriminatedUnion('action', [
   }),
 ]);
 
+function buildGatewayExecutor(params: {
+  identity: TrustedAuthIdentity;
+  db: SupabaseClient;
+  productId: string | null;
+  projectId: string | null;
+  videoId: string;
+}) {
+  return async (llmOpts: GroqChatOptions): Promise<{ content: string } | null> => {
+    try {
+      const gatewayResult = await AiCoreGateway.execute(
+        {
+          module: 'ebook-studio',
+          operation: 'EBOOK_IDEATION',
+          messages: llmOpts.messages,
+          temperature: llmOpts.temperature,
+          maxTokens: llmOpts.maxTokens,
+          jsonMode: llmOpts.jsonMode,
+          productId: params.productId,
+          projectId: params.projectId,
+          metadata: { route: 'ebook/youtube', action: 'analyze_original', videoId: params.videoId },
+        },
+        {
+          identity: params.identity,
+          supabaseClient: params.db,
+          creditsConsumed: 0,
+        }
+      );
+      return { content: gatewayResult.content };
+    } catch (gatewayErr: unknown) {
+      const normalized = normalizeAiError(gatewayErr);
+      // Fallback heurístico permitido APENAS em indisponibilidade ou timeout do fornecedor
+      if (normalized.code === 'PROVIDER_UNAVAILABLE' || normalized.code === 'PROVIDER_TIMEOUT') {
+        return null;
+      }
+      // Erros de segurança, autorização, política, validação ou internos NUNCA acionam fallback
+      throw normalized;
+    }
+  };
+}
+
 export async function POST(request: Request) {
   try {
     const supabase = await createServerSupabaseClient();
-    const authService = new AuthService(supabase);
-    const session = await authService.getCurrentSession();
-    if (!session) {
+    const [{ data: authData }, session] = await Promise.all([
+      supabase.auth.getUser(),
+      new AuthService(supabase).getCurrentSession(),
+    ]);
+
+    const authenticatedUserId = authData?.user?.id ?? null;
+    if (!authenticatedUserId || !session || session.id !== authenticatedUserId) {
       return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
     }
 
-    const body = await request.json();
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: 'Corpo JSON inválido para o módulo YouTube to eBook AI.' },
+        { status: 400 }
+      );
+    }
+
     const parsed = youtubeRequestSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json(
@@ -73,13 +146,31 @@ export async function POST(request: Request) {
 
     // MODO 1 — INSPIRAÇÃO 100% ORIGINAL (NEVER reads transcript as rewrite source)
     if (data.action === 'analyze_original') {
-      const blueprint = await generateOriginalInspirationFromYouTube({
-        meta,
-        topicHint: data.topicHint,
-        language: data.language,
-        chaptersCount: data.chaptersCount,
-        regenerateTitlesOnly: data.regenerateTitlesOnly,
+      const db = getAdminOrFallbackClient(supabase);
+      const identity = createTrustedAuthIdentity({
+        userId: authenticatedUserId,
+        roles: session.roles,
+        authSource: 'SUPABASE_AUTH',
       });
+
+      const blueprint = await generateOriginalInspirationFromYouTube(
+        {
+          meta,
+          topicHint: data.topicHint,
+          language: data.language,
+          chaptersCount: data.chaptersCount,
+          regenerateTitlesOnly: data.regenerateTitlesOnly,
+        },
+        {
+          executeLlm: buildGatewayExecutor({
+            identity,
+            db,
+            productId: data.productId ?? null,
+            projectId: data.projectId ?? data.studioProjectId ?? null,
+            videoId,
+          }),
+        }
+      );
 
       return NextResponse.json({
         success: true,
@@ -90,7 +181,7 @@ export async function POST(request: Request) {
 
     // MODO 2A — Fetch metadata & attempt free caption extraction
     if (data.action === 'fetch_conversion_source') {
-      const segments = await tryFetchYouTubeTranscript(videoId);
+      const segments = await tryFetchYouTubeTranscript(videoId, data.language);
       const formattedTranscript = segments
         .map((s) => `[${s.timestamp}] ${s.text}`)
         .join('\n');
@@ -106,9 +197,22 @@ export async function POST(request: Request) {
     }
 
     // MODO 2B — Convert authorized transcript into structured EditorialDocumentV2
-    const segments = data.manualTranscript?.trim()
-      ? parseManualTranscriptText(data.manualTranscript)
-      : await tryFetchYouTubeTranscript(videoId);
+    let segments;
+    if (data.manualTranscript?.trim()) {
+      try {
+        segments = parseManualTranscriptText(data.manualTranscript);
+      } catch (tsErr: unknown) {
+        if (tsErr instanceof InvalidTranscriptTimestampError) {
+          return NextResponse.json(
+            { error: tsErr.message, code: 'VALIDATION_ERROR' },
+            { status: 400 }
+          );
+        }
+        throw tsErr;
+      }
+    } else {
+      segments = await tryFetchYouTubeTranscript(videoId, data.language);
+    }
 
     if (segments.length === 0) {
       return NextResponse.json(
@@ -138,7 +242,16 @@ export async function POST(request: Request) {
       segmentsCount: segments.length,
     });
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Erro no módulo YouTube to eBook AI.';
-    return NextResponse.json({ error: message }, { status: 400 });
+    const normalized = err instanceof AiCoreError ? err : normalizeAiError(err);
+    const publicErr = normalized.toPublicError();
+    const status =
+      normalized.code === 'AUTHENTICATION_ERROR'
+        ? 401
+        : normalized.code === 'AUTHORIZATION_ERROR'
+        ? 403
+        : normalized.code === 'VALIDATION_ERROR' || normalized.code === 'POLICY_VIOLATION'
+        ? 400
+        : 500;
+    return NextResponse.json({ error: publicErr.message, code: publicErr.code }, { status });
   }
 }

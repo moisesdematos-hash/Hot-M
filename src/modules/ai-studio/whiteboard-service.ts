@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { callGroqChatWithFailover } from '@/core/ai/groq-client';
+import { callGroqChatWithFailover, type GroqChatOptions } from '@/core/ai/groq-client';
 import {
   buildFallbackChapterChart,
   normalizeChart,
@@ -238,6 +238,7 @@ export class WhiteboardService {
     lessonCount?: number;
     voiceType?: 'AUTO' | 'MALE' | 'FEMALE' | 'NONE';
     groqApiKey?: string;
+    executeLlm?: (options: GroqChatOptions) => Promise<{ content: string } | null>;
   }): Promise<WhiteboardStoryboard> {
     const presenterName = input.avatarName || 'HOT-M Academy';
     const visualStyle: VisualStyle = input.visualStyle || 'COLORFUL_PREMIUM';
@@ -294,7 +295,7 @@ Responda APENAS com JSON válido no formato:
       .filter(Boolean)
       .join('\n');
 
-    const groqRes = await callGroqChatWithFailover({
+    const llmOptions: GroqChatOptions = {
       apiKey: input.groqApiKey,
       temperature: 0.6,
       maxTokens: 4500,
@@ -306,7 +307,11 @@ Responda APENAS com JSON válido no formato:
           content: metaContext,
         },
       ],
-    });
+    };
+
+    const groqRes = input.executeLlm
+      ? await input.executeLlm(llmOptions)
+      : await callGroqChatWithFailover(llmOptions);
 
     if (groqRes?.content) {
       try {
@@ -432,6 +437,7 @@ Responda APENAS com JSON válido no formato:
     tone?: string;
     outlineOnly?: boolean;
     groqApiKey?: string;
+    executeLlm?: (options: GroqChatOptions) => Promise<{ content: string } | null>;
   }): Promise<GeneratedEbook> {
     const chaptersCount = Math.min(15, Math.max(1, Number(input.chaptersCount) || 5));
     const minWords = Math.max(1500, Number(input.minWordsPerChapter) || 1500);
@@ -479,7 +485,7 @@ Responda APENAS com JSON válido no formato:
 - NO CAMPO "imageKeywords", coloque o NOME ESPECÍFICO DO PRATO PRINCIPAL do capítulo (ex.: "panquecas pequeno-almoço", "hambúrguer artesanal", "costela bbq churrasco", "bacalhau peixe assado", "sopa borscht guisado", "tarte de maçã sobremesa", "bebida sumo cocktail") para que cada capítulo receba uma fotografia diferente e fiel!`
       : '';
 
-    const groqRes = await callGroqChatWithFailover({
+    const llmOptions: GroqChatOptions = {
       apiKey: input.groqApiKey,
       temperature: 0.55,
       maxTokens: 4000,
@@ -524,7 +530,11 @@ Responda APENAS JSON válido:
           content: `Título: ${input.title}\nTema: ${input.topic}\nAutor: ${input.authorName || 'HOT-M Academy'}\nPúblico-alvo: ${input.targetAudience || inferTopicDefaults(input.topic || input.title).targetAudience}\nTom: ${input.tone || 'Didático, técnico e prático'}\nNúmero exato de capítulos: ${chaptersCount}\nMeta de profundidade: mínimo ${minWords} palavras por capítulo.${knowledgeBlock}\nConteúdo das Cenas:\n${scenesContext || 'Criar livro digital completo e profundo sobre o tema.'}`,
         },
       ],
-    });
+    };
+
+    const groqRes = input.executeLlm
+      ? await input.executeLlm(llmOptions)
+      : await callGroqChatWithFailover(llmOptions);
 
     if (groqRes?.content) {
       try {
@@ -699,6 +709,7 @@ Responda APENAS JSON válido:
     existingContent?: string;
     groqApiKey?: string;
     strictAi?: boolean;
+    executeLlm?: (options: GroqChatOptions) => Promise<{ content: string } | null>;
   }): Promise<{ content: string; keyTakeaways: string[]; wordCount: number; generatedBy: 'GROQ_AI' | 'EBOOK_TEMPLATE_ENGINE' }> {
     const minWords = Math.max(1500, Number(input.minWordsPerChapter) || 1500);
     const language = input.language || 'pt-AO';
@@ -736,6 +747,13 @@ Responda APENAS JSON válido:
     let fullContent = (input.existingContent || '').trim();
     let keyTakeaways: string[] = [];
     let usedGroq = false;
+    const runLlm =
+      input.executeLlm ??
+      ((opts: GroqChatOptions) =>
+        callGroqChatWithFailover({
+          ...opts,
+          apiKey: input.groqApiKey,
+        }));
 
     const pass1SystemPrompt = isCulinaryBook
       ? `Você é um Chef Executivo e autor premiado escrevendo o Capítulo ${input.chapterNumber} de ${input.totalChapters} de um LIVRO COMPLETO COM MAIS DE 50 RECEITAS REAIS em ${langLabel}.
@@ -781,8 +799,7 @@ Escreva diretamente o texto editorial completo do capítulo (sem JSON, sem meta-
 
     // Pass 1: Write rich, structured long-form chapter with Tables, Callouts & Local Reality
     if (!fullContent) {
-      const firstPass = await callGroqChatWithFailover({
-        apiKey: input.groqApiKey,
+      const firstPass = await runLlm({
         temperature: 0.65,
         maxTokens: 4500,
         preferLongFormCloud: true,
@@ -850,8 +867,7 @@ NÃO repita o que já foi escrito. Acrescente novas secções ricas com subtítu
 - ## Plano Prático de 7 Dias (Dia 1 a Dia 7 em tabela)
 - ## Resumo Executivo e Desafio Prático Final`;
 
-      const secondPass = await callGroqChatWithFailover({
-        apiKey: input.groqApiKey,
+      const secondPass = await runLlm({
         temperature: 0.65,
         maxTokens: 4000,
         preferLongFormCloud: true,
@@ -922,6 +938,7 @@ NÃO repita o que já foi escrito. Acrescente novas secções ricas com subtítu
     language?: string;
     marketPreset?: MarketPreset;
     groqApiKey?: string;
+    executeLlm?: (options: GroqChatOptions) => Promise<{ content: string } | null>;
   }): Promise<{
     polishedContent: string;
     wordCount: number;
@@ -931,7 +948,7 @@ NÃO repita o que já foi escrito. Acrescente novas secções ricas com subtítu
     const language = input.language || 'pt-AO';
     const marketGuidance = getMarketPresetInstructions(input.marketPreset);
 
-    const groqRes = await callGroqChatWithFailover({
+    const llmOptions: GroqChatOptions = {
       apiKey: input.groqApiKey,
       temperature: 0.45,
       maxTokens: 5000,
@@ -954,7 +971,12 @@ Devolva APENAS o texto final revisado do capítulo (sem introduções nem coment
           content: `Livro: ${input.bookTitle}\nCapítulo: ${input.chapterTitle}\n\nTEXTO PARA REVISÃO EDITORIAL:\n${input.content}`,
         },
       ],
-    });
+    };
+
+    // Caminho Gateway (quando executeLlm fornecido): erros de segurança, autorização, política ou internos propagam-se sem fallback silencioso.
+    const groqRes = input.executeLlm
+      ? await input.executeLlm(llmOptions)
+      : await callGroqChatWithFailover(llmOptions);
 
     if (groqRes?.content && groqRes.content.trim().length > 200) {
       const polished = groqRes.content.trim();
@@ -990,10 +1012,11 @@ Devolva APENAS o texto final revisado do capítulo (sem introduções nem coment
     marketPreset?: MarketPreset;
     language?: string;
     groqApiKey?: string;
+    executeLlm?: (options: GroqChatOptions) => Promise<{ content: string } | null>;
   }): Promise<Marketing360Kit> {
     const marketGuidance = getMarketPresetInstructions(input.marketPreset);
 
-    const groqRes = await callGroqChatWithFailover({
+    const llmOptions: GroqChatOptions = {
       apiKey: input.groqApiKey,
       temperature: 0.65,
       maxTokens: 4500,
@@ -1027,7 +1050,11 @@ Responda APENAS JSON válido no formato exato:
           content: `Produto: ${input.title}\nTema: ${input.topic}\nPúblico-alvo: ${input.targetAudience || 'Empreendedores e alunos'}\nConteúdo / Capítulos:\n${input.chaptersSummary || input.topic}`,
         },
       ],
-    });
+    };
+
+    const groqRes = input.executeLlm
+      ? await input.executeLlm(llmOptions)
+      : await callGroqChatWithFailover(llmOptions);
 
     if (groqRes?.content) {
       try {

@@ -1,4 +1,5 @@
-import { callGroqChatWithFailover } from '@/core/ai/groq-client';
+import { z } from 'zod';
+import { callGroqChatWithFailover, type GroqChatOptions } from '@/core/ai/groq-client';
 import { getEditorialTheme } from './themes';
 import { nextEditorialId } from './adapter';
 import { recommendEditorialTheme } from './visual-composer';
@@ -165,13 +166,61 @@ function decodeHtmlEntities(str: string): string {
     .replace(/&#(\d+);/g, (_m, n) => String.fromCharCode(Number(n)));
 }
 
+export class InvalidTranscriptTimestampError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'InvalidTranscriptTimestampError';
+  }
+}
+
+function selectPreferredCaptionTrack(
+  tracks: Array<{ baseUrl?: string; languageCode?: string }>,
+  preferredLanguage?: string
+): { baseUrl?: string; languageCode?: string } | undefined {
+  const validTracks = tracks.filter((t) => Boolean(t?.baseUrl));
+  if (validTracks.length === 0) return undefined;
+
+  const normalizedPref = (preferredLanguage || '').trim().toLowerCase();
+  if (normalizedPref) {
+    const baseLang = normalizedPref.split('-')[0] || normalizedPref;
+
+    const exactMatch = validTracks.find(
+      (t) => (t.languageCode || '').trim().toLowerCase() === normalizedPref
+    );
+    if (exactMatch) return exactMatch;
+
+    const baseMatch = validTracks.find((t) => {
+      const code = (t.languageCode || '').trim().toLowerCase();
+      return code === baseLang || code.startsWith(`${baseLang}-`);
+    });
+    if (baseMatch) return baseMatch;
+  }
+
+  // Fallback determinístico quando o idioma preferido não é fornecido ou não está disponível:
+  // 1) Português (pt/pt-*), 2) Inglês (en/en-*), 3) primeira faixa disponível.
+  const ptFallback = validTracks.find((t) => {
+    const code = (t.languageCode || '').trim().toLowerCase();
+    return code === 'pt' || code.startsWith('pt-');
+  });
+  if (ptFallback) return ptFallback;
+
+  const enFallback = validTracks.find((t) => {
+    const code = (t.languageCode || '').trim().toLowerCase();
+    return code === 'en' || code.startsWith('en-');
+  });
+  if (enFallback) return enFallback;
+
+  return validTracks[0];
+}
+
 /**
  * Attempts zero-cost caption extraction for Mode 2 (Authorized Content Conversion).
  * Gracefully returns empty array if captions are disabled or blocked on cloud IPs
  * so the UI can seamlessly show the 1-click manual transcript paste box.
  */
 export async function tryFetchYouTubeTranscript(
-  videoId: string
+  videoId: string,
+  preferredLanguage?: string
 ): Promise<YouTubeTranscriptSegment[]> {
   try {
     const controller = new AbortController();
@@ -197,10 +246,7 @@ export async function tryFetchYouTubeTranscript(
       }>;
       if (!Array.isArray(tracks) || tracks.length === 0) return [];
 
-      const preferred =
-        tracks.find((t) => t.languageCode?.startsWith('pt')) ||
-        tracks.find((t) => t.languageCode?.startsWith('en')) ||
-        tracks[0];
+      const preferred = selectPreferredCaptionTrack(tracks, preferredLanguage);
       if (!preferred?.baseUrl) return [];
 
       const xmlRes = await fetch(preferred.baseUrl, { signal: controller.signal });
@@ -293,41 +339,116 @@ function buildHeuristicOriginalBlueprint(
   };
 }
 
+const aiYouTubeBlueprintResponseSchema = z.object({
+  thematicAnalysis: z.object({
+    centralTheme: z.string().trim().min(1),
+    mainIdea: z.string().trim().min(1),
+    knowledgeArea: z.string().trim().min(1),
+    problemAddressed: z.string().trim().min(1),
+    potentialAudience: z.string().trim().min(1),
+  }),
+  originalConcept: z.object({
+    uniqueAngle: z.string().trim().min(1),
+    editorialObjective: z.string().trim().min(1),
+    valueProposition: z.string().trim().min(1),
+    targetAudience: z.string().trim().min(1),
+    differentiatingApproach: z.string().trim().min(1),
+  }),
+  titleOptions: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1),
+        subtitle: z.string().trim().min(1),
+        editorialPromise: z.string().trim().min(1),
+        targetAudience: z.string().trim().min(1),
+      })
+    )
+    .length(3),
+  proposedOutline: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1),
+        focus: z.string().trim().min(1),
+        pedagogicalGoal: z.string().trim().min(1),
+      })
+    )
+    .min(4)
+    .max(12),
+});
+
+type ValidatedYouTubeBlueprintPayload = z.infer<typeof aiYouTubeBlueprintResponseSchema>;
+
+/**
+ * Isola estritamente o parsing e a validação estrutural da resposta LLM.
+ * Exige exactamente 3 títulos válidos e o número exacto de capítulos solicitado.
+ * Retorna null apenas para resposta vazia, JSON inválido ou estrutura/quantidades inválidas.
+ */
+function parseAndValidateYouTubeBlueprint(
+  content: string | null | undefined,
+  expectedChaptersCount: number
+): ValidatedYouTubeBlueprintPayload | null {
+  if (typeof content !== 'string' || !content.trim()) {
+    return null;
+  }
+
+  let rawParsed: unknown;
+  try {
+    rawParsed = JSON.parse(content);
+  } catch {
+    return null;
+  }
+
+  const validated = aiYouTubeBlueprintResponseSchema.safeParse(rawParsed);
+  if (!validated.success) {
+    return null;
+  }
+
+  if (validated.data.proposedOutline.length !== expectedChaptersCount) {
+    return null;
+  }
+
+  return validated.data;
+}
+
 /**
  * MODO 1 — INSPIRAÇÃO 100% ORIGINAL
  * Analyzes ONLY the topic/theme of the video (NEVER uses transcript as rewrite source)
  * to create an independent editorial concept, 3 original titles, and a brand-new outline.
  */
-export async function generateOriginalInspirationFromYouTube(params: {
-  meta: YouTubeVideoMetadata;
-  topicHint?: string;
-  language?: 'pt-AO' | 'pt-PT' | 'en' | 'fr' | 'es';
-  chaptersCount?: number;
-  regenerateTitlesOnly?: boolean;
-}): Promise<YouTubeOriginalInspirationBlueprint> {
+export async function generateOriginalInspirationFromYouTube(
+  params: {
+    meta: YouTubeVideoMetadata;
+    topicHint?: string;
+    language?: 'pt-AO' | 'pt-PT' | 'en' | 'fr' | 'es';
+    chaptersCount?: number;
+    regenerateTitlesOnly?: boolean;
+  },
+  options?: {
+    executeLlm?: (options: GroqChatOptions) => Promise<{ content: string } | null>;
+  }
+): Promise<YouTubeOriginalInspirationBlueprint> {
   const language = params.language || 'pt-AO';
   const chaptersCount = Math.min(12, Math.max(4, params.chaptersCount || 6));
   const themeAnchor = (params.topicHint?.trim() || params.meta.title).slice(0, 220);
   const themeRec = recommendEditorialTheme(themeAnchor);
 
-  try {
-    const completion = await callGroqChatWithFailover({
-      jsonMode: true,
-      temperature: params.regenerateTitlesOnly ? 0.85 : 0.7,
-      maxTokens: 2200,
-      messages: [
-        {
-          role: 'system',
-          content: `És um Diretor Editorial Sénior especializado em criar obras 100% ORIGINAIS.
+  const llmOptions: GroqChatOptions = {
+    jsonMode: true,
+    temperature: params.regenerateTitlesOnly ? 0.85 : 0.7,
+    maxTokens: 2200,
+    messages: [
+      {
+        role: 'system',
+        content: `És um Diretor Editorial Sénior especializado em criar obras 100% ORIGINAIS.
 REGRAS ABSOLUTAS DE ORIGINALIDADE:
 1. O título do vídeo serve APENAS para identificar a área temática e o problema geral.
 2. NÃO reescrevas nem imites o vídeo, o canal ou o apresentador.
 3. Cria um conceito editorial INÉDITO com ângulo próprio, 3 títulos comerciais originais e um índice pedagógico completamente novo.
 4. Responde estritamente em JSON válido no idioma "${language}".`,
-        },
-        {
-          role: 'user',
-          content: `Tema identificado para inspiração (NÃO copiar estrutura nem texto): "${themeAnchor}".
+      },
+      {
+        role: 'user',
+        content: `Tema identificado para inspiração (NÃO copiar estrutura nem texto): "${themeAnchor}".
 Número de capítulos desejado: ${chaptersCount}.
 
 Retorna exatamente este JSON:
@@ -355,41 +476,43 @@ Retorna exatamente este JSON:
     { "title": "Título pedagógico do capítulo", "focus": "O que será aprofundado originalmente", "pedagogicalGoal": "Competência prática adquirida" }
   ]
 }`,
-        },
-      ],
-    });
+      },
+    ],
+  };
 
-    if (completion?.content) {
-      const parsed = JSON.parse(completion.content) as Partial<YouTubeOriginalInspirationBlueprint>;
-      if (
-        parsed.thematicAnalysis &&
-        parsed.originalConcept &&
-        Array.isArray(parsed.titleOptions) &&
-        parsed.titleOptions.length > 0 &&
-        Array.isArray(parsed.proposedOutline) &&
-        parsed.proposedOutline.length > 0
-      ) {
-        return {
-          sourceVideo: params.meta,
-          thematicAnalysis: parsed.thematicAnalysis,
-          originalConcept: {
-            ...parsed.originalConcept,
-            recommendedThemeId: themeRec.themeId,
-            recommendedThemeReason: themeRec.reason,
-          },
-          titleOptions: parsed.titleOptions.slice(0, 3),
-          proposedOutline: parsed.proposedOutline.slice(0, chaptersCount).map((ch) => ({
-            id: nextEditorialId('chp'),
-            title: ch.title || 'Capítulo Editorial',
-            focus: ch.focus || '',
-            pedagogicalGoal: ch.pedagogicalGoal || '',
-          })),
-          generatedBy: 'AI',
-        };
-      }
+  let completion: { content: string } | null = null;
+  if (options?.executeLlm) {
+    // Caminho Gateway: NÃO absorve erros de segurança, autorização, política ou internos
+    completion = await options.executeLlm(llmOptions);
+  } else {
+    try {
+      completion = await callGroqChatWithFailover(llmOptions);
+    } catch {
+      completion = null;
     }
-  } catch {
-    // Fallback to structured heuristic blueprint
+  }
+
+  // Isolamento estrito: apenas parsing e validação estrutural/quantitativa do JSON LLM podem acionar fallback.
+  // Erros internos na construção do blueprint propagam-se sem fallback silencioso.
+  const parsed = parseAndValidateYouTubeBlueprint(completion?.content, chaptersCount);
+  if (parsed) {
+    return {
+      sourceVideo: params.meta,
+      thematicAnalysis: parsed.thematicAnalysis,
+      originalConcept: {
+        ...parsed.originalConcept,
+        recommendedThemeId: themeRec.themeId,
+        recommendedThemeReason: themeRec.reason,
+      },
+      titleOptions: parsed.titleOptions,
+      proposedOutline: parsed.proposedOutline.map((ch) => ({
+        id: nextEditorialId('chp'),
+        title: ch.title,
+        focus: ch.focus,
+        pedagogicalGoal: ch.pedagogicalGoal,
+      })),
+      generatedBy: 'AI',
+    };
   }
 
   return buildHeuristicOriginalBlueprint(params.meta, themeAnchor, chaptersCount);
@@ -565,9 +688,32 @@ export function buildOriginalDocumentFromApprovedBlueprint(params: {
   };
 }
 
+function parseStrictTimestampToken(token: string): number | null {
+  const match = token.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (!match) return null;
+
+  if (match[3] !== undefined) {
+    const hours = Number(match[1]);
+    const minutes = Number(match[2]);
+    const seconds = Number(match[3]);
+    if (hours < 0 || minutes < 0 || minutes > 59 || seconds < 0 || seconds > 59) {
+      return null;
+    }
+    return hours * 3600 + minutes * 60 + seconds;
+  }
+
+  const minutes = Number(match[1]);
+  const seconds = Number(match[2]);
+  if (minutes < 0 || minutes > 59 || seconds < 0 || seconds > 59) {
+    return null;
+  }
+  return minutes * 60 + seconds;
+}
+
 /**
- * Parses a pasted transcript (with optional timestamps like "02:15 Texto..." or plain text)
- * into clean timestamped segments.
+ * Parses a pasted transcript (with optional timestamps like "02:15 Texto...", "[02:15] Texto...",
+ * "01:02:15 Texto..." or plain text without timestamps) into clean timestamped segments.
+ * Rejects malformed or out-of-range timestamps explicitly instead of coercing them to 00:00.
  */
 export function parseManualTranscriptText(rawText: string): YouTubeTranscriptSegment[] {
   const lines = (rawText || '').replace(/\r\n/g, '\n').split('\n');
@@ -578,24 +724,67 @@ export function parseManualTranscriptText(rawText: string): YouTubeTranscriptSeg
     const line = rawLine.trim();
     if (!line) continue;
 
-    const tsMatch = line.match(/^\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s*(.*)$/);
-    if (tsMatch) {
-      const parts = tsMatch[1]!.split(':').map(Number);
-      currentSec =
-        parts.length === 3
-          ? parts[0]! * 3600 + parts[1]! * 60 + parts[2]!
-          : parts[0]! * 60 + parts[1]!;
-      const rest = (tsMatch[2] || '').trim();
-      if (rest) {
+    // Caso 1: Linha inicia com '[' (ex: [02:15], [01:02:15], ou timestamp malformado entre parênteses rectos)
+    if (line.startsWith('[')) {
+      const bracketMatch = line.match(/^\[([^\]]*)\](?:\s+(.*)|\s*)$/);
+      if (!bracketMatch) {
+        if (/^\[[^\s]*[:\d-]/.test(line)) {
+          throw new InvalidTranscriptTimestampError(
+            'Timestamp inválido na transcrição manual. Utilize o formato MM:SS ou HH:MM:SS (ex: [02:15]).'
+          );
+        }
+      } else {
+        const inner = bracketMatch[1]!.trim();
+        const looksLikeTimestamp = /[:\d]/.test(inner) && (/^[-+\d:a-zA-Z]+$/.test(inner) || inner.includes(':'));
+        if (looksLikeTimestamp) {
+          const parsedSec = parseStrictTimestampToken(inner);
+          if (parsedSec === null) {
+            throw new InvalidTranscriptTimestampError(
+              'Timestamp inválido na transcrição manual. Utilize o formato MM:SS ou HH:MM:SS (minutos e segundos entre 00 e 59).'
+            );
+          }
+          currentSec = parsedSec;
+          const rest = (bracketMatch[2] || '').trim();
+          if (rest) {
+            segments.push({
+              startSeconds: currentSec,
+              timestamp: formatTimestamp(currentSec),
+              text: rest,
+            });
+          }
+          continue;
+        }
+      }
+    }
+
+    // Caso 2: Primeiro token aparenta ser um timestamp sem parênteses rectos (ex: 02:15, 01:02:15, 99:99, -01:20, 02:ab)
+    const spaceIdx = line.search(/\s/);
+    const firstToken = spaceIdx === -1 ? line : line.slice(0, spaceIdx);
+    const restOfLine = spaceIdx === -1 ? '' : line.slice(spaceIdx).trim();
+
+    const looksLikeBareTimestamp =
+      firstToken.includes(':') &&
+      /^(?:[-+]?\d+:|:\d+|\[)/.test(firstToken);
+
+    if (looksLikeBareTimestamp) {
+      const parsedSec = parseStrictTimestampToken(firstToken);
+      if (parsedSec === null) {
+        throw new InvalidTranscriptTimestampError(
+          'Timestamp inválido na transcrição manual. Utilize o formato MM:SS ou HH:MM:SS (minutos e segundos entre 00 e 59).'
+        );
+      }
+      currentSec = parsedSec;
+      if (restOfLine) {
         segments.push({
           startSeconds: currentSec,
           timestamp: formatTimestamp(currentSec),
-          text: rest,
+          text: restOfLine,
         });
       }
       continue;
     }
 
+    // Caso 3: Texto simples sem timestamp (comportamento determinístico de incremento de 20s)
     segments.push({
       startSeconds: currentSec,
       timestamp: formatTimestamp(currentSec),

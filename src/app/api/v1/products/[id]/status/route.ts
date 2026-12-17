@@ -4,6 +4,7 @@ import { createServerSupabaseClient } from '@/core/database/supabase-server';
 import { getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import { ProductService } from '@/modules/products/product-service';
+import { CommercialReadinessService } from '@/modules/products/commercial-readiness';
 import { transitionProductStatusSchema } from '@/modules/products/schemas';
 
 export async function POST(
@@ -40,8 +41,27 @@ export async function POST(
 
     let updated;
     if (parsed.data.status === 'PUBLISHED') {
+      // Revalidação obrigatória de prontidão comercial antes da publicação no Hotplace
+      const adminDb = getAdminOrFallbackClient(supabase);
+      const readinessService = new CommercialReadinessService(adminDb);
+      const readiness = await readinessService.evaluate(id, {
+        userId: session.id,
+        roles: session.roles,
+      });
+
+      if (readiness.status !== 'PRONTO') {
+        return NextResponse.json(
+          {
+            error: `PUBLICACAO_BLOQUEADA: O produto encontra-se no estado ${readiness.status} e não cumpre todos os requisitos comerciais obrigatórios.`,
+            readiness,
+          },
+          { status: 422 }
+        );
+      }
+
       const current = await productService.getProductById(id);
-      if (current?.status === 'DRAFT') {
+      const previousStatus = current?.status || 'DRAFT';
+      if (previousStatus === 'DRAFT') {
         await productService.transitionStatus({
           actorId: session.id,
           roles: session.roles,
@@ -59,6 +79,17 @@ export async function POST(
         reason: parsed.data.reason,
         requestId,
       });
+
+      await adminDb.from('audit_logs').insert({
+        actor_id: session.id,
+        actor_role: session.roles[0] || 'CREATOR',
+        action: 'product:published_explicit',
+        entity: 'products',
+        entity_id: id,
+        before_state: { status: previousStatus },
+        after_state: { status: 'PUBLISHED', readinessValidatedAt: readiness.validatedAt },
+        request_id: requestId,
+      });
     } else {
       updated = await productService.transitionStatus({
         actorId: session.id,
@@ -73,6 +104,11 @@ export async function POST(
     return NextResponse.json({ success: true, product: updated });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Falha na transição de status';
-    return NextResponse.json({ error: message }, { status: 400 });
+    const status = message.includes('FORBIDDEN')
+      ? 403
+      : message.includes('PRODUCT_NOT_FOUND')
+      ? 404
+      : 400;
+    return NextResponse.json({ error: message }, { status });
   }
 }

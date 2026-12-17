@@ -1,6 +1,6 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { LmsService } from '@/modules/lms/lms-service';
-import { callGroqChatWithFailover } from '@/core/ai/groq-client';
+import { callGroqChatWithFailover, type GroqChatOptions } from '@/core/ai/groq-client';
 import {
   GenerateCourseBlueprintInput,
   PublishBlueprintInput,
@@ -139,8 +139,22 @@ export class AiStudioService {
    * Uses Groq LLM when GROQ_API_KEY is available, with a deterministic high-quality
    * fallback engine so creators can always build courses immediately.
    */
-  async generateCourseBlueprint(input: GenerateCourseBlueprintInput): Promise<CourseBlueprint> {
+  async generateCourseBlueprint(
+    input: GenerateCourseBlueprintInput,
+    options?: {
+      executeLlm?: (options: GroqChatOptions) => Promise<{ content: string } | null>;
+    }
+  ): Promise<CourseBlueprint> {
     const avatar = this.getAvatarPreset(input.avatarPresetId);
+
+    if (options?.executeLlm) {
+      // Caminho Gateway: executa independentemente de GROQ_API_KEY e NÃO absorve erros de segurança/autorização/internos
+      const aiBlueprint = await this.callGroqForBlueprint(input, avatar, options.executeLlm);
+      if (aiBlueprint) {
+        return aiBlueprint;
+      }
+      return this.buildFallbackBlueprint(input, avatar);
+    }
 
     if (this.groqApiKey) {
       try {
@@ -160,14 +174,19 @@ export class AiStudioService {
    * Expands a single lesson into a deep 550-750 word masterclass script with
    * step-by-step execution, real-world Angola/Lusophone examples, mistakes to avoid, and exercises.
    */
-  async expandLessonScript(input: {
-    courseTitle: string;
-    moduleTitle: string;
-    lessonTitle: string;
-    currentScript: string;
-    avatarName: string;
-    targetAudience?: string;
-  }): Promise<{ avatarScript: string; keyTakeaways: string[]; durationMinutes: number; generatedBy: 'GROQ_AI' | 'HOTM_TEMPLATE_ENGINE' }> {
+  async expandLessonScript(
+    input: {
+      courseTitle: string;
+      moduleTitle: string;
+      lessonTitle: string;
+      currentScript: string;
+      avatarName: string;
+      targetAudience?: string;
+    },
+    options?: {
+      executeLlm?: (options: GroqChatOptions) => Promise<{ content: string } | null>;
+    }
+  ): Promise<{ avatarScript: string; keyTakeaways: string[]; durationMinutes: number; generatedBy: 'GROQ_AI' | 'HOTM_TEMPLATE_ENGINE' }> {
     const systemPrompt = `Você é o instrutor especialista "${input.avatarName}" a gravar uma MASTERCLASS aprofundada para a plataforma HOT-M (Angola).
 Transforme a aula recebida num roteiro COMPLETO, DENSO, PRÁTICO e ENVOLVENTE (entre 550 e 750 palavras), estruturado em parágrafos bem separados (\\n\\n):
 1. Abertura impactante com um problema real do mercado (sem clichês de "nesta aula vamos ver...").
@@ -184,7 +203,7 @@ Responda EXCLUSIVAMENTE em JSON válido:
   "durationMinutes": 12
 }`;
 
-    const groqResult = await callGroqChatWithFailover({
+    const llmOptions: GroqChatOptions = {
       apiKey: this.groqApiKey,
       preferredModel: this.groqModel,
       temperature: 0.65,
@@ -197,7 +216,11 @@ Responda EXCLUSIVAMENTE em JSON válido:
           content: `Curso: ${input.courseTitle}\nMódulo: ${input.moduleTitle}\nAula: ${input.lessonTitle}\nPúblico-alvo: ${input.targetAudience || 'Empreendedores e profissionais'}\nRascunho atual:\n${input.currentScript}`,
         },
       ],
-    });
+    };
+
+    const groqResult = options?.executeLlm
+      ? await options.executeLlm(llmOptions)
+      : await callGroqChatWithFailover(llmOptions);
 
     if (groqResult?.content) {
       try {
@@ -234,7 +257,8 @@ Responda EXCLUSIVAMENTE em JSON válido:
 
   private async callGroqForBlueprint(
     input: GenerateCourseBlueprintInput,
-    avatar: AvatarPreset
+    avatar: AvatarPreset,
+    executeLlm?: (options: GroqChatOptions) => Promise<{ content: string } | null>
   ): Promise<CourseBlueprint | null> {
     const systemPrompt = `Você é um professor especialista e arquiteto instrucional sênior da plataforma HOT-M (Angola).
 Crie um curso online PROFUNDO, PRÁTICO e COMPLETO apresentado pelo instrutor "${avatar.name}" (${avatar.role}).
@@ -277,7 +301,7 @@ Instrutor Virtual (Avatar): ${avatar.name} — ${avatar.role}
 
 Escreva aulas ricas, técnicas e imediatamente aplicáveis — nada superficial ou genérico.`;
 
-    const groqResult = await callGroqChatWithFailover({
+    const llmOptions: GroqChatOptions = {
       apiKey: this.groqApiKey,
       preferredModel: this.groqModel,
       temperature: 0.65,
@@ -287,7 +311,11 @@ Escreva aulas ricas, técnicas e imediatamente aplicáveis — nada superficial 
         { role: 'system', content: systemPrompt },
         { role: 'user', content: userPrompt },
       ],
-    });
+    };
+
+    const groqResult = executeLlm
+      ? await executeLlm(llmOptions)
+      : await callGroqChatWithFailover(llmOptions);
 
     if (!groqResult?.content) {
       return null;
@@ -295,7 +323,7 @@ Escreva aulas ricas, técnicas e imediatamente aplicáveis — nada superficial 
 
     const content = groqResult.content;
 
-    const parsed = JSON.parse(content) as {
+    let parsed: {
       courseTitle?: string;
       courseDescription?: string;
       modules?: Array<{
@@ -308,8 +336,13 @@ Escreva aulas ricas, técnicas e imediatamente aplicáveis — nada superficial 
         }>;
       }>;
     };
+    try {
+      parsed = JSON.parse(content);
+    } catch {
+      return null;
+    }
 
-    if (!parsed.modules || !Array.isArray(parsed.modules) || parsed.modules.length === 0) {
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.modules) || parsed.modules.length === 0) {
       return null;
     }
 

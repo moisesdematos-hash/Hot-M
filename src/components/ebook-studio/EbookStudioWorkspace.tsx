@@ -475,6 +475,12 @@ export default function EbookStudioWorkspace({
         let chData: { content?: string; keyTakeaways?: string[] } | null = null;
         let lastErr = '';
 
+        const makeChapterKey = () =>
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? `chap_${chNumber}_${crypto.randomUUID()}`
+            : `chap_${chNumber}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+        let chapterIdempotencyKey = makeChapterKey();
+
         for (let attempt = 1; attempt <= 3; attempt++) {
           setProgressMessage(
             `✍️ A redigir Capítulo ${chNumber}/${chapters.length}: "${ch.title}"${
@@ -484,7 +490,10 @@ export default function EbookStudioWorkspace({
           try {
             const res = await fetch('/api/v1/ai-studio/ebook/chapter', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                'X-Idempotency-Key': chapterIdempotencyKey,
+              },
               body: JSON.stringify({
                 bookTitle: workingDoc.title,
                 topic: workingDoc.topic || workingDoc.title,
@@ -502,6 +511,9 @@ export default function EbookStudioWorkspace({
               }),
             });
             const parsed = await res.json().catch(() => ({}));
+            if (parsed?.creditsCompensated === true) {
+              chapterIdempotencyKey = makeChapterKey();
+            }
             if (res.ok && parsed?.content) {
               chData = parsed;
               break;

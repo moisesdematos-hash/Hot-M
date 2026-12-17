@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from 'node:crypto';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { CurrencyCode, Money } from '@/core/fintech/money';
 import { WithdrawalStateMachine, WithdrawalStatus } from '@/core/fintech/state-machines';
@@ -51,6 +52,7 @@ export interface RequestWithdrawalInput {
   amountMinor: bigint;
   currency: CurrencyCode;
   speed?: WithdrawalSpeed;
+  idempotencyKey?: string;
 }
 
 export interface CreateWithdrawalMethodInput {
@@ -271,6 +273,87 @@ export class WithdrawalService {
         );
       }
 
+      // Caminho oficial atómico PostgreSQL (Bloco 2 / P1)
+      if (typeof this.client.rpc === 'function') {
+        const speed: WithdrawalSpeed = input.speed === 'EXPRESS' ? 'EXPRESS' : 'STANDARD';
+        const idempotencyKey =
+          typeof input.idempotencyKey === 'string' && input.idempotencyKey.trim().length >= 8
+            ? input.idempotencyKey.trim()
+            : `wth_${randomUUID()}`;
+        const requestHash = createHash('sha256')
+          .update(
+            JSON.stringify({
+              op: 'REQUEST_WITHDRAWAL_V1',
+              userId,
+              withdrawalMethodId: input.withdrawalMethodId,
+              amountMinor: input.amountMinor.toString(),
+              currency: input.currency,
+              speed,
+            })
+          )
+          .digest('hex');
+
+        const { data, error } = await this.client.rpc('request_withdrawal_atomic', {
+          p_user_id: userId,
+          p_withdrawal_method_id: input.withdrawalMethodId,
+          p_amount_minor: Number(input.amountMinor),
+          p_currency: input.currency,
+          p_speed: speed,
+          p_idempotency_key: idempotencyKey,
+          p_request_hash: requestHash,
+        });
+        if (error) {
+          throw new Error(`Falha ao registrar solicitação de saque: ${error.message}`);
+        }
+        const row = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | null;
+        if (!row || typeof row.outcome !== 'string') {
+          throw new Error('Falha ao registrar solicitação de saque: resposta inválida da RPC.');
+        }
+        switch (row.outcome) {
+          case 'REQUESTED':
+          case 'ALREADY_REQUESTED':
+            return {
+              id: String(row.withdrawal_id),
+              userId,
+              withdrawalMethodId: input.withdrawalMethodId,
+              amountMinor: BigInt(String(row.net_payout_minor)),
+              currency: String(row.currency) as CurrencyCode,
+              status: String(row.status) as WithdrawalStatus,
+              reviewedBy: null,
+              reviewedAt: null,
+              payoutReference: speed === 'EXPRESS' ? 'EXPRESS_24H_3PCT' : null,
+              rejectionReason: null,
+              createdAt: String(row.created_at),
+              updatedAt: String(row.updated_at),
+              method: {
+                bankName: String(row.bank_name || ''),
+                accountNumber: String(row.account_number || ''),
+                holderName: String(row.holder_name || ''),
+              },
+            };
+          case 'MINIMUM_NOT_MET': {
+            const minMoney = Money.fromMinor(minMinor, input.currency);
+            throw new Error(
+              `MINIMUM_WITHDRAWAL_NOT_MET: O valor mínimo para saque é de ${minMoney.toMajorString()} ${input.currency}`
+            );
+          }
+          case 'METHOD_NOT_FOUND':
+            throw new Error('METHOD_NOT_FOUND: Método de saque não encontrado ou não pertence ao usuário');
+          case 'CREATOR_ACCOUNT_NOT_FOUND':
+          case 'INSUFFICIENT_BALANCE': {
+            const requestedMoney = Money.fromMinor(input.amountMinor, input.currency);
+            const availMoney = Money.fromMinor(BigInt(String(row.available_before_minor ?? 0)), input.currency);
+            throw new Error(
+              `INSUFFICIENT_FUNDS: Saldo disponível insuficiente (${availMoney.toMajorString()} < ${requestedMoney.toMajorString()} ${input.currency})`
+            );
+          }
+          case 'IDEMPOTENCY_CONFLICT':
+            throw new Error('IDEMPOTENCY_CONFLICT: Chave de idempotência já utilizada para outro saque.');
+          default:
+            throw new Error('INVALID_REQUEST: Solicitação de saque inválida.');
+        }
+      }
+
       // 1. Verify withdrawal method belongs to user
       const { data: method, error: methodError } = await this.client
         .from('withdrawal_methods')
@@ -446,6 +529,22 @@ export class WithdrawalService {
     reason: string,
     reviewerId: string
   ): Promise<void> {
+    if (typeof this.client.rpc === 'function') {
+      const { data, error } = await this.client.rpc('reject_withdrawal_atomic', {
+        p_withdrawal_id: withdrawalId,
+        p_reviewer_id: reviewerId,
+        p_reason: reason,
+      });
+      if (error) throw new Error(`Falha ao rejeitar saque: ${error.message}`);
+      const row = (Array.isArray(data) ? data[0] : data) as { outcome?: string } | null;
+      if (row?.outcome === 'WITHDRAWAL_NOT_FOUND') {
+        throw new Error('WITHDRAWAL_NOT_FOUND: Saque não localizado');
+      }
+      if (row?.outcome === 'INVALID_TRANSITION') {
+        throw new Error('INVALID_STATE_TRANSITION: Transição inválida para rejeição de saque');
+      }
+      return;
+    }
     const { data: wth } = await this.client
       .from('withdrawals')
       .select('id, user_id, amount_minor, currency, status')
@@ -518,6 +617,22 @@ export class WithdrawalService {
     payoutReference: string,
     reviewerId: string
   ): Promise<void> {
+    if (typeof this.client.rpc === 'function') {
+      const { data, error } = await this.client.rpc('finalize_paid_withdrawal_atomic', {
+        p_withdrawal_id: withdrawalId,
+        p_reviewer_id: reviewerId,
+        p_payout_reference: payoutReference,
+      });
+      if (error) throw new Error(`Falha ao liquidar saque: ${error.message}`);
+      const row = (Array.isArray(data) ? data[0] : data) as { outcome?: string } | null;
+      if (row?.outcome === 'WITHDRAWAL_NOT_FOUND') {
+        throw new Error('WITHDRAWAL_NOT_FOUND: Saque não localizado');
+      }
+      if (row?.outcome === 'INVALID_TRANSITION') {
+        throw new Error('INVALID_STATE_TRANSITION: Transição inválida para liquidação de saque');
+      }
+      return;
+    }
     const { data: wth } = await this.client
       .from('withdrawals')
       .select('id, user_id, amount_minor, currency, status')

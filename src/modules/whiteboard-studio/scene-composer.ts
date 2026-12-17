@@ -1,4 +1,5 @@
-import { callGroqChatWithFailover } from '@/core/ai/groq-client';
+import { z } from 'zod';
+import { callGroqChatWithFailover, type GroqChatOptions } from '@/core/ai/groq-client';
 import { getWhiteboardStylePreset } from './styles';
 import { nextWhiteboardId, syncProjectTimeline } from './adapter';
 import type {
@@ -510,12 +511,63 @@ function splitSourceIntoChunks(sourceText: string, desiredScenes: number): Array
   return out;
 }
 
+const aiVisualLayoutSchema = z.enum([
+  'technical_power',
+  'flowchart',
+  'chart',
+  'visual_explainer',
+]);
+
+const aiStoryboardSceneSchema = z.object({
+  title: z.string().trim().min(1),
+  pedagogicalGoal: z.string().optional(),
+  narration: z.string().trim().min(1),
+  points: z.array(z.string()).optional(),
+  visualLayout: aiVisualLayoutSchema.optional(),
+  assetKey: z.string().optional(),
+});
+
+const aiStoryboardResponseSchema = z.object({
+  scenes: z.array(aiStoryboardSceneSchema).min(1),
+});
+
+type ValidatedAiStoryboardScene = z.infer<typeof aiStoryboardSceneSchema>;
+
+/**
+ * Isola estritamente o parsing e a validação estrutural da resposta LLM.
+ * Retorna null apenas para resposta vazia, JSON inválido ou estrutura inválida.
+ */
+function parseAndValidateAiStoryboard(
+  content: string | null | undefined
+): ValidatedAiStoryboardScene[] | null {
+  if (typeof content !== 'string' || !content.trim()) {
+    return null;
+  }
+
+  let rawParsed: unknown;
+  try {
+    rawParsed = JSON.parse(content);
+  } catch {
+    return null;
+  }
+
+  const validated = aiStoryboardResponseSchema.safeParse(rawParsed);
+  if (!validated.success) {
+    return null;
+  }
+
+  return validated.data.scenes;
+}
+
 /**
  * Generates a full Whiteboard Studio 2.0 Project from IDEA, TEXT, DOCUMENT, or SCRIPT
  * with pedagogically sequenced scenes, multi-stage vector visuals, and synchronized narration.
  */
 export async function generateWhiteboardV2Project(
-  input: GenerateWhiteboardV2Input
+  input: GenerateWhiteboardV2Input,
+  options?: {
+    executeLlm?: (options: GroqChatOptions) => Promise<{ content: string } | null>;
+  }
 ): Promise<{ project: WhiteboardProjectV2; generatedBy: 'AI' | 'COMPOSER_ENGINE' }> {
   const isPowerTopic = /energia\s+el[ée]trica|distribui[çc][ãa]o.*energia|subesta[çc][ãa]o|alta\s+tens[ãa]o/i.test(
     `${input.title} ${input.topic} ${input.sourceText || ''}`
@@ -528,24 +580,22 @@ export async function generateWhiteboardV2Project(
     Math.max(4, Math.round((input.targetDurationMinutes || 2) * 3.5))
   );
 
-  // Try AI pedagogical storyboard generation first
-  try {
-    const sourceExcerpt = (input.sourceText || '').slice(0, 7000);
-    const completion = await callGroqChatWithFailover({
-      jsonMode: true,
-      temperature: 0.6,
-      maxTokens: 2800,
-      messages: [
-        {
-          role: 'system',
-          content: `És um Diretor de Animação Educativa Whiteboard 2.0.
+  const sourceExcerpt = (input.sourceText || '').slice(0, 7000);
+  const llmOptions: GroqChatOptions = {
+    jsonMode: true,
+    temperature: 0.6,
+    maxTokens: 2800,
+    messages: [
+      {
+        role: 'system',
+        content: `És um Diretor de Animação Educativa Whiteboard 2.0.
 Transforma qualquer ideia, texto, documento ou roteiro num storyboard pedagógico de alta qualidade.
 Cada cena DEVE ter um objetivo pedagógico real, narração clara e escolha de layout visual adequado ("technical_power", "flowchart", "chart" ou "visual_explainer").
 Responde APENAS em JSON válido.`,
-        },
-        {
-          role: 'user',
-          content: `Modo de criação: ${input.creationMode}
+      },
+      {
+        role: 'user',
+        content: `Modo de criação: ${input.creationMode}
 Título: "${input.title}"
 Tema: "${input.topic}"
 Idioma/Localidade: "${input.voiceLocale || 'pt-PT'}"
@@ -565,86 +615,86 @@ Retorna estritamente este JSON:
     }
   ]
 }`,
-        },
-      ],
+      },
+    ],
+  };
+
+  let completion: { content: string } | null = null;
+  if (options?.executeLlm) {
+    // Caminho Gateway: NÃO absorve erros de segurança, autorização ou internos
+    completion = await options.executeLlm(llmOptions);
+  } else {
+    try {
+      completion = await callGroqChatWithFailover(llmOptions);
+    } catch {
+      completion = null;
+    }
+  }
+
+  // Isolamento estrito: apenas parsing e validação estrutural do JSON LLM podem acionar fallback.
+  // Erros internos de composição (composeSceneElements / syncProjectTimeline) propagam-se sem fallback silencioso.
+  const aiScenes = parseAndValidateAiStoryboard(completion?.content);
+
+  if (aiScenes) {
+    const scenes: WhiteboardSceneV2[] = aiScenes.map((sc, idx) => {
+      const narration = sc.narration.trim();
+      const durationSeconds = estimateNarrationDurationSec(narration, 1.0);
+      const layout =
+        isPowerTopic && idx === 1
+          ? 'technical_power'
+          : sc.visualLayout || (idx % 3 === 1 ? 'flowchart' : idx % 3 === 2 ? 'chart' : 'visual_explainer');
+
+      return {
+        id: nextWhiteboardId('sc'),
+        sceneNumber: idx + 1,
+        title: sc.title,
+        pedagogicalGoal: sc.pedagogicalGoal || 'Consolidar o conceito principal desta cena',
+        narration,
+        subtitleText: narration,
+        startTimeSec: 0,
+        durationSeconds,
+        transition: idx === 0 ? 'fade' : 'slide',
+        elements: composeSceneElements({
+          sceneIndex: idx,
+          title: sc.title,
+          points: sc.points ?? [],
+          visualLayout: layout,
+          assetKey: sc.assetKey,
+          durationSeconds,
+          markerColor: preset.config.markerColor,
+          accentColor: preset.config.accentColor,
+          includeCharacter: defaultStyleId === 'CHARACTERS',
+        }),
+      };
     });
 
-    if (completion?.content) {
-      const parsed = JSON.parse(completion.content) as {
-        scenes?: Array<{
-          title?: string;
-          pedagogicalGoal?: string;
-          narration?: string;
-          points?: string[];
-          visualLayout?: 'technical_power' | 'flowchart' | 'chart' | 'visual_explainer';
-          assetKey?: string;
-        }>;
-      };
+    const project = syncProjectTimeline({
+      schemaVersion: 2,
+      title: input.title.trim() || input.topic.trim(),
+      topic: input.topic.trim() || input.title.trim(),
+      creationMode: input.creationMode,
+      aspectRatio: input.aspectRatio || '16:9',
+      resolution: '1080p',
+      fps: 30,
+      presenterName: input.presenterName || 'HOT-M Studio',
+      style: { ...preset.config },
+      audio: {
+        voiceEnabled: true,
+        voiceLocale: input.voiceLocale || 'pt-PT',
+        voiceRate: 1.0,
+        voicePitch: 1.0,
+        pauseBetweenScenesMs: 450,
+        backgroundMusicTrack: isPowerTopic ? 'tech_ambient' : 'calm_study',
+        backgroundMusicVolume: 0.16,
+        markerSfxEnabled: true,
+        markerSfxVolume: 0.28,
+        transitionSfxEnabled: true,
+      },
+      scenes,
+      totalDurationSeconds: 10,
+    });
 
-      if (Array.isArray(parsed.scenes) && parsed.scenes.length > 0) {
-        const scenes: WhiteboardSceneV2[] = parsed.scenes.map((sc, idx) => {
-          const narration = (sc.narration || sc.title || '').trim();
-          const durationSeconds = estimateNarrationDurationSec(narration, 1.0);
-          const layout =
-            isPowerTopic && idx === 1
-              ? 'technical_power'
-              : sc.visualLayout || (idx % 3 === 1 ? 'flowchart' : idx % 3 === 2 ? 'chart' : 'visual_explainer');
-
-          return {
-            id: nextWhiteboardId('sc'),
-            sceneNumber: idx + 1,
-            title: sc.title || `Cena ${idx + 1}`,
-            pedagogicalGoal: sc.pedagogicalGoal || 'Consolidar o conceito principal desta cena',
-            narration,
-            subtitleText: narration,
-            startTimeSec: 0,
-            durationSeconds,
-            transition: idx === 0 ? 'fade' : 'slide',
-            elements: composeSceneElements({
-              sceneIndex: idx,
-              title: sc.title || `Cena ${idx + 1}`,
-              points: Array.isArray(sc.points) ? sc.points : [],
-              visualLayout: layout,
-              assetKey: sc.assetKey,
-              durationSeconds,
-              markerColor: preset.config.markerColor,
-              accentColor: preset.config.accentColor,
-              includeCharacter: defaultStyleId === 'CHARACTERS',
-            }),
-          };
-        });
-
-        const project = syncProjectTimeline({
-          schemaVersion: 2,
-          title: input.title.trim() || input.topic.trim(),
-          topic: input.topic.trim() || input.title.trim(),
-          creationMode: input.creationMode,
-          aspectRatio: input.aspectRatio || '16:9',
-          resolution: '1080p',
-          fps: 30,
-          presenterName: input.presenterName || 'HOT-M Studio',
-          style: { ...preset.config },
-          audio: {
-            voiceEnabled: true,
-            voiceLocale: input.voiceLocale || 'pt-PT',
-            voiceRate: 1.0,
-            voicePitch: 1.0,
-            pauseBetweenScenesMs: 450,
-            backgroundMusicTrack: isPowerTopic ? 'tech_ambient' : 'calm_study',
-            backgroundMusicVolume: 0.16,
-            markerSfxEnabled: true,
-            markerSfxVolume: 0.28,
-            transitionSfxEnabled: true,
-          },
-          scenes,
-          totalDurationSeconds: 10,
-        });
-
-        return { project, generatedBy: 'AI' };
-      }
-    }
-  } catch {
-    // Graceful deterministic fallback below
+    return { project, generatedBy: 'AI' };
   }
 
   // Deterministic pedagogical composer fallback (always works offline / under rate limits)

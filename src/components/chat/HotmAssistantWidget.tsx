@@ -9,11 +9,25 @@ import {
   resolveHotmMentionHref,
 } from '@/modules/knowledge/assistant-links';
 
+interface ConfirmationCardData {
+  confirmationId: string;
+  agentId: string;
+  actionType: string;
+  previewSummary: string;
+  effects: string[];
+  expiresAt: string;
+  status: 'PENDING' | 'EXECUTED' | 'REJECTED' | 'FAILED';
+  result?: Record<string, unknown>;
+  error?: string;
+}
+
 interface ChatMessage {
   id: string;
   sender: 'user' | 'assistant';
   text: string;
-  mode?: 'GROQ_AI' | 'LOCAL_FALLBACK';
+  mode?: 'GROQ_AI' | 'LOCAL_FALLBACK' | 'PREPARE' | 'EXECUTE_PREVIEW';
+  routedAgentId?: string;
+  confirmation?: ConfirmationCardData;
   actionLinks?: Array<{ label: string; href: string }>;
   suggestedFollowUps?: string[];
   timestamp: string;
@@ -114,6 +128,9 @@ export function HotmAssistantWidget() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isTyping, setIsTyping] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
+  const [assistantMode, setAssistantMode] = useState<'HELP' | 'PREPARE' | 'EXECUTE'>('HELP');
+  const [selectedAgent, setSelectedAgent] = useState<string>('AUTO');
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -168,7 +185,7 @@ export function HotmAssistantWidget() {
     setInput('');
     setIsTyping(true);
 
-    // Se estiver online, tenta primeiro a IA Online (Groq com Failover Automático)
+    // Se estiver online, envia para o Assistente HOT-M com o modo selecionado (HELP / PREPARE / EXECUTE)
     if (isOnline) {
       try {
         const res = await fetch('/api/v1/assistant/chat', {
@@ -176,6 +193,8 @@ export function HotmAssistantWidget() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             message: query,
+            mode: assistantMode,
+            preferredAgentId: selectedAgent !== 'AUTO' ? selectedAgent : undefined,
             currentPath: pathname,
             history: nextHistory.slice(-6).map((m) => ({
               sender: m.sender,
@@ -184,15 +203,21 @@ export function HotmAssistantWidget() {
           }),
         });
 
+        const data = await res.json().catch(() => ({}));
+
         if (res.ok) {
-          const data = await res.json();
           const replyText = data.reply || searchKnowledgeBase(query).content;
           const serverLinks = Array.isArray(data.actionLinks) ? data.actionLinks : [];
           const assistantMessage: ChatMessage = {
             id: `assistant-${Date.now()}`,
             sender: 'assistant',
             text: replyText,
-            mode: data.mode === 'GROQ_AI' ? 'GROQ_AI' : 'LOCAL_FALLBACK',
+            mode:
+              data.mode === 'PREPARE' || data.mode === 'EXECUTE_PREVIEW' || data.mode === 'GROQ_AI'
+                ? data.mode
+                : 'LOCAL_FALLBACK',
+            routedAgentId: data.routedAgentId,
+            confirmation: data.confirmation,
             actionLinks: extractAutoActionLinks(replyText, serverLinks),
             suggestedFollowUps: Array.isArray(data.suggestedFollowUps) ? data.suggestedFollowUps : [],
             timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -201,8 +226,42 @@ export function HotmAssistantWidget() {
           setIsTyping(false);
           return;
         }
+
+        // Em modos PREPARE / EXECUTE, nunca ocultar falhas de autorização ou validação
+        if (assistantMode !== 'HELP') {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `assistant-err-${Date.now()}`,
+              sender: 'assistant',
+              text: `⚠️ ${data.error || 'Não foi possível concluir a operação solicitada.'}`,
+              mode: 'LOCAL_FALLBACK',
+              actionLinks:
+                res.status === 401
+                  ? [{ label: '🔐 Fazer Login', href: '/auth/login' }]
+                  : [{ label: '👑 Centro de Agentes', href: '/dashboard/agents' }],
+              timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            },
+          ]);
+          setIsTyping(false);
+          return;
+        }
       } catch {
-        // Fallback automático para a base local offline abaixo
+        if (assistantMode !== 'HELP') {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `assistant-err-${Date.now()}`,
+              sender: 'assistant',
+              text: '⚠️ Erro de comunicação com o servidor. Nenhuma ação foi executada.',
+              mode: 'LOCAL_FALLBACK',
+              timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            },
+          ]);
+          setIsTyping(false);
+          return;
+        }
+        // Fallback automático para a base local offline abaixo apenas no modo HELP
       }
     }
 
@@ -333,6 +392,54 @@ export function HotmAssistantWidget() {
             </div>
           </div>
 
+          {/* Seletor de 3 Modos Oficiais (Ajuda / Preparar / Executar) + Especialista */}
+          <div className="bg-slate-950 border-b border-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 text-[11px]">
+            <div className="inline-flex rounded-lg bg-slate-900 border border-slate-800 p-0.5">
+              {(
+                [
+                  { id: 'HELP', label: '💬 Ajuda' },
+                  { id: 'PREPARE', label: '📝 Preparar' },
+                  { id: 'EXECUTE', label: '⚡ Executar' },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setAssistantMode(m.id)}
+                  className={`px-2 py-1 rounded-md font-bold transition ${
+                    assistantMode === m.id
+                      ? 'bg-orange-600 text-white'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            {assistantMode !== 'HELP' && (
+              <select
+                value={selectedAgent}
+                onChange={(e) => setSelectedAgent(e.target.value)}
+                aria-label="Selecionar especialista"
+                className="bg-slate-900 border border-slate-700 text-slate-200 rounded-lg px-2 py-1 text-[11px] font-semibold"
+              >
+                <option value="AUTO">👑 Auto (Super Agent CEO)</option>
+                <option value="SUPER_CEO_AGENT">👑 Super Agente CEO</option>
+                <option value="COPYWRITER_OFFER_AGENT">✍️ Copywriter &amp; Ofertas</option>
+                <option value="MARKET_RADAR_AGENT">🔎 Radar de Nichos</option>
+                <option value="RETENTION_LTV_AGENT">🛡️ Retenção &amp; LTV</option>
+                <option value="CLOSER_AGENT">💼 Closer 24/7</option>
+                <option value="RECOVERY_AGENT">🔥 Recuperador Multicaixa</option>
+                <option value="AFFILIATE_SCOUT_AGENT">🤝 Caçador de Afiliados</option>
+                <option value="TRAFFIC_ADS_AGENT">🎯 Tráfego &amp; Pixels</option>
+                <option value="CFO_PRICING_AGENT">💰 CFO Precificação</option>
+                <option value="GROWTH_AGENT">📈 Growth &amp; Analytics</option>
+                <option value="TUTOR_AGENT">🎓 Tutor LMS</option>
+              </select>
+            )}
+          </div>
+
           {/* Quick Categories Bar (HOT-M 2026) */}
           <div className="bg-slate-950/80 border-b border-slate-800 p-2 overflow-x-auto flex items-center gap-1.5 scrollbar-none shrink-0 text-[11px]">
             <button
@@ -391,6 +498,103 @@ export function HotmAssistantWidget() {
                   <div className="space-y-1">
                     {renderFormattedText(msg.text, msg.sender === 'assistant', () => setIsOpen(false))}
                   </div>
+
+                  {/* Cartão de Confirmação Humana (MODO EXECUTAR) */}
+                  {msg.confirmation && (
+                    <div className="mt-2 p-2.5 rounded-xl bg-slate-950/90 border border-orange-500/40 space-y-2">
+                      <div className="flex items-center justify-between text-[10px] font-black uppercase text-orange-400">
+                        <span>⚡ {msg.confirmation.actionType}</span>
+                        <span>{msg.confirmation.status}</span>
+                      </div>
+                      <ul className="list-disc pl-4 space-y-0.5 text-[11px] text-slate-300">
+                        {msg.confirmation.effects.map((ef, idx) => (
+                          <li key={idx}>{ef}</li>
+                        ))}
+                      </ul>
+                      {msg.confirmation.status === 'PENDING' && (
+                        <div className="flex items-center gap-2 pt-1">
+                          <button
+                            type="button"
+                            disabled={confirmingId === msg.confirmation.confirmationId}
+                            onClick={async () => {
+                              const cid = msg.confirmation!.confirmationId;
+                              setConfirmingId(cid);
+                              try {
+                                const res = await fetch('/api/v1/assistant/confirm', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ confirmationId: cid, decision: 'CONFIRM' }),
+                                });
+                                const data = await res.json().catch(() => ({}));
+                                setMessages((prev) =>
+                                  prev.map((m) =>
+                                    m.id === msg.id && m.confirmation
+                                      ? {
+                                          ...m,
+                                          confirmation: {
+                                            ...m.confirmation,
+                                            status: data.status || (res.ok ? 'EXECUTED' : 'FAILED'),
+                                            result: data.result,
+                                            error: data.error,
+                                          },
+                                        }
+                                      : m
+                                  )
+                                );
+                              } finally {
+                                setConfirmingId(null);
+                              }
+                            }}
+                            className="flex-1 py-1.5 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black transition disabled:opacity-50"
+                          >
+                            {confirmingId === msg.confirmation.confirmationId
+                              ? 'A executar...'
+                              : '✅ Confirmar Execução'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={confirmingId === msg.confirmation.confirmationId}
+                            onClick={async () => {
+                              const cid = msg.confirmation!.confirmationId;
+                              setConfirmingId(cid);
+                              try {
+                                await fetch('/api/v1/assistant/confirm', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ confirmationId: cid, decision: 'REJECT' }),
+                                });
+                                setMessages((prev) =>
+                                  prev.map((m) =>
+                                    m.id === msg.id && m.confirmation
+                                      ? { ...m, confirmation: { ...m.confirmation, status: 'REJECTED' } }
+                                      : m
+                                  )
+                                );
+                              } finally {
+                                setConfirmingId(null);
+                              }
+                            }}
+                            className="py-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-bold transition disabled:opacity-50"
+                          >
+                            ✕ Cancelar
+                          </button>
+                        </div>
+                      )}
+                      {msg.confirmation.status === 'EXECUTED' && (
+                        <p className="text-[11px] font-bold text-emerald-400">
+                          ✅ Executado com sucesso e registado em auditoria.
+                        </p>
+                      )}
+                      {msg.confirmation.status === 'FAILED' && (
+                        <p className="text-[11px] font-bold text-rose-400">
+                          ⚠️ Falha real: {msg.confirmation.error || 'Erro na execução.'}
+                        </p>
+                      )}
+                      {msg.confirmation.status === 'REJECTED' && (
+                        <p className="text-[11px] text-slate-400">Cancelado pelo utilizador.</p>
+                      )}
+                    </div>
+                  )}
 
                   {/* Links de Ação Rápidos */}
                   {msg.actionLinks && msg.actionLinks.length > 0 && (

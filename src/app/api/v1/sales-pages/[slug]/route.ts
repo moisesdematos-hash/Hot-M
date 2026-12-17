@@ -92,12 +92,21 @@ export async function GET(
       prices?: Array<{ amount_minor: string; currency: string }>;
     };
     const offers = (product.offers as unknown as OfferRow[]) || [];
-    const activeOffer = offers.find((o) => o.is_active && o.is_default) || offers[0];
+    const activeOffer =
+      offers.find((o) => o.is_active && o.is_default) || offers.find((o) => o.is_active);
     const priceObj = activeOffer?.prices?.[0];
-    const amountMinor = Number(priceObj?.amount_minor ?? 2500000);
+    const hasValidPrice =
+      Boolean(activeOffer) &&
+      priceObj?.amount_minor !== null &&
+      priceObj?.amount_minor !== undefined &&
+      Number.isFinite(Number(priceObj.amount_minor)) &&
+      Number(priceObj.amount_minor) >= 0;
+    const amountMinor = hasValidPrice ? Number(priceObj!.amount_minor) : null;
     const currency = priceObj?.currency || 'AOA';
     const priceFormatted =
-      amountMinor <= 0
+      amountMinor === null
+        ? 'Preço pendente de configuração'
+        : amountMinor === 0
         ? 'Grátis (0 Kz)'
         : `${(amountMinor / 100).toLocaleString('pt-AO')} ${currency === 'AOA' ? 'Kz' : currency}`;
     const creator = product.user_profiles as unknown as { full_name?: string } | null;
@@ -132,7 +141,8 @@ export async function GET(
         offerId: activeOffer?.id || null,
         priceFormatted,
         currency,
-        isFree: amountMinor <= 0,
+        isFree: amountMinor === 0,
+        isPurchasable: hasValidPrice,
       },
       salesPage: customPage
         ? {

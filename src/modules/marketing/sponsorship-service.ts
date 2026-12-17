@@ -1,5 +1,5 @@
+import { createHash, randomUUID } from 'node:crypto';
 import { SupabaseClient } from '@supabase/supabase-js';
-import { LedgerService } from '@/modules/ledger/ledger-service';
 
 export type SponsorshipDurationUnit = 'HOURS' | 'DAYS' | 'WEEKS' | 'PERMANENT';
 
@@ -232,32 +232,9 @@ export interface ActiveSponsorshipInfo {
 
 export class SponsorshipService {
   private client: SupabaseClient;
-  private ledgerService: LedgerService;
 
   constructor(client: SupabaseClient) {
     this.client = client;
-    this.ledgerService = new LedgerService(client);
-  }
-
-  /**
-   * Asserts product ownership.
-   */
-  private async assertProductOwnership(productId: string, creatorId: string): Promise<{ id: string; title: string }> {
-    const { data: product, error } = await this.client
-      .from('products')
-      .select('id, title, creator_id')
-      .eq('id', productId)
-      .maybeSingle();
-
-    if (error || !product) {
-      throw new Error('Produto não encontrado');
-    }
-
-    if (product.creator_id !== creatorId) {
-      throw new Error('ACESSO_NEGADO: Você não tem permissão para patrocinar este produto');
-    }
-
-    return { id: product.id, title: product.title };
   }
 
   /**
@@ -381,161 +358,154 @@ export class SponsorshipService {
   }
 
   /**
-   * Activates a sponsorship plan for a product using creator ledger balance.
+   * Activates a sponsorship plan for a product atomically via public.create_sponsorship_atomic().
+   * Eliminates double-spend against Billing AI (shared CREATOR_BALANCE lock in PostgreSQL).
    */
   async createSponsorship(params: {
     creatorId: string;
     productId: string;
     planType: string;
+    idempotencyKey?: string;
   }): Promise<ActiveSponsorshipInfo> {
-    const { creatorId, productId, planType } = params;
+    const { creatorId, productId } = params;
+    const normalizedPlanType = params.planType.trim().toUpperCase();
 
-    const plan = SPONSORSHIP_PLANS[planType];
+    const plan = SPONSORSHIP_PLANS[normalizedPlanType];
     if (!plan) {
       const validIds = Object.keys(SPONSORSHIP_PLANS).join(', ');
-      throw new Error(`Plano inválido: ${planType}. Escolha entre ${validIds}.`);
+      throw new Error(`Plano inválido: ${params.planType}. Escolha entre ${validIds}.`);
     }
 
-    // 1. Verify product ownership
-    const product = await this.assertProductOwnership(productId, creatorId);
+    const idempotencyKey =
+      typeof params.idempotencyKey === 'string' && params.idempotencyKey.trim().length >= 8
+        ? params.idempotencyKey.trim()
+        : `spon_${randomUUID()}`;
 
-    // 1b. Enforce Permanent scarcity cap (MAX_PERMANENT_SLOTS)
-    if (plan.isPermanent) {
-      const existingOwn = await this.getActiveSponsorship(productId);
-      if (!existingOwn?.isPermanent) {
-        const availability = await this.getSlotAvailability();
-        if (availability.permanentRemaining <= 0) {
-          throw new Error(
-            `VAGAS_ESGOTADAS: Todas as ${MAX_PERMANENT_SLOTS} vagas do Destaque Permanente na 1.ª página estão ocupadas no momento. Escolha um plano de Semanas, Dias ou Horas.`
-          );
+    const requestHash = createHash('sha256')
+      .update(
+        JSON.stringify({
+          op: 'CREATE_SPONSORSHIP_V1',
+          creatorId,
+          productId,
+          planType: normalizedPlanType,
+        })
+      )
+      .digest('hex');
+
+    // Retry limitado (max 3 tentativas) apenas para 40P01 / 40001 reutilizando a mesma chave
+    const MAX_ATTEMPTS = 3;
+    let rpcData: unknown = null;
+    let rpcError: { code?: string; message?: string } | null = null;
+
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
+      const res = await this.client.rpc('create_sponsorship_atomic', {
+        p_creator_id: creatorId,
+        p_product_id: productId,
+        p_plan_type: normalizedPlanType,
+        p_idempotency_key: idempotencyKey,
+        p_request_hash: requestHash,
+      });
+      rpcData = res.data;
+      rpcError = res.error;
+
+      if (!rpcError) break;
+      const isTransientLockError = rpcError.code === '40P01' || rpcError.code === '40001';
+      if (!isTransientLockError || attempt === MAX_ATTEMPTS) break;
+
+      const baseDelayMs = attempt === 1 ? 50 : 150;
+      const jitterMs = Math.floor((Math.random() * 0.4 - 0.2) * baseDelayMs);
+      await new Promise((resolve) => setTimeout(resolve, Math.max(10, baseDelayMs + jitterMs)));
+    }
+
+    if (rpcError) {
+      if (rpcError.code === '40P01' || rpcError.code === '40001') {
+        throw new Error('TRANSIENT_CONCURRENCY_CONFLICT: Conflito temporário de concorrência. Tente novamente com a mesma chave.');
+      }
+      throw new Error(`Falha ao registrar patrocínio: ${rpcError.message || 'Erro interno'}`);
+    }
+
+    const row = (Array.isArray(rpcData) ? rpcData[0] : rpcData) as
+      | {
+          outcome?: string;
+          sponsorship_id?: string | null;
+          plan_type?: string | null;
+          plan_name?: string | null;
+          amount_minor?: number | string | null;
+          available_before_minor?: number | string | null;
+          starts_at?: string | null;
+          expires_at?: string | null;
+          is_permanent?: boolean | null;
         }
+      | null
+      | undefined;
+
+    if (!row || typeof row.outcome !== 'string') {
+      throw new Error('Falha ao registrar patrocínio: resposta inválida da RPC.');
+    }
+
+    switch (row.outcome) {
+      case 'CREATED':
+      case 'ALREADY_CREATED': {
+        if (!row.sponsorship_id || !row.starts_at || !row.expires_at) {
+          throw new Error('Falha ao registrar patrocínio: dados de confirmação incompletos.');
+        }
+        const expiresDate = new Date(row.expires_at);
+        const diffMs = Math.max(0, expiresDate.getTime() - Date.now());
+        const remainingHours = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60)));
+        const remainingDays = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+        const isPermanent = Boolean(row.is_permanent || plan.isPermanent);
+        const remainingLabel = isPermanent
+          ? '👑 Permanente (Vitalício)'
+          : remainingHours < 48
+            ? `${remainingHours} hora${remainingHours === 1 ? '' : 's'} restante${remainingHours === 1 ? '' : 's'}`
+            : `${remainingDays} dia${remainingDays === 1 ? '' : 's'} restante${remainingDays === 1 ? '' : 's'}`;
+
+        return {
+          id: row.sponsorship_id,
+          productId,
+          planType: row.plan_type || normalizedPlanType,
+          planName: row.plan_name || plan.name,
+          status: 'ACTIVE',
+          startsAt: row.starts_at,
+          expiresAt: row.expires_at,
+          remainingDays,
+          remainingHours,
+          remainingLabel,
+          isPermanent,
+          isActive: true,
+        };
       }
-    }
 
-    // 2. Verify creator available balance
-    const balance = await this.ledgerService.getUserBalanceSummary(creatorId, 'AOA');
-    if (balance.availableAmountMinor < plan.priceMinor) {
-      const neededMajor = (Number(plan.priceMinor) / 100).toLocaleString('pt-AO');
-      const availableMajor = (Number(balance.availableAmountMinor) / 100).toLocaleString('pt-AO');
-      throw new Error(
-        `SALDO_INSUFICIENTE: Saldo disponível de ${availableMajor} Kz é insuficiente para ativar o plano ${plan.name} (${neededMajor} Kz).`
-      );
-    }
+      case 'PRODUCT_NOT_FOUND':
+        throw new Error('Produto não encontrado');
 
-    // 3. Find or create Creator Balance Account
-    const { data: creatorAcc } = await this.client
-      .from('ledger_accounts')
-      .select('id')
-      .eq('owner_id', creatorId)
-      .eq('account_type', 'CREATOR_BALANCE')
-      .eq('currency', 'AOA')
-      .maybeSingle();
+      case 'FORBIDDEN_NOT_OWNER':
+        throw new Error('ACESSO_NEGADO: Você não tem permissão para patrocinar este produto');
 
-    // Find Master Platform Revenue Account (owner_id IS NULL)
-    let { data: platformAcc } = await this.client
-      .from('ledger_accounts')
-      .select('id')
-      .is('owner_id', null)
-      .eq('account_type', 'PLATFORM_REVENUE')
-      .eq('currency', 'AOA')
-      .maybeSingle();
+      case 'PERMANENT_SLOTS_EXHAUSTED':
+        throw new Error(
+          `VAGAS_ESGOTADAS: Todas as ${MAX_PERMANENT_SLOTS} vagas do Destaque Permanente na 1.ª página estão ocupadas no momento. Escolha um plano de Semanas, Dias ou Horas.`
+        );
 
-    if (!platformAcc) {
-      const { data: newPlatformAcc } = await this.client
-        .from('ledger_accounts')
-        .insert({
-          owner_id: null,
-          account_type: 'PLATFORM_REVENUE',
-          currency: 'AOA',
-        })
-        .select('id')
-        .single();
-      platformAcc = newPlatformAcc;
-    }
+      case 'CREATOR_ACCOUNT_NOT_FOUND':
+        throw new Error(
+          'SALDO_INSUFICIENTE: Conta financeira CREATOR_BALANCE em AOA não encontrada.'
+        );
 
-    // 4. Calculate expiration (supports Hours, Days, Weeks, and Permanent)
-    const existing = await this.getActiveSponsorship(productId);
-    const startDate =
-      existing && !existing.isPermanent && !plan.isPermanent
-        ? new Date(existing.expiresAt)
-        : new Date();
-    const expiresDate = SponsorshipService.computeExpirationDate(plan, startDate);
-
-    // 5. Insert sponsorship record
-    const { data: sponsorship, error: sponsorErr } = await this.client
-      .from('product_sponsorships')
-      .insert({
-        product_id: productId,
-        creator_id: creatorId,
-        plan_type: planType,
-        amount_minor: plan.priceMinor.toString(),
-        currency: 'AOA',
-        status: 'ACTIVE',
-        starts_at: startDate.toISOString(),
-        expires_at: expiresDate.toISOString(),
-        payment_source: 'LEDGER_BALANCE',
-      })
-      .select()
-      .single();
-
-    if (sponsorErr || !sponsorship) {
-      throw new Error(`Falha ao registrar patrocínio: ${sponsorErr?.message}`);
-    }
-
-    // 6. Record Double-Entry Ledger Transaction (INV-005) if accounts exist
-    if (creatorAcc && platformAcc) {
-      const { data: tx } = await this.client
-        .from('ledger_transactions')
-        .insert({
-          reference_id: sponsorship.id,
-          transaction_type: 'SPONSORSHIP_FEE',
-          description: `HOT-M Ads: Impulsionamento ${plan.name} para ${product.title}`,
-          currency: 'AOA',
-        })
-        .select('id')
-        .single();
-
-      if (tx) {
-        await this.client.from('ledger_entries').insert([
-          {
-            transaction_id: tx.id,
-            account_id: creatorAcc.id,
-            direction: 'DEBIT',
-            amount_minor: plan.priceMinor.toString(),
-          },
-          {
-            transaction_id: tx.id,
-            account_id: platformAcc.id,
-            direction: 'CREDIT',
-            amount_minor: plan.priceMinor.toString(),
-          },
-        ]);
+      case 'INSUFFICIENT_BALANCE': {
+        const neededMajor = (Number(plan.priceMinor) / 100).toLocaleString('pt-AO');
+        const availNum = Number(row.available_before_minor ?? 0);
+        const availableMajor = (Number.isFinite(availNum) ? availNum / 100 : 0).toLocaleString('pt-AO');
+        throw new Error(
+          `SALDO_INSUFICIENTE: Saldo disponível de ${availableMajor} Kz é insuficiente para ativar o plano ${plan.name} (${neededMajor} Kz).`
+        );
       }
+
+      case 'IDEMPOTENCY_CONFLICT':
+        throw new Error('IDEMPOTENCY_CONFLICT: Chave de idempotência já utilizada para um pedido diferente.');
+
+      default:
+        throw new Error(`Plano inválido: ${params.planType}.`);
     }
-
-    const diffMs = Math.max(0, expiresDate.getTime() - Date.now());
-    const remainingHours = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60)));
-    const remainingDays = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
-    const isPermanent = Boolean(plan.isPermanent);
-    const remainingLabel = isPermanent
-      ? '👑 Permanente (Vitalício)'
-      : remainingHours < 48
-      ? `${remainingHours} hora${remainingHours === 1 ? '' : 's'} restante${remainingHours === 1 ? '' : 's'}`
-      : `${remainingDays} dia${remainingDays === 1 ? '' : 's'} restante${remainingDays === 1 ? '' : 's'}`;
-
-    return {
-      id: sponsorship.id,
-      productId: sponsorship.product_id,
-      planType: sponsorship.plan_type,
-      planName: plan.name,
-      status: sponsorship.status,
-      startsAt: sponsorship.starts_at,
-      expiresAt: sponsorship.expires_at,
-      remainingDays,
-      remainingHours,
-      remainingLabel,
-      isPermanent,
-      isActive: true,
-    };
   }
 }

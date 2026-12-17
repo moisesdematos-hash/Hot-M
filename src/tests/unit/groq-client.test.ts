@@ -56,7 +56,7 @@ describe('Self-Healing & Multi-Cloud AI Client Unit Tests', () => {
 
     expect(res).not.toBeNull();
     expect(res?.content).toBe('Resposta automática pós-failover!');
-    expect(res?.modelUsed).toBe('llama-3.3-70b-versatile');
+    expect(res?.modelUsed).toBe('openai/gpt-oss-120b');
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 

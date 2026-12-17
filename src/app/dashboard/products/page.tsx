@@ -48,9 +48,16 @@ export default function CreatorProductsPage() {
     setError(null);
     setPrepareNotice(null);
     try {
+      const idempotencyKey =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? `prep_${crypto.randomUUID()}`
+          : `prep_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
       const res = await fetch('/api/v1/ai-studio/auto-prepare-product', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Idempotency-Key': idempotencyKey,
+        },
         body: JSON.stringify({ productId, force: true, enableAffiliate: true }),
       });
       const data = await res.json();
@@ -190,9 +197,16 @@ export default function CreatorProductsPage() {
       });
 
       try {
+        const batchIdempotencyKey =
+          typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+            ? `prep_batch_${crypto.randomUUID()}`
+            : `prep_batch_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
         const res = await fetch('/api/v1/ai-studio/auto-prepare-product', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Idempotency-Key': batchIdempotencyKey,
+          },
           body: JSON.stringify({ productId: item.id, force: false, enableAffiliate: true }),
         });
         const data = await res.json();

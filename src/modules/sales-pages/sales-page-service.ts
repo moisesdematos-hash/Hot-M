@@ -1,6 +1,6 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
-import { callGroqChatWithFailover } from '@/core/ai/groq-client';
+import { callGroqChatWithFailover, type GroqChatOptions } from '@/core/ai/groq-client';
 
 export const faqItemSchema = z.object({
   question: z.string().min(3),
@@ -46,53 +46,76 @@ export class SalesPageService {
    * Generates persuasive high-converting Portuguese (Angola) sales page copy.
    * Uses Groq LLM when GROQ_API_KEY is available, with an instant conversion-tested fallback.
    */
-  static async generateAiSalesCopy(params: {
-    title: string;
-    description?: string | null;
-    groqApiKey?: string;
-    groqModel?: string;
-  }): Promise<Omit<SalesPageConfig, 'productId' | 'id' | 'vslVideoUrl' | 'isPublished'>> {
+  static async generateAiSalesCopy(
+    params: {
+      title: string;
+      description?: string | null;
+      groqApiKey?: string;
+      groqModel?: string;
+    },
+    options?: {
+      executeLlm?: (options: GroqChatOptions) => Promise<{ content: string } | null>;
+    }
+  ): Promise<Omit<SalesPageConfig, 'productId' | 'id' | 'vslVideoUrl' | 'isPublished'>> {
     const apiKey = params.groqApiKey ?? process.env.GROQ_API_KEY;
     const model = params.groqModel ?? process.env.GROQ_MODEL ?? 'llama-3.3-70b-versatile';
 
-    if (apiKey) {
-      try {
-        const groqResult = await callGroqChatWithFailover({
-          apiKey,
-          preferredModel: model,
-          temperature: 0.7,
-          jsonMode: true,
-          messages: [
-            {
-              role: 'system',
-              content:
-                'Você é um copywriter especialista em infoprodutos para Angola (Multicaixa Express / HOT-M). Retorne APENAS JSON válido com: { "headline": string, "subheadline": string, "ctaText": string, "benefits": string[5], "faq": [{ "question": string, "answer": string }] (3 itens) }.',
-            },
-            {
-              role: 'user',
-              content: `Produto: ${params.title}\nDescrição: ${params.description || 'Produto digital prático e completo'}`,
-            },
-          ],
-        });
+    const llmOptions: GroqChatOptions = {
+      apiKey,
+      preferredModel: model,
+      temperature: 0.7,
+      jsonMode: true,
+      messages: [
+        {
+          role: 'system',
+          content:
+            'Você é um copywriter especialista em infoprodutos para Angola (Multicaixa Express / HOT-M). Retorne APENAS JSON válido com: { "headline": string, "subheadline": string, "ctaText": string, "benefits": string[5], "faq": [{ "question": string, "answer": string }] (3 itens) }.',
+        },
+        {
+          role: 'user',
+          content: `Produto: ${params.title}\nDescrição: ${params.description || 'Produto digital prático e completo'}`,
+        },
+      ],
+    };
 
-        if (groqResult?.content) {
-          const parsed = JSON.parse(groqResult.content) as Partial<SalesPageConfig>;
-          if (parsed.headline && Array.isArray(parsed.benefits)) {
-            return {
-              headline: parsed.headline,
-              subheadline:
-                parsed.subheadline ||
-                `Descubra o método completo de ${params.title} com acesso imediato após pagamento por Multicaixa Express.`,
-              ctaText: parsed.ctaText || 'Quero Garantir Meu Acesso Agora',
-              accentColor: '#ea580c',
-              guaranteeDays: 7,
-              benefits: parsed.benefits.slice(0, 6),
-              faq: Array.isArray(parsed.faq) ? parsed.faq.slice(0, 5) : [],
-            };
-          }
+    const parseCopyContent = (rawContent: string) => {
+      try {
+        const parsed = JSON.parse(rawContent) as Partial<SalesPageConfig>;
+        if (parsed.headline && Array.isArray(parsed.benefits)) {
+          return {
+            headline: parsed.headline,
+            subheadline:
+              parsed.subheadline ||
+              `Descubra o método completo de ${params.title} com acesso imediato após pagamento por Multicaixa Express.`,
+            ctaText: parsed.ctaText || 'Quero Garantir Meu Acesso Agora',
+            accentColor: '#ea580c',
+            guaranteeDays: 7,
+            benefits: parsed.benefits.slice(0, 6),
+            faq: Array.isArray(parsed.faq) ? parsed.faq.slice(0, 5) : [],
+          };
         }
       } catch {
         // Fallback below
+      }
+      return null;
+    };
+
+    if (options?.executeLlm) {
+      // Caminho Gateway: executa independentemente de GROQ_API_KEY e NÃO absorve erros de segurança/autorização/internos
+      const gatewayResult = await options.executeLlm(llmOptions);
+      if (gatewayResult?.content) {
+        const parsed = parseCopyContent(gatewayResult.content);
+        if (parsed) return parsed;
+      }
+    } else if (apiKey) {
+      try {
+        const groqResult = await callGroqChatWithFailover(llmOptions);
+        if (groqResult?.content) {
+          const parsed = parseCopyContent(groqResult.content);
+          if (parsed) return parsed;
+        }
+      } catch {
+        // Fallback below (caminho legado)
       }
     }
 
