@@ -759,24 +759,70 @@ Ao clicar em **Comprar** em qualquer produto do Hotplace, o comprador escolhe o 
       /plano pro|plano studio|cr[eé]ditos ia|recarga.*cr[eé]dito/i,
       /saque express|saque 24h|saque r[aá]pido|taxa.*3%/i,
     ],
-    summary: 'Assine HOT-M PRO ou Studio, recarregue créditos IA e receba saques em até 24h com Saque Express (3%).',
-    answer: `A HOT-M oferece opções flexíveis para acelerar a sua produção com IA e o seu fluxo de caixa em Kwanzas:
+    summary: 'Assine HOT-M PRO (300 créditos) ou Studio (1.200 créditos), recarregue créditos IA com protecção anti-duplicação e receba saques em até 24h com Saque Express (3%).',
+    answer: `A HOT-M oferece opções flexíveis e 100% protegidas por transacções atómicas para acelerar a sua produção com IA e o seu fluxo de caixa em Kwanzas:
 
 1. **💎 Planos & Créditos IA (\`/dashboard/billing\`):**
-   - **Starter:** Grátis para começar.
-   - **HOT-M PRO:** **9.900 Kz/mês** (250 créditos IA).
-   - **HOT-M Studio:** **24.900 Kz/mês** (1.000 créditos IA para produção em escala).
-   - **Pacotes Avulsos (Top-Up):** **50 créditos (2.500 Kz)** ou **200 créditos (8.000 Kz)** — pagos na hora com saldo da carteira ou Multicaixa.
+   - **Starter:** **Grátis** (**30 créditos IA** iniciais para começar).
+   - **HOT-M PRO:** **9.900 Kz/mês** (**300 créditos IA/mês**).
+   - **HOT-M Studio & Agência:** **24.900 Kz/mês** (**1.200 créditos IA/mês** para equipas, escolas e produção em escala).
+   - **Pacotes Avulsos (Top-Up):** **+50 créditos (2.500 Kz)** ou **+200 créditos (8.000 Kz)** — preservam o seu plano actual sem alterar o nível nem a mensalidade.
+   - **🛡️ Protecção contra Cobrança Duplicada:** se a internet cair ou actualizar a página (F5) durante a activação, o sistema recupera a mesma transacção automaticamente sem debitar duas vezes.
+   - **🔄 Devolução Automática de Créditos IA:** se o motor de IA ficar indisponível durante a geração de um capítulo, revisão editorial, template/agente ou preparação de produto, os créditos são **devolvidos automaticamente** à sua carteira.
 2. **⚡ Saque Express 24h vs Saque Padrão (\`/dashboard/finance/withdraw\`):**
    - **Saque Padrão:** **0% de taxa** (liquidação em 2 a 5 dias úteis no seu IBAN \`AO06...\`).
-   - **⚡ Saque Express 24h:** prioridade máxima em até 24h úteis com **taxa transparente de 3%** calculada na hora antes de confirmar.`,
+   - **⚡ Saque Express 24h:** prioridade máxima em até 24h úteis com **taxa transparente de 3%** calculada antes de confirmar. Caso um Saque Express seja rejeitado antes da transferência bancária, **100% do valor (incluindo a taxa)** regressa ao seu Saldo Disponível.`,
     actionLinks: [
       { label: '💎 Ver Planos PRO & Créditos IA', href: '/dashboard/billing' },
       { label: '💸 Solicitar Saque Express / Padrão', href: '/dashboard/finance/withdraw' },
     ],
     suggestedFollowUps: [
       'Como usar o Super Agente CEO e os 11 especialistas?',
+      'Como funciona a devolução automática de créditos IA?',
       'Como aparecer na 1ª página do Hotplace com vídeo de 8s?',
+    ],
+  },
+
+  // 18. SEGURANÇA FINANCEIRA ATÓMICA, IDEMPOTÊNCIA & DEVOLUÇÃO DE CRÉDITOS IA
+  {
+    id: 'atomic-security-credits-compensation',
+    category: 'FINANCE',
+    title: '🛡️ Segurança Financeira Atómica, Protecção contra Falhas & Devolução de Créditos IA',
+    keywords: [
+      'devolucao',
+      'compensacao',
+      'perdi creditos',
+      'erro ia',
+      'cobranca duplicada',
+      'atualizei a pagina',
+      'f5',
+      'idempotencia',
+      'ledger atomico',
+      'seguranca financeira',
+    ],
+    intentPatterns: [
+      /devolu[cç][aã]o.*cr[eé]dito|compensa[cç][aã]o.*cr[eé]dito|perdi.*cr[eé]dito/i,
+      /cobran[cç]a duplicada|duplo clique|atualizei a p[aá]gina|caiu a internet/i,
+      /ledger at[oó]mico|seguran[cç]a financeira|reconcilia/i,
+    ],
+    summary: 'Entenda como o Ledger Atómico e o AI Core Gateway protegem o seu saldo em Kwanzas e os seus créditos IA contra falhas e duplicações.',
+    answer: `A HOT-M opera com arquitectura financeira de nível bancário para proteger tanto o seu saldo em **Kwanzas (AOA)** como os seus **Créditos IA**:
+
+1. **🔄 Devolução Automática de Créditos IA:**
+   - Se o fornecedor de IA ficar indisponível durante a criação de um capítulo, revisão editorial, template/agente ou auto-preparação, o sistema **devolve automaticamente os créditos** à sua carteira.
+   - Em caso de *timeout* incerto, a operação fica marcada para verificação segura (reconciliação administrativa) sem cobranças duplicadas.
+2. **🛡️ Protecção contra Duplo Clique e Queda de Internet (\`/dashboard/billing\`):**
+   - Todas as activações de plano e recargas utilizam chaves de idempotência persistidas no navegador: mesmo que a ligação caia ou faça **F5**, a operação é retomada sem risco de débito duplo.
+3. **🏦 Ledger Atómico de Partidas Dobradas:**
+   - Vendas, saques, patrocínios, reembolsos e activações de planos correm em transacções atómicas imutáveis na base de dados — é impossível o seu saldo ficar inconsistente ou negativo por cliques simultâneos.`,
+    actionLinks: [
+      { label: '💎 Minha Carteira & Planos IA', href: '/dashboard/billing' },
+      { label: '💰 Extrato Financeiro (Kz)', href: '/dashboard/finance' },
+      { label: '🎧 Suporte HOT-M', href: '/dashboard/support' },
+    ],
+    suggestedFollowUps: [
+      'Como funciona o Saque Express 24h e os Planos PRO?',
+      'Como usar o Super Agente CEO e os 11 especialistas?',
     ],
   },
 ];
@@ -793,7 +839,7 @@ export function searchKnowledgeBase(query: string): AssistantAnswer {
       topicId: 'welcome',
       title: 'Olá! Sou o Assistente Inteligente HOT-M ✨',
       category: 'GENERAL',
-      content: `Olá! Sou o **Assistente Oficial HOT-M 2026 (IA Online + Modo Offline)**. Conheço todas as novidades da plataforma: **👑 Super Agente CEO + 11 Especialistas (com WhatsApp 1-Clique e Histórico)**, **Whiteboard Studio 2.0 + Vídeo Capa 8s no Hotplace**, **Destaque na 1.ª Página**, **Estúdio Editorial de eBooks + YouTube → eBook**, **Planos PRO/Studio & Saque Express 24h (3%)** e **Multicaixa Express / ProxyPay / PayPay / PayPal**.
+      content: `Olá! Sou o **Assistente Oficial HOT-M 2026 (AI Core Gateway + Modo Offline)**. Conheço toda a plataforma atualizada: **👑 Super Agente CEO + 11 Especialistas**, **Whiteboard Studio 2.0 + Vídeo Capa 8s no Hotplace**, **Estúdio Editorial (eBooks + YouTube → eBook)**, **Planos PRO (300 créditos) / Studio (1.200 créditos) com devolução automática em falhas**, **Ledger Bancário Atómico & Saque Express 24h (3%)** e **Multicaixa Express / ProxyPay / PayPay / PayPal**.
 
 Como posso ajudar você hoje? Escolha um atalho ou escreva a sua dúvida!`,
       actionLinks: [
