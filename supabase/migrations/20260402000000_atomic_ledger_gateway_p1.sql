@@ -23,24 +23,33 @@ BEGIN;
 
 -- 1. Pre-semeadura de contas master nas 4 moedas suportadas (zero INSERT em runtime)
 INSERT INTO public.ledger_accounts (owner_id, account_type, currency)
-VALUES
-  (NULL, 'PLATFORM_REVENUE',  'AOA'),
-  (NULL, 'PAYMENT_CLEARING',  'AOA'),
-  (NULL, 'WITHDRAWAL_ESCROW', 'AOA'),
-  (NULL, 'CASH_SETTLEMENT',   'AOA'),
-  (NULL, 'PLATFORM_REVENUE',  'USD'),
-  (NULL, 'PAYMENT_CLEARING',  'USD'),
-  (NULL, 'WITHDRAWAL_ESCROW', 'USD'),
-  (NULL, 'CASH_SETTLEMENT',   'USD'),
-  (NULL, 'PLATFORM_REVENUE',  'EUR'),
-  (NULL, 'PAYMENT_CLEARING',  'EUR'),
-  (NULL, 'WITHDRAWAL_ESCROW', 'EUR'),
-  (NULL, 'CASH_SETTLEMENT',   'EUR'),
-  (NULL, 'PLATFORM_REVENUE',  'BRL'),
-  (NULL, 'PAYMENT_CLEARING',  'BRL'),
-  (NULL, 'WITHDRAWAL_ESCROW', 'BRL'),
-  (NULL, 'CASH_SETTLEMENT',   'BRL')
-ON CONFLICT (account_type, currency) WHERE owner_id IS NULL DO NOTHING;
+SELECT NULL::UUID, v.account_type, v.currency
+FROM (
+  VALUES
+    ('PLATFORM_REVENUE',  'AOA'),
+    ('PAYMENT_CLEARING',  'AOA'),
+    ('WITHDRAWAL_ESCROW', 'AOA'),
+    ('CASH_SETTLEMENT',   'AOA'),
+    ('PLATFORM_REVENUE',  'USD'),
+    ('PAYMENT_CLEARING',  'USD'),
+    ('WITHDRAWAL_ESCROW', 'USD'),
+    ('CASH_SETTLEMENT',   'USD'),
+    ('PLATFORM_REVENUE',  'EUR'),
+    ('PAYMENT_CLEARING',  'EUR'),
+    ('WITHDRAWAL_ESCROW', 'EUR'),
+    ('CASH_SETTLEMENT',   'EUR'),
+    ('PLATFORM_REVENUE',  'BRL'),
+    ('PAYMENT_CLEARING',  'BRL'),
+    ('WITHDRAWAL_ESCROW', 'BRL'),
+    ('CASH_SETTLEMENT',   'BRL')
+) AS v(account_type, currency)
+WHERE NOT EXISTS (
+  SELECT 1
+    FROM public.ledger_accounts a
+   WHERE a.owner_id IS NULL
+     AND a.account_type = v.account_type
+     AND a.currency = v.currency
+);
 
 -- 2. Identidade transaccional xid8 (B1) + selagem LEDGER_TX_SEALED + equilibrio no COMMIT
 ALTER TABLE public.ledger_transactions

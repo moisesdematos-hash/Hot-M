@@ -37,12 +37,21 @@ CREATE INDEX IF NOT EXISTS idx_ledger_entries_transaction_id
 
 -- 3. Pre-semeadura idempotente de contas master de plataforma em AOA (zero INSERT em runtime)
 INSERT INTO public.ledger_accounts (owner_id, account_type, currency)
-VALUES
-  (NULL, 'PLATFORM_REVENUE', 'AOA'),
-  (NULL, 'PAYMENT_CLEARING', 'AOA'),
-  (NULL, 'WITHDRAWAL_ESCROW', 'AOA'),
-  (NULL, 'CASH_SETTLEMENT', 'AOA')
-ON CONFLICT (account_type, currency) WHERE owner_id IS NULL DO NOTHING;
+SELECT NULL::UUID, v.account_type, v.currency
+FROM (
+  VALUES
+    ('PLATFORM_REVENUE',  'AOA'),
+    ('PAYMENT_CLEARING',  'AOA'),
+    ('WITHDRAWAL_ESCROW', 'AOA'),
+    ('CASH_SETTLEMENT',   'AOA')
+) AS v(account_type, currency)
+WHERE NOT EXISTS (
+  SELECT 1
+    FROM public.ledger_accounts a
+   WHERE a.owner_id IS NULL
+     AND a.account_type = v.account_type
+     AND a.currency = v.currency
+);
 
 -- 4. Triggers estruturais P0: Imutabilidade + Coerencia de moeda
 CREATE OR REPLACE FUNCTION ledger_internal.assert_ledger_immutable()
