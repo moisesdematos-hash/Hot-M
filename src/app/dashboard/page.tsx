@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { UxQuickControls } from '@/components/ux/UxQuickControls';
 
 interface UserSession {
   id: string;
@@ -31,7 +32,18 @@ export default function DashboardMainHubPage() {
   const [productCount, setProductCount] = useState<number>(0);
   const [analytics, setAnalytics] = useState<AnalyticsSummary | null>(null);
   const [unreadNotifications, setUnreadNotifications] = useState<number>(0);
+  const [onboardingDismissed, setOnboardingDismissed] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem('hotm_onboarding_dismissed_v1') === '1') {
+        setOnboardingDismissed(true);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
 
   useEffect(() => {
     async function loadDashboardOverview() {
@@ -200,7 +212,8 @@ export default function DashboardMainHubPage() {
             </nav>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            <UxQuickControls compact />
             <Link
               href="/dashboard/notifications"
               className="relative p-2 rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
@@ -582,79 +595,128 @@ export default function DashboardMainHubPage() {
           </div>
         </div>
 
-        {/* Quick Steps Guide */}
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-8">
-          <div className="flex items-center gap-2 mb-4">
-            <span className="w-6 h-6 rounded-full bg-orange-600 text-white flex items-center justify-center text-xs font-bold">
-              ✓
-            </span>
-            <h3 className="text-lg font-bold">Guia Rápido: Como Começar a Vender no HOT-M</h3>
+        {/* #5 Guia Interactivo: Primeira Venda em 3 Passos */}
+        {!onboardingDismissed && (
+          <div className="rounded-2xl border border-orange-200 dark:border-orange-900/50 bg-white dark:bg-slate-900 p-6 sm:p-8 shadow-sm">
+            {(() => {
+              const step1Done = productCount > 0;
+              const step3Done = (analytics?.completedOrders || 0) > 0;
+              const completedSteps = (step1Done ? 1 : 0) + (step3Done ? 2 : 0);
+              const pct = Math.min(100, Math.round((completedSteps / 3) * 100));
+              return (
+                <>
+                  <div className="flex items-start sm:items-center justify-between gap-3 mb-3 flex-wrap">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-7 h-7 rounded-full bg-orange-600 text-white flex items-center justify-center text-xs font-black">
+                        🚀
+                      </span>
+                      <div>
+                        <h3 className="text-base sm:text-lg font-black">
+                          Primeira Venda em 3 Passos ({pct}%)
+                        </h3>
+                        <p className="text-xs text-slate-500">
+                          Siga este roteiro rápido para começar a facturar em Kwanzas na HOT-M.
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOnboardingDismissed(true);
+                        try {
+                          window.localStorage.setItem('hotm_onboarding_dismissed_v1', '1');
+                        } catch {
+                          // ignore
+                        }
+                      }}
+                      className="text-xs font-bold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                    >
+                      Ocultar guia ✕
+                    </button>
+                  </div>
+
+                  <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden mb-5">
+                    <div
+                      className="h-full bg-gradient-to-r from-orange-600 to-emerald-500 transition-all duration-500"
+                      style={{ width: `${Math.max(12, pct)}%` }}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
+                    <div className={`p-4 rounded-xl border ${step1Done ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900' : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700/50'}`}>
+                      <span className="text-xs font-black text-orange-600 uppercase">
+                        {step1Done ? '✅ Passo 1 Concluído' : 'Passo 1'}
+                      </span>
+                      <h4 className="font-bold mt-1 text-slate-900 dark:text-white">Criar &amp; Publicar Produto</h4>
+                      <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">
+                        Defina título, preço em Kwanzas (AOA), capa e clique em Publicar Agora.
+                      </p>
+                      <Link href="/dashboard/products/new" className="inline-block mt-3 text-xs font-black text-orange-600 hover:underline">
+                        Criar &amp; Publicar &rarr;
+                      </Link>
+                    </div>
+
+                    <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50">
+                      <span className="text-xs font-black text-orange-600 uppercase">Passo 2</span>
+                      <h4 className="font-bold mt-1 text-slate-900 dark:text-white">Configurar IBAN (AO06)</h4>
+                      <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">
+                        Prepare a sua conta bancária angolana para receber saques Padrão (0%) ou Express 24h.
+                      </p>
+                      <Link href="/dashboard/finance/withdraw" className="inline-block mt-3 text-xs font-black text-orange-600 hover:underline">
+                        Ir para Saques &rarr;
+                      </Link>
+                    </div>
+
+                    <div className={`p-4 rounded-xl border ${step3Done ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900' : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700/50'}`}>
+                      <span className="text-xs font-black text-orange-600 uppercase">
+                        {step3Done ? '✅ Passo 3 Concluído' : 'Passo 3'}
+                      </span>
+                      <h4 className="font-bold mt-1 text-slate-900 dark:text-white">Partilhar no WhatsApp</h4>
+                      <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">
+                        Abra Meus Produtos, clique em 📲 Partilhar e envie o link ou QR Code aos clientes.
+                      </p>
+                      <Link href="/dashboard/products" className="inline-block mt-3 text-xs font-black text-orange-600 hover:underline">
+                        Partilhar Meus Produtos &rarr;
+                      </Link>
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50">
-              <span className="text-xs font-bold text-orange-600 uppercase">Passo 1</span>
-              <h4 className="font-bold mt-1 text-slate-900 dark:text-white">Cadastre seu Produto</h4>
-              <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">
-                Defina o título, valor em Kwanzas (ex: 25.000 Kz) e adicione um arquivo ou curso.
-              </p>
-              <Link href="/dashboard/products/new" className="inline-block mt-3 text-xs font-bold text-orange-600 hover:underline">
-                Criar Produto &rarr;
-              </Link>
-            </div>
-
-            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50">
-              <span className="text-xs font-bold text-orange-600 uppercase">Passo 2</span>
-              <h4 className="font-bold mt-1 text-slate-900 dark:text-white">Compartilhe o Checkout</h4>
-              <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">
-                Envie o link de pagamento aos seus compradores com suporte a Multicaixa ProxyPay.
-              </p>
-              <Link href="/dashboard/products" className="inline-block mt-3 text-xs font-bold text-orange-600 hover:underline">
-                Ver Meus Links &rarr;
-              </Link>
-            </div>
-
-            <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50">
-              <span className="text-xs font-bold text-orange-600 uppercase">Passo 3</span>
-              <h4 className="font-bold mt-1 text-slate-900 dark:text-white">Receba e Saque</h4>
-              <p className="text-slate-500 dark:text-slate-400 text-xs mt-1">
-                O saldo cai automaticamente no seu extrato contábil e você transfere para sua conta bancária.
-              </p>
-              <Link href="/dashboard/finance" className="inline-block mt-3 text-xs font-bold text-orange-600 hover:underline">
-                Acessar Carteira &rarr;
-              </Link>
-            </div>
-          </div>
-        </div>
+        )}
       </main>
 
-      {/* Mobile Fixed Bottom Navigation Bar */}
+      {/* #6 Mobile Fixed Bottom Navigation Bar (Acesso 1-Toque a Estúdio IA, Agentes, Novo, Produtos e Finanças) */}
       <nav
         style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom, 0px))' }}
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 pt-2 flex items-center justify-around text-[10px] font-semibold text-slate-500 shadow-lg"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-1.5 pt-2 flex items-center justify-around text-[10px] font-semibold text-slate-500 shadow-lg"
       >
-        <Link href="/dashboard" className="flex flex-col items-center gap-0.5 text-orange-600 font-bold p-1">
-          <span className="text-lg">🏠</span>
-          <span>Início</span>
+        <Link href="/dashboard/ai-studio" className="flex flex-col items-center gap-0.5 text-orange-600 font-bold p-1">
+          <span className="text-lg">✨</span>
+          <span>Estúdio IA</span>
+        </Link>
+        <Link href="/dashboard/agents" className="flex flex-col items-center gap-0.5 text-indigo-600 dark:text-indigo-400 font-bold p-1">
+          <span className="text-lg">🤖</span>
+          <span>Agentes</span>
+        </Link>
+        <Link
+          href="/dashboard/products/new"
+          className="flex flex-col items-center gap-0.5 -mt-4 bg-orange-600 text-white rounded-2xl px-3 py-1.5 shadow-lg font-black"
+        >
+          <span className="text-base leading-none">➕</span>
+          <span>Publicar</span>
         </Link>
         <Link href="/dashboard/products" className="flex flex-col items-center gap-0.5 hover:text-orange-600 p-1">
           <span className="text-lg">📦</span>
           <span>Produtos</span>
         </Link>
-        <Link href="/marketplace" className="flex flex-col items-center gap-0.5 text-orange-500 hover:text-orange-600 font-bold p-1">
-          <span className="text-lg">🔥</span>
-          <span>Hotplace</span>
-        </Link>
-        <Link href="/dashboard/finance" className="flex flex-col items-center gap-0.5 hover:text-orange-600 p-1">
+        <Link href="/dashboard/finance" className="relative flex flex-col items-center gap-0.5 hover:text-orange-600 p-1">
           <span className="text-lg">💰</span>
-          <span>Carteira</span>
-        </Link>
-        <Link href="/dashboard/notifications" className="relative flex flex-col items-center gap-0.5 hover:text-orange-600 p-1">
-          <span className="text-lg">🔔</span>
           {unreadNotifications > 0 && (
-            <span className="absolute top-1 right-2 w-2 h-2 rounded-full bg-orange-600" />
+            <span className="absolute top-1 right-1.5 w-2 h-2 rounded-full bg-orange-600" />
           )}
-          <span>Alertas</span>
+          <span>Finanças</span>
         </Link>
       </nav>
     </div>

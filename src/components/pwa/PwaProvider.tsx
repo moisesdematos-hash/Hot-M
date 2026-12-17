@@ -4,6 +4,9 @@ import React, { useEffect, useState } from 'react';
 import { HotmAssistantWidget } from '@/components/chat/HotmAssistantWidget';
 import { GlobalQuickNav } from '@/components/nav/GlobalQuickNav';
 import { HotmButtonHelpOverlay } from '@/components/help/HotmButtonHelpOverlay';
+import { GlobalCommandPalette } from '@/components/ux/GlobalCommandPalette';
+import { SaleRealtimeToast } from '@/components/ux/SaleRealtimeToast';
+import { applyThemeModeToDocument, loadUxPreferences } from '@/lib/ux-preferences';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -20,6 +23,9 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
   const [showHelpModal, setShowHelpModal] = useState(false);
 
   useEffect(() => {
+    // Aplicar preferência de tema (Claro / Escuro / Sistema) imediatamente ao carregar
+    applyThemeModeToDocument(loadUxPreferences().themeMode);
+
     // 0. Verificar se o utilizador já fechou o aviso anteriormente
     try {
       if (window.localStorage.getItem('hotm_pwa_dismissed') !== '1') {
@@ -110,6 +116,8 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     <>
       <GlobalQuickNav />
       {children}
+      <GlobalCommandPalette />
+      <SaleRealtimeToast />
       <HotmButtonHelpOverlay />
       <div data-hotm-assistant="true">
         <HotmAssistantWidget />

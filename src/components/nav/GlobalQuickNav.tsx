@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { UxQuickControls } from '@/components/ux/UxQuickControls';
 
 const EXACT_HIDDEN_PATHS = new Set([
   '/',
@@ -75,8 +76,10 @@ export function GlobalQuickNav() {
           </button>
         </div>
 
-        {/* Direita: Página Inicial + Hotplace + Painel */}
+        {/* Direita: Controles Rápidos UX + Página Inicial + Hotplace + Painel */}
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <UxQuickControls />
+          <div className="hidden sm:block h-4 w-px bg-slate-200 dark:bg-slate-800 shrink-0" />
           <Link
             href="/"
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition whitespace-nowrap"

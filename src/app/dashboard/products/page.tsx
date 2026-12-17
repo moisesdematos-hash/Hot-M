@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import ProductSalesChartModal from '@/components/analytics/ProductSalesChartModal';
+import { ProductShareModal } from '@/components/products/ProductShareModal';
 
 interface ProductItem {
   id: string;
@@ -19,7 +20,10 @@ interface ProductItem {
 export default function CreatorProductsPage() {
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [viewMode, setViewMode] = useState<'MOSAIC' | 'DETAILS'>('MOSAIC');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PUBLISHED' | 'DRAFT' | 'SUSPENDED'>('ALL');
   const [chartProduct, setChartProduct] = useState<{ id: string; title: string } | null>(null);
+  const [shareProduct, setShareProduct] = useState<{ title: string; slug: string } | null>(null);
   const [preparingId, setPreparingId] = useState<string | null>(null);
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
   const [prepareNotice, setPrepareNotice] = useState<string | null>(null);
@@ -132,6 +136,29 @@ export default function CreatorProductsPage() {
       setPrepareNotice(`📦 "${productTitle}" foi removido da loja pública (pausado).`);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erro ao remover produto da loja');
+    } finally {
+      setBusyActionId(null);
+    }
+  }
+
+  async function handleDuplicateProduct(productId: string, productTitle: string) {
+    setBusyActionId(productId);
+    setError(null);
+    setPrepareNotice(null);
+
+    try {
+      const res = await fetch(`/api/v1/products/${productId}/duplicate`, {
+        method: 'POST',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Não foi possível duplicar o produto');
+
+      if (data.product) {
+        setProducts((prev) => [data.product as ProductItem, ...prev]);
+      }
+      setPrepareNotice(data.message || `📋 "${productTitle}" duplicado com sucesso!`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao duplicar produto');
     } finally {
       setBusyActionId(null);
     }
@@ -278,6 +305,30 @@ export default function CreatorProductsPage() {
     void loadProducts();
   }, []);
 
+  const filteredProducts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return products.filter((p) => {
+      if (statusFilter === 'PUBLISHED' && p.status !== 'PUBLISHED') return false;
+      if (statusFilter === 'DRAFT' && p.status !== 'DRAFT' && p.status !== 'UNDER_REVIEW') return false;
+      if (statusFilter === 'SUSPENDED' && p.status !== 'SUSPENDED' && p.status !== 'ARCHIVED') return false;
+      if (q) {
+        const hay = `${p.title || ''} ${p.slug || ''} ${p.description || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [products, searchQuery, statusFilter]);
+
+  const counts = useMemo(
+    () => ({
+      all: products.length,
+      published: products.filter((p) => p.status === 'PUBLISHED').length,
+      draft: products.filter((p) => p.status === 'DRAFT' || p.status === 'UNDER_REVIEW').length,
+      paused: products.filter((p) => p.status === 'SUSPENDED' || p.status === 'ARCHIVED').length,
+    }),
+    [products]
+  );
+
   return (
     <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
@@ -390,6 +441,43 @@ export default function CreatorProductsPage() {
         </div>
       )}
 
+      {/* #3 Barra de Pesquisa e Filtros por Estado */}
+      {products.length > 0 && (
+        <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs">
+          <div className="relative flex-1">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Pesquisar nos meus produtos por nome ou slug..."
+              className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500/40"
+            />
+          </div>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {[
+              { id: 'ALL' as const, label: `Todos (${counts.all})` },
+              { id: 'PUBLISHED' as const, label: `✅ Publicados (${counts.published})` },
+              { id: 'DRAFT' as const, label: `📝 Rascunhos (${counts.draft})` },
+              { id: 'SUSPENDED' as const, label: `⏸️ Pausados (${counts.paused})` },
+            ].map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setStatusFilter(f.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                  statusFilter === f.id
+                    ? 'bg-orange-600 text-white shadow-xs'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {isLoading ? (
         <div className="text-center py-12 text-slate-500">Carregando catálogo de produtos...</div>
       ) : products.length === 0 ? (
@@ -405,7 +493,7 @@ export default function CreatorProductsPage() {
       ) : viewMode === 'MOSAIC' ? (
         /* VISTA MOSAICO */
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {products.map((p) => {
+          {filteredProducts.map((p) => {
             const safeTitle = p.title || 'Produto sem título';
             const safeSlug = p.slug || '';
             const isSaas = safeTitle.toLowerCase().includes('saas') || safeSlug.toLowerCase().includes('saas');
@@ -508,6 +596,25 @@ export default function CreatorProductsPage() {
                     </Link>
                   </div>
 
+                  {/* #4 Partilhar (WhatsApp + QR) & #10 Duplicar em 1 Clique */}
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setShareProduct({ title: safeTitle, slug: safeSlug })}
+                      className="w-full py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold transition"
+                    >
+                      📲 Partilhar
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyActionId === p.id}
+                      onClick={() => handleDuplicateProduct(p.id, safeTitle)}
+                      className="w-full py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold transition disabled:opacity-50"
+                    >
+                      📋 Duplicar
+                    </button>
+                  </div>
+
                   <div className="grid grid-cols-2 gap-1.5">
                     {p.status === 'PUBLISHED' ? (
                       <button
@@ -581,7 +688,7 @@ export default function CreatorProductsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {products.map((p) => {
+                {filteredProducts.map((p) => {
                   const safeTitle = p.title || 'Produto sem título';
                   const safeSlug = p.slug || '';
                   const isSaas = safeTitle.toLowerCase().includes('saas') || safeSlug.toLowerCase().includes('saas');
@@ -690,6 +797,21 @@ export default function CreatorProductsPage() {
                           )}
                           <button
                             type="button"
+                            onClick={() => setShareProduct({ title: safeTitle, slug: safeSlug })}
+                            className="px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 font-bold hover:bg-emerald-100"
+                          >
+                            📲 Partilhar
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyActionId === p.id}
+                            onClick={() => handleDuplicateProduct(p.id, safeTitle)}
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 font-bold hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
+                          >
+                            📋 Duplicar
+                          </button>
+                          <button
+                            type="button"
                             disabled={busyActionId === p.id}
                             onClick={() => handleDeleteProduct(p.id, safeTitle)}
                             className="px-2.5 py-1.5 rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 font-bold hover:bg-rose-600 hover:text-white disabled:opacity-50"
@@ -712,6 +834,14 @@ export default function CreatorProductsPage() {
           productId={chartProduct.id}
           productTitle={chartProduct.title}
           onClose={() => setChartProduct(null)}
+        />
+      )}
+
+      {shareProduct && (
+        <ProductShareModal
+          title={shareProduct.title}
+          slug={shareProduct.slug}
+          onClose={() => setShareProduct(null)}
         />
       )}
     </div>

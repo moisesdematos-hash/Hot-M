@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import FileDropzone from '@/components/storage/FileDropzone';
+import { ProductReadinessPanel } from '@/components/products/ProductReadinessPanel';
 
 interface ProductData {
   id: string;
@@ -406,6 +407,30 @@ export default function EditProductPage() {
           </button>
         </div>
       </div>
+
+      {/* Section 1.5: Checklist de Prontidão, Força da Oferta, Pré-visualização e Simulador */}
+      {(() => {
+        const aoaPriceObj = offers
+          .flatMap((o) => o.prices || [])
+          .find((pr) => pr.currency === 'AOA' && pr.is_active);
+        const priceAoaLabel = aoaPriceObj
+          ? `${(aoaPriceObj.amount_minor / 100).toLocaleString('pt-AO')} Kz`
+          : 'Sem preço AOA';
+        return (
+          <ProductReadinessPanel
+            productId={product.id}
+            slug={product.slug}
+            title={title}
+            description={description}
+            productType={product.product_type}
+            coverImageUrl={coverImageUrl}
+            assetFileUrl={assetFileUrl}
+            offersCount={offers.length}
+            hasAoaPrice={Boolean(aoaPriceObj)}
+            priceAoaLabel={priceAoaLabel}
+          />
+        );
+      })()}
 
       {/* Section 2: Edit Product Details */}
       <form

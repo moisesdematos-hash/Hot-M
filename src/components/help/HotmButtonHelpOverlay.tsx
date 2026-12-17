@@ -6,6 +6,11 @@ import {
   resolveButtonHelp,
   type ButtonHelpEntry,
 } from '@/modules/knowledge/button-help-catalog';
+import {
+  UX_PREFS_EVENT,
+  loadUxPreferences,
+  type HotmUxPreferences,
+} from '@/lib/ux-preferences';
 
 interface TrackedButtonBadge {
   key: string;
@@ -40,9 +45,22 @@ export function HotmButtonHelpOverlay() {
   const pathname = usePathname() || '/';
   const [badges, setBadges] = useState<TrackedButtonBadge[]>([]);
   const [activeHelp, setActiveHelp] = useState<ButtonHelpEntry | null>(null);
+  const [helpEnabled, setHelpEnabled] = useState(true);
   const rafRef = useRef<number | null>(null);
 
-  const enabledOnRoute = isFeatureRoute(pathname);
+  useEffect(() => {
+    setHelpEnabled(loadUxPreferences().helpBadgesEnabled);
+    const onPrefChange = (e: Event) => {
+      const custom = e as CustomEvent<HotmUxPreferences>;
+      setHelpEnabled(
+        custom.detail ? custom.detail.helpBadgesEnabled : loadUxPreferences().helpBadgesEnabled
+      );
+    };
+    window.addEventListener(UX_PREFS_EVENT, onPrefChange);
+    return () => window.removeEventListener(UX_PREFS_EVENT, onPrefChange);
+  }, []);
+
+  const enabledOnRoute = isFeatureRoute(pathname) && helpEnabled;
 
   const scanButtons = useCallback(() => {
     if (typeof window === 'undefined' || !enabledOnRoute) {

@@ -1,6 +1,11 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import {
+  UX_PREFS_EVENT,
+  loadUxPreferences,
+  type HotmUxPreferences,
+} from '@/lib/ux-preferences';
 
 export function isVideoMediaUrl(url?: string | null): boolean {
   if (!url) return false;
@@ -45,11 +50,24 @@ export function HotplaceMediaPreview({
   const [isMuted, setIsMuted] = useState(true);
   const [progressPct, setProgressPct] = useState(0);
   const [videoFailed, setVideoFailed] = useState(false);
+  const [dataSaver, setDataSaver] = useState(false);
+
+  useEffect(() => {
+    setDataSaver(loadUxPreferences().dataSaverEnabled);
+    const onPrefChange = (e: Event) => {
+      const custom = e as CustomEvent<HotmUxPreferences>;
+      setDataSaver(
+        custom.detail ? custom.detail.dataSaverEnabled : loadUxPreferences().dataSaverEnabled
+      );
+    };
+    window.addEventListener(UX_PREFS_EVENT, onPrefChange);
+    return () => window.removeEventListener(UX_PREFS_EVENT, onPrefChange);
+  }, []);
 
   // Autoplay only when visible in viewport to keep Hotplace smooth & lightweight
   useEffect(() => {
     const el = videoRef.current;
-    if (!el || !videoSrc || videoFailed) return;
+    if (!el || !videoSrc || videoFailed || dataSaver) return;
 
     if (typeof IntersectionObserver === 'undefined') {
       void el.play().catch(() => {});
@@ -71,9 +89,9 @@ export function HotplaceMediaPreview({
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [videoSrc, videoFailed]);
+  }, [videoSrc, videoFailed, dataSaver]);
 
-  if (videoSrc && !videoFailed) {
+  if (videoSrc && !videoFailed && !dataSaver) {
     return (
       <>
         <video
