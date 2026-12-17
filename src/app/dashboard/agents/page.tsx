@@ -87,7 +87,26 @@ export default function HotmAgentsHubPage() {
     publicUrl?: string;
   } | null>(null);
   const [selectedAgentId, setSelectedAgentId] = useState<AgentId>('SUPER_CEO_AGENT');
+  const [viewMode, setViewMode] = useState<'MOSAIC' | 'DETAILS'>('MOSAIC');
   const [prompt, setPrompt] = useState('');
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('hotm_agents_view_mode_v1');
+      if (saved === 'MOSAIC' || saved === 'DETAILS') setViewMode(saved);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const handleChangeViewMode = (next: 'MOSAIC' | 'DETAILS') => {
+    setViewMode(next);
+    try {
+      window.localStorage.setItem('hotm_agents_view_mode_v1', next);
+    } catch {
+      // ignore
+    }
+  };
   const [isRunning, setIsRunning] = useState(false);
   const [result, setResult] = useState<AgentRunResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -339,58 +358,192 @@ export default function HotmAgentsHubPage() {
         );
       })()}
 
-      {/* Specialist Agent Selector Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {agents
-          .filter((a) => a.id !== 'SUPER_CEO_AGENT')
-          .map((agent) => {
-          const isSelected = activeAgent?.id === agent.id;
-          return (
-            <button
-              key={agent.id}
-              type="button"
-              onClick={() => {
-                setSelectedAgentId(agent.id);
-                setResult(null);
-                setError(null);
-              }}
-              className={`text-left p-5 rounded-2xl border transition space-y-2.5 ${
-                isSelected
-                  ? 'border-orange-500 ring-2 ring-orange-500/25 bg-orange-50/50 dark:bg-orange-950/20 shadow-md'
-                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-orange-300'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-2xl">{agent.emoji}</span>
-                {agent.adminOnly && (
-                  <span className="px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-[10px] font-black uppercase">
-                    Admin
-                  </span>
-                )}
-              </div>
-              <div>
-                <h2 className="text-sm font-black text-slate-900 dark:text-white">{agent.name}</h2>
-                <p className="text-[11px] font-semibold text-orange-600 dark:text-orange-400">
-                  {agent.role}
-                </p>
-              </div>
-              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                {agent.description}
-              </p>
-              <div className="flex flex-wrap gap-1 pt-1">
-                {agent.skills.map((sk) => (
-                  <span
-                    key={sk}
-                    className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-mono text-slate-600 dark:text-slate-300"
-                  >
-                    ⚡ {sk}
-                  </span>
-                ))}
-              </div>
-            </button>
-          );
-        })}
+      {/* Barra de Modo de Visualização: Mosaico vs Linhas em Detalhes */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
+            Especialistas Disponíveis ({agents.filter((a) => a.id !== 'SUPER_CEO_AGENT').length})
+          </h2>
+          <p className="text-xs text-slate-500">
+            Escolha um especialista ou alterne entre visualização em mosaico e linhas detalhadas.
+          </p>
+        </div>
+
+        <div
+          role="group"
+          aria-label="Modo de visualização dos agentes"
+          className="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 p-1 gap-1"
+        >
+          <button
+            type="button"
+            onClick={() => handleChangeViewMode('MOSAIC')}
+            aria-pressed={viewMode === 'MOSAIC'}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+              viewMode === 'MOSAIC'
+                ? 'bg-orange-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <span>⊞</span>
+            <span>Mosaico</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleChangeViewMode('DETAILS')}
+            aria-pressed={viewMode === 'DETAILS'}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+              viewMode === 'DETAILS'
+                ? 'bg-orange-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <span>☰</span>
+            <span>Linhas em Detalhes</span>
+          </button>
+        </div>
       </div>
+
+      {/* Specialist Agent Selector — Mosaico ou Linhas em Detalhes */}
+      {viewMode === 'MOSAIC' ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {agents
+            .filter((a) => a.id !== 'SUPER_CEO_AGENT')
+            .map((agent) => {
+              const isSelected = activeAgent?.id === agent.id;
+              return (
+                <button
+                  key={agent.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedAgentId(agent.id);
+                    setResult(null);
+                    setError(null);
+                  }}
+                  className={`text-left p-5 rounded-2xl border transition space-y-2.5 ${
+                    isSelected
+                      ? 'border-orange-500 ring-2 ring-orange-500/25 bg-orange-50/50 dark:bg-orange-950/20 shadow-md'
+                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-orange-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-2xl">{agent.emoji}</span>
+                    {agent.adminOnly && (
+                      <span className="px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-[10px] font-black uppercase">
+                        Admin
+                      </span>
+                    )}
+                  </div>
+                  <div>
+                    <h2 className="text-sm font-black text-slate-900 dark:text-white">{agent.name}</h2>
+                    <p className="text-[11px] font-semibold text-orange-600 dark:text-orange-400">
+                      {agent.role}
+                    </p>
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                    {agent.description}
+                  </p>
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {agent.skills.map((sk) => (
+                      <span
+                        key={sk}
+                        className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-mono text-slate-600 dark:text-slate-300"
+                      >
+                        ⚡ {sk}
+                      </span>
+                    ))}
+                  </div>
+                </button>
+              );
+            })}
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden divide-y divide-slate-200 dark:divide-slate-800">
+          {agents
+            .filter((a) => a.id !== 'SUPER_CEO_AGENT')
+            .map((agent) => {
+              const isSelected = activeAgent?.id === agent.id;
+              return (
+                <div
+                  key={agent.id}
+                  onClick={() => {
+                    setSelectedAgentId(agent.id);
+                    setResult(null);
+                    setError(null);
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedAgentId(agent.id);
+                      setResult(null);
+                      setError(null);
+                    }
+                  }}
+                  className={`p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 cursor-pointer transition ${
+                    isSelected
+                      ? 'bg-orange-50/70 dark:bg-orange-950/25 border-l-4 border-l-orange-500'
+                      : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                  }`}
+                >
+                  <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                    <div className="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-2xl shrink-0">
+                      {agent.emoji}
+                    </div>
+                    <div className="min-w-0 space-y-1 flex-1">
+                      <div className="flex items-center flex-wrap gap-2">
+                        <h3 className="text-sm font-black text-slate-900 dark:text-white">{agent.name}</h3>
+                        <span className="text-[11px] font-bold text-orange-600 dark:text-orange-400">
+                          • {agent.role}
+                        </span>
+                        {agent.adminOnly && (
+                          <span className="px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-[10px] font-black uppercase">
+                            Admin
+                          </span>
+                        )}
+                        {isSelected && (
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-[10px] font-black uppercase">
+                            ● Ativo
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                        {agent.description}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                        {agent.skills.map((sk) => (
+                          <span
+                            key={sk}
+                            className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-mono text-slate-600 dark:text-slate-300"
+                          >
+                            ⚡ {sk}
+                          </span>
+                        ))}
+                      </div>
+                      {agent.samplePrompts?.[0] && (
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 pt-0.5 truncate">
+                          💡 Exemplo: <span className="italic">&ldquo;{agent.samplePrompts[0]}&rdquo;</span>
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0 self-end lg:self-center">
+                    <span
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold transition ${
+                        isSelected
+                          ? 'bg-orange-600 text-white'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+                      }`}
+                    >
+                      {isSelected ? '✓ Selecionado' : '▶ Selecionar'}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+        </div>
+      )}
 
       {/* Interactive Mission Console */}
       {activeAgent && (

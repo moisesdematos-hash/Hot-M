@@ -84,8 +84,51 @@ function AiStudioHubContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [isCreating, setIsCreating] = useState(false);
   const [promotingId, setPromotingId] = useState<string | null>(null);
+  const [publishingProductId, setPublishingProductId] = useState<string | null>(null);
+  const [projectsViewMode, setProjectsViewMode] = useState<'MOSAIC' | 'DETAILS'>('MOSAIC');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('hotm_aistudio_projects_view_v1');
+      if (saved === 'MOSAIC' || saved === 'DETAILS') setProjectsViewMode(saved);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const changeProjectsViewMode = (mode: 'MOSAIC' | 'DETAILS') => {
+    setProjectsViewMode(mode);
+    try {
+      window.localStorage.setItem('hotm_aistudio_projects_view_v1', mode);
+    } catch {
+      // ignore
+    }
+  };
+
+  async function handlePublishLinkedProduct(productId: string, projectTitleLabel: string) {
+    setPublishingProductId(productId);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/v1/products/${productId}/status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'PUBLISHED', reason: 'Publicação directa a partir do Project Hub' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Não foi possível publicar o produto. Verifique preço e entregável.');
+      }
+      setFeedback(`🚀 "${projectTitleLabel}" publicado com sucesso no Hotplace!`);
+      await loadData();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao publicar produto.');
+    } finally {
+      setPublishingProductId(null);
+    }
+  }
 
   async function loadData() {
     setIsLoading(true);
@@ -328,9 +371,41 @@ function AiStudioHubContent() {
 
       {/* 3. Os Meus Projetos do Estúdio (Com conversão 1-clique em Produto) */}
       <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="font-black text-base">2. Os Meus Projetos do Estúdio ({projects.length})</h2>
-          <span className="text-xs text-slate-500">Conversão idempotente sem duplicados</span>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-black text-base">2. Os Meus Projetos do Estúdio ({projects.length})</h2>
+            <span className="text-xs text-slate-500">Conversão idempotente sem duplicados</span>
+          </div>
+          <div
+            role="group"
+            aria-label="Modo de visualização dos projetos"
+            className="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-950 p-1 gap-1"
+          >
+            <button
+              type="button"
+              onClick={() => changeProjectsViewMode('MOSAIC')}
+              aria-pressed={projectsViewMode === 'MOSAIC'}
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${
+                projectsViewMode === 'MOSAIC'
+                  ? 'bg-orange-600 text-white'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              ⊞ Mosaico
+            </button>
+            <button
+              type="button"
+              onClick={() => changeProjectsViewMode('DETAILS')}
+              aria-pressed={projectsViewMode === 'DETAILS'}
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${
+                projectsViewMode === 'DETAILS'
+                  ? 'bg-orange-600 text-white'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              ☰ Linhas em Detalhes
+            </button>
+          </div>
         </div>
 
         {isLoading ? (
@@ -339,7 +414,7 @@ function AiStudioHubContent() {
           <p className="text-xs text-slate-500">
             Ainda não tem projetos no Project Hub. Crie o seu primeiro projeto acima.
           </p>
-        ) : (
+        ) : projectsViewMode === 'MOSAIC' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {projects.map((proj) => {
               const priceLabel =
@@ -392,6 +467,14 @@ function AiStudioHubContent() {
                       <>
                         <button
                           type="button"
+                          disabled={publishingProductId === proj.productId}
+                          onClick={() => void handlePublishLinkedProduct(proj.productId!, proj.title)}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition disabled:opacity-50"
+                        >
+                          {publishingProductId === proj.productId ? 'A publicar...' : '🚀 Publicar'}
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => openStudio(proj.productId!, mapModeToTab(proj.mode))}
                           className="px-3 py-1.5 rounded-lg border border-orange-300 dark:border-orange-800 text-orange-700 dark:text-orange-300 text-xs font-bold hover:bg-orange-50 dark:hover:bg-orange-950/30 transition"
                         >
@@ -400,6 +483,84 @@ function AiStudioHubContent() {
                         <Link
                           href={`/dashboard/products/${proj.productId}/edit`}
                           className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                        >
+                          Configurar
+                        </Link>
+                      </>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden">
+            {projects.map((proj) => {
+              const priceLabel =
+                proj.suggestedPriceMinor !== null
+                  ? `${(proj.suggestedPriceMinor / 100).toLocaleString('pt-AO')} ${proj.currency === 'AOA' ? 'Kz' : proj.currency}`
+                  : 'Sem preço definido (DRAFT)';
+
+              return (
+                <div
+                  key={proj.id}
+                  className="p-4 bg-slate-50/40 dark:bg-slate-950/40 hover:bg-slate-50 dark:hover:bg-slate-800/40 flex flex-col lg:flex-row lg:items-center justify-between gap-3 transition"
+                >
+                  <div className="space-y-1 min-w-0 flex-1">
+                    <div className="flex items-center flex-wrap gap-2">
+                      <h3 className="font-black text-sm text-slate-900 dark:text-white">{proj.title}</h3>
+                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                        {proj.activeStudios.join(' + ')}
+                      </span>
+                      <span
+                        className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${
+                          proj.productId
+                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                            : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
+                        }`}
+                      >
+                        {proj.productId ? '✓ Produto Associado' : proj.productionStatus}
+                      </span>
+                      <span className="text-xs font-bold text-orange-600 dark:text-orange-400">
+                        💰 {priceLabel}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-500 line-clamp-2">{proj.summary || proj.topic}</p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={promotingId === proj.id}
+                      onClick={() => handlePromoteProject(proj)}
+                      className="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-orange-600 hover:bg-slate-800 dark:hover:bg-orange-500 text-white text-xs font-bold transition disabled:opacity-50"
+                    >
+                      {promotingId === proj.id
+                        ? 'A processar...'
+                        : proj.productId
+                        ? '🔄 Sincronizar'
+                        : '🚀 Converter'}
+                    </button>
+                    {proj.productId && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={publishingProductId === proj.productId}
+                          onClick={() => void handlePublishLinkedProduct(proj.productId!, proj.title)}
+                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition disabled:opacity-50"
+                        >
+                          {publishingProductId === proj.productId ? 'A publicar...' : '🚀 Publicar'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openStudio(proj.productId!, mapModeToTab(proj.mode))}
+                          className="px-3 py-1.5 rounded-lg border border-orange-300 dark:border-orange-800 text-orange-700 dark:text-orange-300 text-xs font-bold transition"
+                        >
+                          Studio
+                        </button>
+                        <Link
+                          href={`/dashboard/products/${proj.productId}/edit`}
+                          className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold transition"
                         >
                           Configurar
                         </Link>

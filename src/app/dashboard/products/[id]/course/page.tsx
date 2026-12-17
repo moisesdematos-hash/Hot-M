@@ -59,6 +59,29 @@ export default function CreatorCourseEditorPage({
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [isAutoPopulating, setIsAutoPopulating] = useState(false);
+  const [isPublishingCourse, setIsPublishingCourse] = useState(false);
+
+  const handlePublishCourse = async () => {
+    setIsPublishingCourse(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const res = await fetch(`/api/v1/products/${productId}/status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'PUBLISHED', reason: 'Publicação directa no Gestor de Curso (LMS)' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Não foi possível publicar o curso. Verifique se já tem preço/oferta e aulas.');
+      }
+      setSuccess('🚀 Curso publicado com sucesso no Hotplace!');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao publicar curso.');
+    } finally {
+      setIsPublishingCourse(false);
+    }
+  };
 
   const handleAutoPopulateCourse = async () => {
     if (
@@ -323,6 +346,15 @@ export default function CreatorCourseEditorPage({
               👁️ Ver como Aluno
             </Link>
             <button
+              type="button"
+              disabled={isPublishingCourse}
+              onClick={() => void handlePublishCourse()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-black text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg shadow-sm disabled:opacity-50 transition"
+            >
+              <span>🚀</span>
+              <span>{isPublishingCourse ? 'A publicar...' : 'Publicar Curso'}</span>
+            </button>
+            <button
               onClick={() => setIsAddingModule(true)}
               className="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-blue-600 rounded-lg shadow-sm hover:bg-blue-700 transition-colors"
             >
@@ -416,6 +448,15 @@ export default function CreatorCourseEditorPage({
             <p className="text-sm text-slate-500 mt-1 max-w-md mx-auto">
               Comece adicionando módulos para estruturar as etapas de aprendizado dos seus alunos.
             </p>
+            <button
+              type="button"
+              disabled={isPublishingCourse}
+              onClick={() => void handlePublishCourse()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-black text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg shadow-sm disabled:opacity-50 transition"
+            >
+              <span>🚀</span>
+              <span>{isPublishingCourse ? 'A publicar...' : 'Publicar Curso'}</span>
+            </button>
             <button
               onClick={() => setIsAddingModule(true)}
               className="mt-4 px-4 py-2 text-sm font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700"

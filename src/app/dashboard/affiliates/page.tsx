@@ -76,8 +76,27 @@ export default function AffiliateDashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isJoining, setIsJoining] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [marketViewMode, setMarketViewMode] = useState<'MOSAIC' | 'DETAILS'>('MOSAIC');
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('hotm_affiliates_market_view_v1');
+      if (saved === 'MOSAIC' || saved === 'DETAILS') setMarketViewMode(saved);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const changeMarketViewMode = (mode: 'MOSAIC' | 'DETAILS') => {
+    setMarketViewMode(mode);
+    try {
+      window.localStorage.setItem('hotm_affiliates_market_view_v1', mode);
+    } catch {
+      // ignore
+    }
+  };
 
   // Producer program editor modal
   const [configProduct, setConfigProduct] = useState<CreatorProductAffiliateItem | null>(null);
@@ -476,13 +495,45 @@ export default function AffiliateDashboardPage() {
                 Escolha produtos de alta conversão, gere seu link /r/ e ganhe comissões automáticas por venda.
               </p>
             </div>
-            <input
-              type="text"
-              value={marketSearch}
-              onChange={(e) => setMarketSearch(e.target.value)}
-              placeholder="Pesquisar produto para divulgar..."
-              className="w-full sm:w-72 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-orange-500"
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                role="group"
+                aria-label="Modo de visualização da vitrine de afiliados"
+                className="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 p-1 gap-1"
+              >
+                <button
+                  type="button"
+                  onClick={() => changeMarketViewMode('MOSAIC')}
+                  aria-pressed={marketViewMode === 'MOSAIC'}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${
+                    marketViewMode === 'MOSAIC'
+                      ? 'bg-orange-600 text-white'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  ⊞ Mosaico
+                </button>
+                <button
+                  type="button"
+                  onClick={() => changeMarketViewMode('DETAILS')}
+                  aria-pressed={marketViewMode === 'DETAILS'}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${
+                    marketViewMode === 'DETAILS'
+                      ? 'bg-orange-600 text-white'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  ☰ Linhas em Detalhes
+                </button>
+              </div>
+              <input
+                type="text"
+                value={marketSearch}
+                onChange={(e) => setMarketSearch(e.target.value)}
+                placeholder="Pesquisar produto para divulgar..."
+                className="w-full sm:w-64 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-orange-500"
+              />
+            </div>
           </div>
 
           {isLoading ? (
@@ -491,7 +542,7 @@ export default function AffiliateDashboardPage() {
             <div className="py-20 text-center border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl text-sm text-slate-500">
               Nenhum infoproduto encontrado no mercado de afiliação.
             </div>
-          ) : (
+          ) : marketViewMode === 'MOSAIC' ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredMarketplace.map((prog) => {
                 const isAlreadyJoined = myLinks.some((l) => l.programId === prog.id);
@@ -602,6 +653,88 @@ export default function AffiliateDashboardPage() {
                           className="flex-1 rounded-xl bg-orange-600 py-2 text-xs font-black text-white hover:bg-orange-500 disabled:opacity-50 transition shadow-sm"
                         >
                           {isJoining === prog.id ? 'Gerando link...' : 'Afiliar-se Agora'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden">
+              {filteredMarketplace.map((prog) => {
+                const isAlreadyJoined = myLinks.some((l) => l.programId === prog.id);
+                const isOwnProduct = Boolean(
+                  currentUserId && prog.product?.creatorId === currentUserId
+                );
+                const priceNum = parseFloat(prog.product?.priceAmount || '0') || 0;
+                const estCommissionKz = Math.round((priceNum * prog.commissionPercentage) / 100);
+                const curLabel = prog.product?.currency === 'AOA' ? 'Kz' : prog.product?.currency || 'Kz';
+
+                return (
+                  <div
+                    key={prog.id}
+                    className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition"
+                  >
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center flex-wrap gap-2">
+                        <h3 className="font-black text-sm sm:text-base text-slate-900 dark:text-white">
+                          {prog.product?.title || 'Produto'}
+                        </h3>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-600 text-white">
+                          {prog.commissionPercentage}% Comissão
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                          Cookie {prog.cookieDurationDays}d
+                        </span>
+                      </div>
+                      {prog.product?.description && (
+                        <p className="text-xs text-slate-500 line-clamp-2">{prog.product.description}</p>
+                      )}
+                      <div className="flex flex-wrap items-center gap-4 pt-1 text-xs">
+                        <span className="text-slate-500">
+                          Preço: <strong className="text-slate-900 dark:text-white">{priceNum.toLocaleString('pt-AO', { minimumFractionDigits: 2 })} {curLabel}</strong>
+                        </span>
+                        <span className="text-emerald-600 dark:text-emerald-400 font-black">
+                          Ganha ~{estCommissionKz.toLocaleString('pt-AO')} {curLabel} / venda
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {prog.product?.slug && (
+                        <Link
+                          href={`/p/${prog.product.slug}`}
+                          target="_blank"
+                          className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:border-orange-400 transition"
+                        >
+                          Ver ↗
+                        </Link>
+                      )}
+                      {isOwnProduct ? (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('creator')}
+                          className="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300"
+                        >
+                          🏷️ Gerir Comissão
+                        </button>
+                      ) : isAlreadyJoined ? (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('links')}
+                          className="px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-xs font-bold text-emerald-700 dark:text-emerald-300"
+                        >
+                          ✓ Ver Meu Link
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => void handleJoinProgram(prog.id)}
+                          disabled={isJoining === prog.id}
+                          className="px-4 py-2 rounded-xl bg-orange-600 text-xs font-black text-white hover:bg-orange-500 disabled:opacity-50 transition shadow-sm"
+                        >
+                          {isJoining === prog.id ? 'Gerando...' : 'Afiliar-se Agora'}
                         </button>
                       )}
                     </div>

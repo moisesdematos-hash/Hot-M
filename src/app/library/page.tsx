@@ -41,6 +41,25 @@ export default function BuyerLibraryPage() {
   const [error, setError] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
   const [cancelingSubId, setCancelingSubId] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<'MOSAIC' | 'DETAILS'>('MOSAIC');
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem('hotm_library_view_mode_v1');
+      if (saved === 'MOSAIC' || saved === 'DETAILS') setViewMode(saved);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const changeViewMode = (mode: 'MOSAIC' | 'DETAILS') => {
+    setViewMode(mode);
+    try {
+      window.localStorage.setItem('hotm_library_view_mode_v1', mode);
+    } catch {
+      // ignore
+    }
+  };
 
   useEffect(() => {
     async function loadLibrary() {
@@ -118,12 +137,46 @@ export default function BuyerLibraryPage() {
             Seus infoprodutos e cursos adquiridos na plataforma HOT-M
           </p>
         </div>
-        <Link
-          href="/"
-          className="text-sm font-medium text-orange-600 hover:text-orange-700 transition"
-        >
-          Explorar mais produtos &rarr;
-        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          {entitlements.length > 0 && (
+            <div
+              role="group"
+              aria-label="Modo de visualização da biblioteca"
+              className="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 p-1 gap-1"
+            >
+              <button
+                type="button"
+                onClick={() => changeViewMode('MOSAIC')}
+                aria-pressed={viewMode === 'MOSAIC'}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${
+                  viewMode === 'MOSAIC'
+                    ? 'bg-orange-600 text-white'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                ⊞ Mosaico
+              </button>
+              <button
+                type="button"
+                onClick={() => changeViewMode('DETAILS')}
+                aria-pressed={viewMode === 'DETAILS'}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition ${
+                  viewMode === 'DETAILS'
+                    ? 'bg-orange-600 text-white'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                ☰ Linhas em Detalhes
+              </button>
+            </div>
+          )}
+          <Link
+            href="/"
+            className="text-sm font-medium text-orange-600 hover:text-orange-700 transition"
+          >
+            Explorar mais produtos &rarr;
+          </Link>
+        </div>
       </div>
 
       {error && (
@@ -152,7 +205,7 @@ export default function BuyerLibraryPage() {
             Ver catálogo de produtos
           </Link>
         </div>
-      ) : (
+      ) : viewMode === 'MOSAIC' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {entitlements.map((item) => (
             <div
@@ -201,6 +254,56 @@ export default function BuyerLibraryPage() {
                   <Link
                     href={`/library/courses/${item.product.id}`}
                     className="w-full inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 transition"
+                  >
+                    ▶ Acessar Aulas
+                  </Link>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden">
+          {entitlements.map((item) => (
+            <div
+              key={item.id}
+              className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-slate-50 dark:hover:bg-slate-800/40 transition"
+            >
+              <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-slate-800 to-slate-900 flex items-center justify-center text-2xl text-white shrink-0">
+                  {item.product.productType === 'COURSE' ? '🎓' : '📄'}
+                </div>
+                <div className="min-w-0 space-y-1 flex-1">
+                  <div className="flex items-center flex-wrap gap-2">
+                    <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white">
+                      {item.product.title}
+                    </h3>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300">
+                      {item.product.productType === 'COURSE' ? 'Curso Online' : 'Download Digital'}
+                    </span>
+                    <span className="text-[11px] text-slate-400">
+                      Adquirido em {new Date(item.grantedAt).toLocaleDateString('pt-AO')}
+                    </span>
+                  </div>
+                  {item.product.description && (
+                    <p className="text-xs text-slate-500 line-clamp-2">{item.product.description}</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="shrink-0">
+                {item.product.productType === 'DIGITAL_DOWNLOAD' ? (
+                  <button
+                    onClick={() => handleDownload(item.id)}
+                    disabled={downloadingId === item.id}
+                    className="px-4 py-2 rounded-lg bg-orange-600 text-xs font-bold text-white hover:bg-orange-700 disabled:opacity-50 transition"
+                  >
+                    {downloadingId === item.id ? 'Gerando link...' : '⬇ Baixar Arquivo'}
+                  </button>
+                ) : (
+                  <Link
+                    href={`/library/courses/${item.product.id}`}
+                    className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-blue-600 text-xs font-bold text-white hover:bg-blue-700 transition"
                   >
                     ▶ Acessar Aulas
                   </Link>
