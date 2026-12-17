@@ -105,9 +105,13 @@ function renderFormattedText(
   });
 }
 
+const IDLE_ORB_DELAY_MS = 2 * 60 * 1000; // 2 minutos sem uso
+
 export function HotmAssistantWidget() {
   const pathname = usePathname() || '/';
   const [isOpen, setIsOpen] = useState(false);
+  const [isMinimized, setIsMinimized] = useState(false);
+  const [isIdleOrb, setIsIdleOrb] = useState(false);
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isTyping, setIsTyping] = useState(false);
@@ -115,8 +119,32 @@ export function HotmAssistantWidget() {
   const [assistantMode, setAssistantMode] = useState<'HELP' | 'PREPARE' | 'EXECUTE'>('HELP');
   const [selectedAgent, setSelectedAgent] = useState<string>('AUTO');
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [collapsedIds, setCollapsedIds] = useState<string[]>([]);
   const [memoryHydrated, setMemoryHydrated] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const toggleMessageCollapsed = (id: string) => {
+    setCollapsedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  };
+
+  const handleCollapseOlder = () => {
+    // Mantém abertas apenas as últimas 2 mensagens (última troca), recolhendo todo o histórico anterior
+    if (messages.length <= 2) return;
+    setCollapsedIds(messages.slice(0, -2).map((m) => m.id));
+  };
+
+  const handleExpandAll = () => {
+    setCollapsedIds([]);
+  };
+
+  const buildPreviewSnippet = (text: string): string => {
+    const plain = text
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return plain.length > 62 ? `${plain.slice(0, 62)}…` : plain;
+  };
 
   const buildWelcomeMessage = (): ChatMessage => {
     const welcome = searchKnowledgeBase('');
@@ -151,28 +179,43 @@ export function HotmAssistantWidget() {
       setMessages(saved.messages);
       setAssistantMode(saved.assistantMode);
       setSelectedAgent(saved.selectedAgent);
+      setCollapsedIds(saved.collapsedMessageIds);
     } else {
       setMessages([buildWelcomeMessage()]);
+      setCollapsedIds([]);
     }
     setMemoryHydrated(true);
   }, []);
 
-  // Persistir automaticamente a conversa e preferências em localStorage
+  // Persistir automaticamente a conversa, preferências e mensagens recolhidas em localStorage
   useEffect(() => {
     if (!memoryHydrated || messages.length === 0) return;
     saveAssistantMemory({
       messages,
       assistantMode,
       selectedAgent,
+      collapsedMessageIds: collapsedIds,
     });
-  }, [messages, assistantMode, selectedAgent, memoryHydrated]);
+  }, [messages, assistantMode, selectedAgent, collapsedIds, memoryHydrated]);
+
+  // Após 2 minutos sem usar o assistente fechado, enrola-se suavemente num círculo flutuante na borda direita
+  useEffect(() => {
+    if (isOpen) {
+      setIsIdleOrb(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setIsIdleOrb(true);
+    }, IDLE_ORB_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [isOpen]);
 
   // Rolar para a última mensagem
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !isMinimized) {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages, isOpen, isTyping]);
+  }, [messages, isOpen, isMinimized, isTyping]);
 
   const handleSend = async (textToSend?: string) => {
     const query = (textToSend ?? input).trim();
@@ -297,26 +340,42 @@ export function HotmAssistantWidget() {
     clearAssistantMemory();
     setInput('');
     setConfirmingId(null);
+    setCollapsedIds([]);
     const fresh = [buildWelcomeMessage()];
     setMessages(fresh);
     saveAssistantMemory({
       messages: fresh,
       assistantMode,
       selectedAgent,
+      collapsedMessageIds: [],
     });
   };
 
   return (
     <>
-      {/* Botão Flutuante (Launcher) */}
+      {/* Botão Flutuante (Launcher — enrola-se em círculo após 2 min sem uso e desliza na borda direita) */}
       {!isOpen && (
         <button
-          onClick={() => setIsOpen(true)}
+          type="button"
+          onClick={() => {
+            setIsIdleOrb(false);
+            setIsOpen(true);
+            setIsMinimized(false);
+          }}
           style={{ bottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))' }}
-          className="fixed right-4 z-40 group flex items-center gap-2.5 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white px-4 py-3 rounded-full shadow-2xl hover:shadow-orange-600/30 transition duration-300 transform hover:scale-105 active:scale-95 print:hidden"
-          title="Assistente HOT-M (IA Online com fallback offline)"
+          className={`fixed z-40 group flex items-center bg-gradient-to-br from-orange-600 via-orange-500 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white rounded-full shadow-2xl transition-all duration-1000 ease-in-out active:scale-95 print:hidden ${
+            isIdleOrb
+              ? 'right-1.5 w-[52px] h-[52px] p-0 justify-center gap-0 ring-2 ring-orange-300/70 shadow-[0_0_24px_rgba(234,88,12,0.55)] hotm-assistant-orb-glide'
+              : 'right-4 px-4 py-3 gap-2.5 hover:shadow-orange-600/30 hover:scale-105'
+          }`}
+          title="Assistente HOT-M (clique para abrir)"
+          aria-label="Abrir Assistente HOT-M"
         >
-          <span className="relative flex h-3 w-3">
+          <span
+            className={`flex h-3 w-3 shrink-0 transition-all duration-700 ${
+              isIdleOrb ? 'absolute -top-0.5 -right-0.5' : 'relative'
+            }`}
+          >
             <span
               className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
                 isOnline ? 'bg-emerald-300' : 'bg-amber-200'
@@ -329,22 +388,85 @@ export function HotmAssistantWidget() {
             />
           </span>
 
-          <span className="text-xl">💬</span>
-          <span className="text-xs font-black tracking-wide pr-1 hidden sm:inline-block">
+          <span
+            className={`text-xl leading-none shrink-0 inline-flex items-center justify-center ${
+              isIdleOrb ? 'hotm-assistant-orb-roll' : ''
+            }`}
+          >
+            💬
+          </span>
+
+          <span
+            className={`text-xs font-black tracking-wide whitespace-nowrap overflow-hidden transition-all duration-700 ease-in-out hidden sm:inline-block ${
+              isIdleOrb ? 'max-w-0 opacity-0 pr-0' : 'max-w-[160px] opacity-100 pr-1'
+            }`}
+          >
             Assistente HOT-M
           </span>
+
           <span
-            className={`px-2 py-0.5 rounded-md text-[9px] font-black uppercase ${
+            className={`rounded-md text-[9px] font-black uppercase whitespace-nowrap overflow-hidden transition-all duration-700 ease-in-out ${
               isOnline ? 'bg-emerald-400 text-emerald-950' : 'bg-white/20 text-white'
-            }`}
+            } ${isIdleOrb ? 'max-w-0 opacity-0 px-0 py-0' : 'max-w-[90px] opacity-100 px-2 py-0.5'}`}
           >
             {isOnline ? '✨ IA Online' : '⚡ Offline'}
           </span>
         </button>
       )}
 
+      {/* Barra Compacta Minimizada */}
+      {isOpen && isMinimized && (
+        <div
+          style={{ bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}
+          className="fixed right-3 left-3 sm:left-auto sm:right-4 z-50 w-auto sm:w-[350px] max-w-[calc(100vw-1.5rem)] bg-gradient-to-r from-orange-600 via-orange-500 to-amber-600 border border-orange-400/50 rounded-2xl shadow-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-white animate-fadeIn print:hidden"
+        >
+          <button
+            type="button"
+            onClick={() => setIsMinimized(false)}
+            className="flex items-center gap-2.5 text-left min-w-0 flex-1"
+            title="Restaurar janela do Assistente HOT-M"
+          >
+            <span className="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center text-base shrink-0">
+              {isOnline ? '✨' : '⚡'}
+            </span>
+            <div className="min-w-0">
+              <div className="font-extrabold text-xs text-white truncate">Assistente HOT-M</div>
+              <div className="text-[10px] text-orange-100 truncate">
+                {isTyping
+                  ? 'A responder…'
+                  : `${messages.length} ${messages.length === 1 ? 'mensagem' : 'mensagens'} · Clique para abrir`}
+              </div>
+            </div>
+          </button>
+
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsMinimized(false)}
+              className="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/30 flex items-center justify-center text-xs font-black transition"
+              title="Restaurar Assistente"
+              aria-label="Restaurar assistente"
+            >
+              ▢
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsMinimized(false);
+                setIsOpen(false);
+              }}
+              className="w-8 h-8 rounded-lg hover:bg-white/20 flex items-center justify-center text-sm font-bold transition"
+              title="Fechar"
+              aria-label="Fechar assistente"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Janela do Chat Drawer / Modal */}
-      {isOpen && (
+      {isOpen && !isMinimized && (
         <div
           style={{ bottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}
           className="fixed right-3 left-3 sm:left-auto sm:right-4 z-50 w-auto sm:w-[430px] max-w-[calc(100vw-1.5rem)] h-[610px] max-h-[85vh] bg-slate-900 border border-slate-700/80 rounded-3xl shadow-2xl flex flex-col overflow-hidden text-white animate-fadeIn print:hidden"
@@ -377,20 +499,32 @@ export function HotmAssistantWidget() {
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 text-white">
+            <div className="flex items-center gap-1 text-white">
               <button
                 type="button"
                 onClick={handleClearHistory}
-                className="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-red-600/90 flex items-center gap-1 text-[11px] font-bold transition"
+                className="px-2 py-1.5 rounded-lg bg-white/15 hover:bg-red-600/90 flex items-center gap-1 text-[11px] font-bold transition"
                 title="Apagar conversa e limpar memória"
                 aria-label="Apagar conversa"
               >
                 <span>🗑️</span>
-                <span>Apagar</span>
+                <span className="hidden sm:inline">Apagar</span>
               </button>
               <button
                 type="button"
-                onClick={() => setIsOpen(false)}
+                onClick={() => setIsMinimized(true)}
+                className="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/30 flex items-center justify-center text-sm font-black transition"
+                title="Minimizar assistente"
+                aria-label="Minimizar assistente"
+              >
+                —
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMinimized(false);
+                  setIsOpen(false);
+                }}
                 className="w-8 h-8 rounded-lg hover:bg-white/20 flex items-center justify-center text-sm font-bold transition"
                 title="Fechar"
                 aria-label="Fechar assistente"
@@ -488,9 +622,73 @@ export function HotmAssistantWidget() {
             </button>
           </div>
 
+          {/* Barra de controlo de colapso (aparece quando há histórico) */}
+          {messages.length > 2 && (
+            <div className="bg-slate-900/90 border-b border-slate-800/80 px-3 py-1.5 flex items-center justify-between text-[10px] shrink-0">
+              <span className="text-slate-400">
+                {collapsedIds.length > 0
+                  ? `${collapsedIds.length} ${collapsedIds.length === 1 ? 'mensagem recolhida' : 'mensagens recolhidas'}`
+                  : `${messages.length} mensagens na memória`}
+              </span>
+              <div className="flex items-center gap-1.5">
+                {collapsedIds.length < messages.length - 2 && (
+                  <button
+                    type="button"
+                    onClick={handleCollapseOlder}
+                    className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold transition"
+                    title="Recolher mensagens anteriores e manter apenas a conversa actual"
+                  >
+                    ▾ Recolher anteriores
+                  </button>
+                )}
+                {collapsedIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleExpandAll}
+                    className="px-2 py-0.5 rounded bg-orange-600/20 hover:bg-orange-600/40 text-orange-300 font-semibold transition"
+                    title="Expandir todas as mensagens"
+                  >
+                    ▸ Expandir tudo
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Área de Mensagens (Scrollable) */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs leading-relaxed">
-            {messages.map((msg) => (
+          <div className="flex-1 overflow-y-auto p-4 space-y-3 text-xs leading-relaxed">
+            {messages.map((msg) => {
+              const isCollapsed = collapsedIds.includes(msg.id);
+
+              if (isCollapsed) {
+                return (
+                  <div
+                    key={msg.id}
+                    className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleMessageCollapsed(msg.id)}
+                      className={`max-w-[90%] rounded-xl px-3 py-1.5 flex items-center gap-2 text-left text-[11px] transition border ${
+                        msg.sender === 'user'
+                          ? 'bg-orange-950/60 hover:bg-orange-900/70 text-orange-200 border-orange-500/30'
+                          : 'bg-slate-800/60 hover:bg-slate-800 text-slate-300 border-slate-700/60'
+                      }`}
+                      title="Clique para expandir esta mensagem"
+                      aria-expanded={false}
+                    >
+                      <span className="shrink-0 text-[10px] opacity-80">▸</span>
+                      <span className="shrink-0 font-bold text-[10px] opacity-80">
+                        {msg.sender === 'user' ? 'Você:' : 'IA:'}
+                      </span>
+                      <span className="truncate">{buildPreviewSnippet(msg.text)}</span>
+                      <span className="shrink-0 text-[9px] opacity-60 ml-auto">{msg.timestamp}</span>
+                    </button>
+                  </div>
+                );
+              }
+
+              return (
               <div
                 key={msg.id}
                 className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}
@@ -502,6 +700,22 @@ export function HotmAssistantWidget() {
                       : 'bg-slate-800/90 text-slate-100 border border-slate-700/60 rounded-bl-xs'
                   }`}
                 >
+                  {/* Cabeçalho discreto da bolha com botão Recolher */}
+                  <div className="flex items-center justify-between gap-2 pb-0.5 border-b border-white/10 text-[10px]">
+                    <span className="font-bold opacity-80">
+                      {msg.sender === 'user' ? 'Você' : 'Assistente HOT-M'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => toggleMessageCollapsed(msg.id)}
+                      className="px-1.5 py-0.5 rounded hover:bg-black/20 opacity-75 hover:opacity-100 transition font-semibold"
+                      title="Recolher esta mensagem"
+                      aria-expanded={true}
+                    >
+                      ▾ Recolher
+                    </button>
+                  </div>
+
                   {/* Texto da Mensagem com módulos, botões e rotas clicáveis */}
                   <div className="space-y-1">
                     {renderFormattedText(msg.text, msg.sender === 'assistant', () => setIsOpen(false))}
@@ -653,7 +867,8 @@ export function HotmAssistantWidget() {
                   )}
                 </span>
               </div>
-            ))}
+              );
+            })}
 
             {isTyping && (
               <div className="flex items-center gap-1.5 p-3 rounded-2xl bg-slate-800/60 border border-slate-700/60 max-w-[145px]">

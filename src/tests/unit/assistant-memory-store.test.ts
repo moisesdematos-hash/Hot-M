@@ -82,9 +82,29 @@ describe('Assistant Persistent Memory Store', () => {
     expect(clearAssistantMemory(null)).toBe(false);
   });
 
-  it('5. resolveHotmMentionHref remove crases (backticks) e pontuação final para nunca gerar 404 (%60)', () => {
+  it('5. resolveHotmMentionHref remove crases (backticks), mapeia rotas alucinadas (/dashboard/lms) e bloqueia 404', () => {
     expect(resolveHotmMentionHref('`/dashboard/ai-studio`')).toBe('/dashboard/ai-studio');
     expect(resolveHotmMentionHref('**`/dashboard/billing`**')).toBe('/dashboard/billing');
     expect(resolveHotmMentionHref('(/dashboard/agents).')).toBe('/dashboard/agents');
+    expect(resolveHotmMentionHref('/dashboard/lms')).toBe('/library');
+    expect(resolveHotmMentionHref('/dashboard/credits')).toBe('/dashboard/billing');
+    expect(resolveHotmMentionHref('/dashboard/withdrawals')).toBe('/dashboard/finance/withdraw');
+    expect(resolveHotmMentionHref('/dashboard/rota-que-nao-existe')).toBeNull();
+  });
+
+  it('6. Persiste e limpa collapsedMessageIds (ignorando IDs que já não existem nas mensagens)', () => {
+    const storage = new MemoryStorage();
+    saveAssistantMemory(
+      {
+        messages: [makeMsg(1), makeMsg(2), makeMsg(3)],
+        assistantMode: 'HELP',
+        selectedAgent: 'AUTO',
+        collapsedMessageIds: ['msg-1', 'msg-inexistente'],
+      },
+      storage
+    );
+
+    const loaded = loadAssistantMemory(storage);
+    expect(loaded?.collapsedMessageIds).toEqual(['msg-1']);
   });
 });

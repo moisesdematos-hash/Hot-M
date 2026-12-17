@@ -29,6 +29,7 @@ export interface AssistantMemorySnapshot {
   messages: PersistedChatMessage[];
   assistantMode: AssistantMemoryMode;
   selectedAgent: string;
+  collapsedMessageIds: string[];
   updatedAt: number;
 }
 
@@ -83,11 +84,17 @@ export function loadAssistantMemory(customStorage?: StorageLike | null): Assista
     const validMessages = parsed.messages.filter(isValidMessage).slice(-ASSISTANT_MEMORY_MAX_MESSAGES);
     if (validMessages.length === 0) return null;
 
+    const validIdSet = new Set(validMessages.map((m) => m.id));
+    const collapsedMessageIds = Array.isArray(parsed.collapsedMessageIds)
+      ? parsed.collapsedMessageIds.filter((id): id is string => typeof id === 'string' && validIdSet.has(id))
+      : [];
+
     return {
       version: 1,
       messages: validMessages,
       assistantMode: isValidMode(parsed.assistantMode) ? parsed.assistantMode : 'HELP',
       selectedAgent: typeof parsed.selectedAgent === 'string' && parsed.selectedAgent.trim() ? parsed.selectedAgent : 'AUTO',
+      collapsedMessageIds,
       updatedAt: typeof parsed.updatedAt === 'number' && Number.isFinite(parsed.updatedAt) ? parsed.updatedAt : Date.now(),
     };
   } catch {
@@ -100,6 +107,7 @@ export function saveAssistantMemory(
     messages: PersistedChatMessage[];
     assistantMode: AssistantMemoryMode;
     selectedAgent: string;
+    collapsedMessageIds?: string[];
   },
   customStorage?: StorageLike | null
 ): boolean {
@@ -107,11 +115,17 @@ export function saveAssistantMemory(
   if (!storage) return false;
 
   const trimmedMessages = params.messages.filter(isValidMessage).slice(-ASSISTANT_MEMORY_MAX_MESSAGES);
+  const validIdSet = new Set(trimmedMessages.map((m) => m.id));
+  const collapsedMessageIds = Array.isArray(params.collapsedMessageIds)
+    ? params.collapsedMessageIds.filter((id) => validIdSet.has(id))
+    : [];
+
   const snapshot: AssistantMemorySnapshot = {
     version: 1,
     messages: trimmedMessages,
     assistantMode: isValidMode(params.assistantMode) ? params.assistantMode : 'HELP',
     selectedAgent: params.selectedAgent || 'AUTO',
+    collapsedMessageIds,
     updatedAt: Date.now(),
   };
 

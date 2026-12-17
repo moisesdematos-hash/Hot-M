@@ -14,10 +14,11 @@ export default function NewProductPage() {
   const [productType, setProductType] = useState<ProductType>('DIGITAL_DOWNLOAD');
   const [coverImageUrl, setCoverImageUrl] = useState('');
   const [assetFileUrl, setAssetFileUrl] = useState('');
+  const [priceAoa, setPriceAoa] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const createProduct = async (openAiStudioAfter: boolean) => {
+  const createProduct = async (action: 'DRAFT' | 'AI_STUDIO' | 'PUBLISH') => {
     setError(null);
     setIsLoading(true);
 
@@ -40,14 +41,56 @@ export default function NewProductPage() {
         throw new Error(data.error || 'Falha ao criar produto');
       }
 
-      if (openAiStudioAfter && data.product?.id) {
+      const createdId = data.product?.id as string | undefined;
+
+      // Criar oferta AOA automaticamente se o utilizador informou um preço (0 = gratuito)
+      const trimmedPrice = priceAoa.trim();
+      if (createdId && trimmedPrice !== '') {
+        const numericPrice = Number(trimmedPrice.replace(',', '.'));
+        if (Number.isFinite(numericPrice) && numericPrice >= 0) {
+          const offerRes = await fetch('/api/v1/pricing/offers', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              productId: createdId,
+              name: numericPrice === 0 ? 'Acesso Gratuito' : 'Oferta Principal',
+              isDefault: true,
+              prices: [{ currency: 'AOA', amountMinor: Math.round(numericPrice * 100) }],
+            }),
+          });
+          if (!offerRes.ok && action === 'PUBLISH') {
+            const offerErr = await offerRes.json().catch(() => ({}));
+            throw new Error(offerErr.error || 'Produto guardado como Rascunho, mas falhou ao registar o preço.');
+          }
+        }
+      }
+
+      if (action === 'PUBLISH' && createdId) {
+        const pubRes = await fetch(`/api/v1/products/${createdId}/status`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'PUBLISHED', reason: 'Publicação directa na criação' }),
+        });
+        const pubData = await pubRes.json().catch(() => ({}));
+        if (!pubRes.ok) {
+          throw new Error(
+            pubData.error ||
+              'Produto guardado como Rascunho (DRAFT). Complete os requisitos (preço e ficheiro/aulas) em Meus Produtos para publicar.'
+          );
+        }
+        router.push('/dashboard/products');
+        router.refresh();
+        return;
+      }
+
+      if (action === 'AI_STUDIO' && createdId) {
         const defaultTab =
           productType === 'COURSE'
             ? 'WHITEBOARD'
             : productType === 'AI_AGENT' || productType === 'SAAS' || productType === 'WEBSITE'
             ? 'TEMPLATES_AGENTS'
             : 'EBOOK';
-        router.push(`/dashboard/products/${data.product.id}/ai-studio?tab=${defaultTab}`);
+        router.push(`/dashboard/products/${createdId}/ai-studio?tab=${defaultTab}`);
       } else {
         router.push('/dashboard/products');
       }
@@ -61,11 +104,11 @@ export default function NewProductPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await createProduct(false);
+    await createProduct('DRAFT');
   };
 
   return (
-    <div className="max-w-2xl mx-auto p-6 space-y-6">
+    <div className="max-w-2xl mx-auto p-6 pb-24 space-y-6">
       <div className="border-b border-slate-200 dark:border-slate-800 pb-4">
         <Link href="/dashboard/products" className="text-xs text-orange-600 hover:underline mb-2 inline-block">
           ← Voltar para Meus Produtos
@@ -197,23 +240,55 @@ export default function NewProductPage() {
           </div>
         )}
 
-        <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <label className="block text-sm font-medium" htmlFor="priceAoa">
+            Preço Principal em Kwanzas (AOA) <span className="text-xs text-slate-500">(opcional para rascunho; obrigatório para publicar já)</span>
+          </label>
+          <input
+            id="priceAoa"
+            type="number"
+            min="0"
+            step="1"
+            value={priceAoa}
+            onChange={(e) => setPriceAoa(e.target.value)}
+            className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
+            placeholder="Ex: 15000 (ou 0 para Isca Gratuita)"
+          />
+        </div>
+
+        <div className="pt-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
           <button
             type="button"
             disabled={isLoading || !title.trim()}
-            onClick={() => void createProduct(true)}
+            onClick={() => void createProduct('AI_STUDIO')}
             className="w-full rounded-lg bg-slate-950 hover:bg-slate-900 px-4 py-2.5 text-sm font-black text-white focus:outline-none focus:ring-2 focus:ring-orange-500 disabled:opacity-50 transition"
           >
-            {isLoading ? 'A criar...' : '✨ Guardar e Abrir no Estúdio IA'}
+            {isLoading ? 'A criar...' : '✨ Guardar e Estúdio IA'}
           </button>
           <button
             type="submit"
-            disabled={isLoading}
+            disabled={isLoading || !title.trim()}
             className="w-full rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 focus:outline-none focus:ring-2 focus:ring-orange-500 disabled:opacity-50 transition"
           >
-            {isLoading ? 'Salvando Produto...' : 'Salvar como Rascunho (DRAFT)'}
+            {isLoading ? 'Salvando...' : 'Salvar Rascunho'}
+          </button>
+          <button
+            type="button"
+            disabled={isLoading || !title.trim()}
+            onClick={() => void createProduct('PUBLISH')}
+            className="w-full rounded-lg bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-sm font-black text-white focus:outline-none focus:ring-2 focus:ring-emerald-400 disabled:opacity-50 transition shadow-md"
+          >
+            {isLoading ? 'A publicar...' : '🚀 Publicar Agora'}
           </button>
         </div>
+
+        <p className="text-xs text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2">
+          ℹ️ Para usar <strong>🚀 Publicar Agora</strong>, preencha o <strong>Preço (AOA)</strong> e o ficheiro/link de entrega. Também pode guardar como rascunho e publicar depois em{' '}
+          <Link href="/dashboard/products" className="text-orange-600 font-semibold hover:underline">
+            Meus Produtos
+          </Link>
+          .
+        </p>
       </form>
     </div>
   );

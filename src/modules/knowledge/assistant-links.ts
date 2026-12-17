@@ -92,20 +92,56 @@ const MODULE_RULES: Array<{ pattern: RegExp; href: string; label: string }> = [
   },
 ];
 
-const SAFE_STATIC_ROUTE_PREFIXES = [
-  '/dashboard',
+/**
+ * Allowlist estrita de rotas reais existentes no Next.js App Router do HOT-M.
+ * Nenhuma rota inventada pela IA (ex.: `/dashboard/lms`) pode virar link 404.
+ */
+const VALID_STATIC_ROUTES = new Set<string>([
+  '/',
   '/marketplace',
   '/hotplace',
   '/library',
-  '/auth',
+  '/offline',
+  '/auth/login',
+  '/auth/signup',
+  '/auth/recover',
   '/terms',
   '/privacy',
   '/refund-policy',
+  '/dashboard',
+  '/dashboard/admin',
+  '/dashboard/affiliates',
+  '/dashboard/agents',
+  '/dashboard/ai-studio',
+  '/dashboard/analytics',
+  '/dashboard/billing',
+  '/dashboard/developer',
+  '/dashboard/finance',
+  '/dashboard/finance/exchange-rates',
+  '/dashboard/finance/withdraw',
+  '/dashboard/leaderboard',
+  '/dashboard/notifications',
+  '/dashboard/products',
+  '/dashboard/products/new',
+  '/dashboard/profile',
+  '/dashboard/recovery',
+  '/dashboard/support',
+]);
+
+const HALLUCINATED_ROUTE_ALIASES: Array<{ pattern: RegExp; target: string }> = [
+  { pattern: /^\/dashboard\/(lms|courses?|library|members|alunos?)/i, target: '/library' },
+  { pattern: /^\/dashboard\/(credits?|plans?|pricing|subscriptions?|assinaturas?)/i, target: '/dashboard/billing' },
+  { pattern: /^\/dashboard\/(withdraw(als?)?|payouts?|saques?)/i, target: '/dashboard/finance/withdraw' },
+  { pattern: /^\/dashboard\/(wallet|carteira|sales|orders|vendas|pedidos|revenue|ledger|extrato)/i, target: '/dashboard/finance' },
+  { pattern: /^\/dashboard\/(ebooks?|whiteboard|studio|templates?|avatars?|marketing)/i, target: '/dashboard/ai-studio' },
+  { pattern: /^\/dashboard\/(sponsor|boost|ads|coupons?|cupons?|funnel|funil|pixels?|webhooks?|sales-pages?)/i, target: '/dashboard/products' },
+  { pattern: /^\/dashboard\/(settings?|config|account|conta)/i, target: '/dashboard/profile' },
+  { pattern: /^\/dashboard\/(agent-gateway|api|mcp)/i, target: '/dashboard/developer' },
 ];
 
 /**
  * Converte uma rota (ex: `/dashboard/agents` ou `/dashboard/products/[id]/sponsor`)
- * ou nome de botão/módulo (ex: `Super Agente CEO`, `Saque Express 24h`) em um href seguro.
+ * ou nome de botão/módulo (ex: `Super Agente CEO`, `Saque Express 24h`) em um href seguro (ZERO 404).
  */
 export function resolveHotmMentionHref(rawText: string): string | null {
   const cleaned = rawText
@@ -117,8 +153,9 @@ export function resolveHotmMentionHref(rawText: string): string | null {
 
   // 1. Rota explícita começando com "/"
   if (cleaned.startsWith('/')) {
-    const safeRoute = cleaned.replace(/[^A-Za-z0-9/_[\]-]+$/g, '');
-    if (!safeRoute || !/^\/[A-Za-z0-9/_[\]-]*$/.test(safeRoute)) return null;
+    const [rawPath] = cleaned.split(/[?#]/);
+    const safeRoute = (rawPath || '').replace(/[^A-Za-z0-9/_[\]-]+$/g, '').replace(/\/+$/, '') || '/';
+    if (!/^\/[A-Za-z0-9/_[\]-]*$/.test(safeRoute)) return null;
 
     // Nunca transformar rotas de API ou placeholders dinâmicos em link quebrado (404)
     if (safeRoute.startsWith('/api/')) {
@@ -127,13 +164,20 @@ export function resolveHotmMentionHref(rawText: string): string | null {
     if (safeRoute.includes('[')) {
       if (safeRoute.includes('ai-studio')) return '/dashboard/ai-studio';
       if (safeRoute.startsWith('/dashboard/products')) return '/dashboard/products';
+      if (safeRoute.startsWith('/dashboard/support')) return '/dashboard/support';
       if (safeRoute.startsWith('/p/')) return '/marketplace';
       if (safeRoute.startsWith('/library')) return '/library';
       return '/dashboard';
     }
-    if (SAFE_STATIC_ROUTE_PREFIXES.some((prefix) => safeRoute === prefix || safeRoute.startsWith(`${prefix}/`))) {
+    if (VALID_STATIC_ROUTES.has(safeRoute)) {
       return safeRoute;
     }
+    for (const alias of HALLUCINATED_ROUTE_ALIASES) {
+      if (alias.pattern.test(safeRoute)) {
+        return alias.target;
+      }
+    }
+    // Rota desconhecida não existente no App Router -> nunca gerar link 404!
     return null;
   }
 
