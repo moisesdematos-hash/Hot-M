@@ -125,6 +125,53 @@ export default function EditProductPage() {
     }
   }
 
+  async function handleSaveAndPublish() {
+    setIsSaving(true);
+    setIsChangingStatus(true);
+    setError(null);
+    setSuccess(null);
+
+    try {
+      const saveRes = await fetch(`/api/v1/products/${productId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: title.trim(),
+          description: description.trim(),
+          coverImageUrl: coverImageUrl.trim(),
+          assetFileUrl: assetFileUrl.trim(),
+        }),
+      });
+      const saveData = await saveRes.json();
+      if (!saveRes.ok) throw new Error(saveData.error || 'Falha ao salvar alterações');
+      setProduct(saveData.product);
+
+      if (saveData.product?.status !== 'PUBLISHED') {
+        const pubRes = await fetch(`/api/v1/products/${productId}/status`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'PUBLISHED' }),
+        });
+        const pubData = await pubRes.json();
+        if (!pubRes.ok) {
+          throw new Error(
+            pubData.error ||
+              'Alterações salvas, mas não foi possível publicar (verifique preço e entrega).'
+          );
+        }
+        setProduct((prev) => (prev ? { ...prev, status: 'PUBLISHED' } : prev));
+        setSuccess('🚀 Produto salvo e publicado com sucesso no Hotplace!');
+      } else {
+        setSuccess('🚀 Alterações salvas e publicação actualizada no Hotplace!');
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao publicar produto');
+    } finally {
+      setIsSaving(false);
+      setIsChangingStatus(false);
+    }
+  }
+
   async function handleCreateOffer(e: React.FormEvent) {
     e.preventDefault();
     setIsCreatingOffer(true);
@@ -305,14 +352,18 @@ export default function EditProductPage() {
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          {product.status !== 'PUBLISHED' && product.status !== 'ARCHIVED' && (
+          {product.status !== 'ARCHIVED' && (
             <button
               type="button"
-              disabled={isChangingStatus || isDeleting}
-              onClick={() => handleTransitionStatus('PUBLISHED')}
-              className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow transition disabled:opacity-50"
+              disabled={isSaving || isChangingStatus || isDeleting}
+              onClick={handleSaveAndPublish}
+              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-black shadow transition disabled:opacity-50"
             >
-              🚀 Publicar Agora
+              {isChangingStatus
+                ? '⏳ A publicar...'
+                : product.status === 'PUBLISHED'
+                ? '🚀 Publicar Alterações'
+                : '🚀 Publicar Agora'}
             </button>
           )}
           {product.status === 'DRAFT' && (
@@ -435,13 +486,29 @@ export default function EditProductPage() {
           </div>
         </div>
 
-        <button
-          type="submit"
-          disabled={isSaving}
-          className="px-6 py-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold shadow transition disabled:opacity-50"
-        >
-          {isSaving ? 'Salvando...' : '💾 Salvar Alterações do Produto'}
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="submit"
+            disabled={isSaving || isChangingStatus}
+            className="px-6 py-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-bold shadow transition disabled:opacity-50"
+          >
+            {isSaving ? 'Salvando...' : '💾 Salvar Alterações do Produto'}
+          </button>
+          {product.status !== 'ARCHIVED' && (
+            <button
+              type="button"
+              disabled={isSaving || isChangingStatus || isDeleting}
+              onClick={handleSaveAndPublish}
+              className="px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-sm font-black shadow transition disabled:opacity-50"
+            >
+              {isChangingStatus
+                ? '⏳ A publicar...'
+                : product.status === 'PUBLISHED'
+                ? '🚀 Publicar Alterações'
+                : '🚀 Publicar'}
+            </button>
+          )}
+        </div>
       </form>
 
       {/* Section 3: Pricing & Offers */}
