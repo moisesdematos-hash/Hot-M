@@ -54,6 +54,7 @@ export default function HotplaceMarketplacePage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [showPageSizeMenu, setShowPageSizeMenu] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<MarketplaceProduct | null>(null);
+  const [detailModalTab, setDetailModalTab] = useState<'OVERVIEW' | 'INCLUDES' | 'SPECS' | 'GUARANTEE'>('OVERVIEW');
   const [isProcessingCheckout, setIsProcessingCheckout] = useState<string | null>(null);
   const [freeClaimUpsell, setFreeClaimUpsell] = useState<{
     message: string;
@@ -424,84 +425,194 @@ export default function HotplaceMarketplacePage() {
             </button>
           </div>
         ) : viewMode === 'DETAILS' ? (
+          /* Vista em Detalhes estilo Amazon / AliExpress / Alibaba */
           <div className="space-y-4">
-            {paginatedProducts.map((item) => (
-              <div
-                key={item.id}
-                className={`rounded-2xl border ${item.isSponsored ? 'border-amber-400 ring-1 ring-amber-400/40' : 'border-slate-200 dark:border-slate-800'} bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm hover:shadow-md transition flex flex-col md:flex-row gap-5 items-start md:items-center`}
-              >
-                <div className="relative w-full md:w-56 h-36 rounded-xl overflow-hidden bg-gradient-to-br from-slate-800 via-slate-900 to-indigo-950 shrink-0 flex items-center justify-center">
-                  <span className="text-4xl opacity-80 select-none">
-                    {item.isSaas ? '🚀' : item.productType === 'COURSE' ? '🎓' : '📘'}
-                  </span>
-                  <HotplaceMediaPreview
-                    coverImageUrl={item.coverImageUrl}
-                    previewVideoUrl={item.previewVideoUrl}
-                    alt={item.title}
-                    maxPreviewSeconds={8}
-                    className="absolute inset-0 w-full h-full object-cover"
-                  />
-                  <div className="absolute top-2 left-2 flex items-center gap-1">
-                    {item.rank && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950">
-                        #{item.rank}
+            {paginatedProducts.map((item) => {
+              const starCount = Math.max(1, Math.min(5, Math.round(Number(item.rating) || 5)));
+              return (
+                <div
+                  key={item.id}
+                  className={`rounded-2xl border ${
+                    item.isSponsored
+                      ? 'border-amber-400 ring-1 ring-amber-400/50'
+                      : 'border-slate-200 dark:border-slate-800'
+                  } bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-sm hover:shadow-xl hover:border-orange-400/60 transition flex flex-col lg:flex-row gap-5`}
+                >
+                  {/* Coluna 1: Media Grande + Selos estilo Amazon Choice / Mais Vendido */}
+                  <div className="relative w-full lg:w-64 h-48 rounded-2xl overflow-hidden bg-gradient-to-br from-slate-800 via-slate-900 to-indigo-950 shrink-0 flex items-center justify-center border border-slate-200/70 dark:border-slate-800">
+                    <span className="text-4xl opacity-80 select-none">
+                      {item.isSaas ? '🚀' : item.productType === 'COURSE' ? '🎓' : '📘'}
+                    </span>
+                    <HotplaceMediaPreview
+                      coverImageUrl={item.coverImageUrl}
+                      previewVideoUrl={item.previewVideoUrl}
+                      alt={item.title}
+                      maxPreviewSeconds={8}
+                      className="absolute inset-0 w-full h-full object-cover"
+                    />
+                    <div className="absolute top-2.5 left-2.5 z-10 flex items-center gap-1 flex-wrap">
+                      {item.isSponsored ? (
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-amber-400 text-slate-950 shadow">
+                          ⭐ PATROCINADO
+                        </span>
+                      ) : item.rank && item.rank <= 3 ? (
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-orange-600 text-white shadow">
+                          🏆 #{item.rank} Mais Vendido
+                        </span>
+                      ) : item.rank ? (
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-slate-950/85 text-amber-300">
+                          #{item.rank}
+                        </span>
+                      ) : null}
+                      <span className="px-2 py-0.5 rounded-md text-[10px] font-black bg-black/75 text-orange-400">
+                        🔥 {item.temperature}°
+                      </span>
+                    </div>
+                    {item.isFree && (
+                      <span className="absolute bottom-2.5 left-2.5 z-10 px-2.5 py-0.5 rounded-md text-[10px] font-black bg-emerald-600 text-white shadow">
+                        🎁 GRÁTIS (0 Kz)
                       </span>
                     )}
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-black/75 text-orange-400">
-                      🔥 {item.temperature}°
-                    </span>
                   </div>
-                </div>
 
-                <div className="flex-1 space-y-2">
-                  <div className="flex items-center gap-2 flex-wrap text-[11px] font-bold">
-                    <span className="px-2 py-0.5 rounded-full bg-orange-100 dark:bg-orange-950 text-orange-700 dark:text-orange-300">
-                      {item.isSaas ? '🚀 SaaS' : item.productType === 'COURSE' ? '🎓 Curso' : '📘 E-book / Digital'}
-                    </span>
-                    <span className="text-slate-500">Por {item.creatorName}</span>
-                    <span className="text-amber-500">⭐ {item.rating}</span>
-                    <span className="text-slate-400">&bull; {item.salesCount ?? 0} vendas</span>
-                    <span className="text-slate-400">&bull; Blueprint {item.blueprintScore ?? 90}%</span>
-                  </div>
-                  <h3 className="text-lg font-black text-slate-900 dark:text-white">{item.title}</h3>
-                  <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">{item.description}</p>
-                </div>
+                  {/* Coluna 2: Informações Ricas, Estrelas, Ficha Técnica & Trade Assurance */}
+                  <div className="flex-1 min-w-0 space-y-2.5">
+                    <div className="flex items-center gap-2 flex-wrap text-[11px]">
+                      <span className="px-2 py-0.5 rounded-md font-black bg-orange-100 dark:bg-orange-950 text-orange-700 dark:text-orange-300">
+                        {item.isSaas ? '🚀 SaaS' : item.productType === 'COURSE' ? '🎓 Curso LMS' : '📘 E-book / Digital'}
+                      </span>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 font-bold border border-emerald-200/70 dark:border-emerald-900">
+                        ✓ Produtor Verificado: {item.creatorName}
+                      </span>
+                      <span className="text-slate-400 font-semibold">
+                        Blueprint {item.blueprintScore ?? 92}%
+                      </span>
+                    </div>
 
-                <div className="w-full md:w-48 flex flex-row md:flex-col items-center md:items-end justify-between gap-2 shrink-0 border-t md:border-t-0 md:border-l border-slate-100 dark:border-slate-800 pt-3 md:pt-0 md:pl-4">
-                  <div className="text-left md:text-right">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Investimento</span>
-                    <span className="text-xl font-black text-orange-600">{item.priceFormatted}</span>
-                  </div>
-                  <div className="flex gap-2 w-auto md:w-full">
                     <button
                       type="button"
-                      onClick={() => setSelectedProduct(item)}
-                      className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800"
+                      onClick={() => {
+                        setDetailModalTab('OVERVIEW');
+                        setSelectedProduct(item);
+                      }}
+                      className="text-left block group"
                     >
-                      Detalhes
+                      <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white group-hover:text-orange-600 transition leading-snug">
+                        {item.title}
+                      </h3>
                     </button>
-                    <button
-                      type="button"
-                      disabled={isProcessingCheckout === item.id}
-                      onClick={() => handleBuyProduct(item)}
-                      className={`flex-1 px-4 py-2 rounded-xl text-white text-xs font-black transition disabled:opacity-50 ${
-                        item.isFree
-                          ? 'bg-emerald-600 hover:bg-emerald-700'
-                          : 'bg-orange-600 hover:bg-orange-700'
-                      }`}
-                    >
-                      {isProcessingCheckout === item.id
-                        ? '...'
-                        : item.isFree
-                          ? '🎁 Baixar Grátis'
-                          : item.isBundle
-                            ? '📦 Comprar Combo'
-                            : 'Comprar'}
-                    </button>
+
+                    {/* Linha de Estrelas + Pedidos estilo AliExpress / Amazon */}
+                    <div className="flex items-center gap-3 flex-wrap text-xs">
+                      <div className="flex items-center gap-1">
+                        <span className="text-amber-400 tracking-tighter text-sm">
+                          {'★'.repeat(starCount)}
+                          {'☆'.repeat(5 - starCount)}
+                        </span>
+                        <span className="font-black text-slate-900 dark:text-white">{item.rating}</span>
+                        <span className="text-slate-500">({item.reviewCount} avaliações)</span>
+                      </div>
+                      <span className="text-slate-300 dark:text-slate-700">|</span>
+                      <span className="font-bold text-slate-600 dark:text-slate-300">
+                        🔥 {item.salesCount ?? 0}+ vendas confirmadas
+                      </span>
+                      <span className="text-slate-300 dark:text-slate-700">|</span>
+                      <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                        ⚡ Entrega Imediata
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                      {item.description}
+                    </p>
+
+                    {/* Destaques em Bullets rápidos (estilo Amazon) */}
+                    {item.features && item.features.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-0.5">
+                        {item.features.slice(0, 3).map((feat, idx) => (
+                          <span
+                            key={idx}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/80 text-[11px] font-medium text-slate-700 dark:text-slate-300"
+                          >
+                            <span className="text-emerald-500 font-black">✓</span>
+                            <span className="truncate max-w-[220px]">{feat}</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Barra Trade Assurance estilo Alibaba */}
+                    <div className="pt-1 flex items-center gap-3 flex-wrap text-[11px] text-slate-500 dark:text-slate-400">
+                      <span className="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400">
+                        🛡️ Protecção do Comprador HOT-M ({item.guaranteeDays} dias de garantia)
+                      </span>
+                      <span>•</span>
+                      <span>🇦🇴 Multicaixa Express • ProxyPay • PayPay • PayPal</span>
+                    </div>
+                  </div>
+
+                  {/* Coluna 3: Buy Box estilo Amazon */}
+                  <div className="w-full lg:w-64 shrink-0 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-950/70 p-4 flex flex-col justify-between gap-3">
+                    <div className="space-y-1.5">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
+                          Preço Oficial
+                        </span>
+                        <span className="text-[10px] font-black text-emerald-600 dark:text-emerald-400">
+                          ● Em Stock Digital
+                        </span>
+                      </div>
+                      <div className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+                        {item.priceFormatted}
+                      </div>
+                      <div className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
+                        ✓ Acesso automático na Biblioteca
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        disabled={isProcessingCheckout === item.id}
+                        onClick={() => handleBuyProduct(item)}
+                        className={`w-full py-2.5 px-4 rounded-xl text-white text-xs font-black shadow-md transition disabled:opacity-50 ${
+                          item.isFree
+                            ? 'bg-emerald-600 hover:bg-emerald-500'
+                            : 'bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400'
+                        }`}
+                      >
+                        {isProcessingCheckout === item.id
+                          ? 'A abrir checkout...'
+                          : item.isFree
+                            ? '🎁 Baixar Grátis Agora'
+                            : item.isBundle
+                              ? '📦 Comprar Combo Agora'
+                              : '🛒 Comprar Agora'}
+                      </button>
+
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDetailModalTab('OVERVIEW');
+                            setSelectedProduct(item);
+                          }}
+                          className="py-2 px-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                        >
+                          👁️ Ficha Rápida
+                        </button>
+                        <Link
+                          href={`/p/${item.slug}`}
+                          className="py-2 px-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-bold text-center text-orange-600 dark:text-orange-400 hover:bg-orange-50 dark:hover:bg-slate-800 transition"
+                        >
+                          Ver Página ↗
+                        </Link>
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -761,113 +872,225 @@ export default function HotplaceMarketplacePage() {
         )}
       </section>
 
-      {/* 5. Modal Interativo de Detalhes do Produto */}
+      {/* 5. Modal Interativo de Detalhes do Produto (Estilo Amazon / AliExpress / Alibaba) */}
       {selectedProduct && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 sm:p-8 space-y-6">
+        <div
+          onClick={() => setSelectedProduct(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-5 sm:p-7"
+          >
             <button
               onClick={() => setSelectedProduct(null)}
-              className="absolute top-5 right-5 w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white flex items-center justify-center text-sm font-bold"
+              aria-label="Fechar detalhes"
+              className="absolute top-4 right-4 z-20 w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white flex items-center justify-center text-sm font-bold"
             >
               ✕
             </button>
 
-            {/* Top Modal Info */}
-            <div className="flex flex-col sm:flex-row items-start gap-5">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={selectedProduct.coverImageUrl}
-                alt={selectedProduct.title}
-                loading="lazy"
-                decoding="async"
-                className="w-full sm:w-36 h-36 object-cover rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm"
-              />
-              <div className="space-y-2 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-orange-100 dark:bg-orange-950 text-orange-600 dark:text-orange-400">
-                    {selectedProduct.category}
-                  </span>
-                  <span className="text-xs text-amber-500 font-bold">
-                    ⭐ {selectedProduct.rating} ({selectedProduct.reviewCount} avaliações)
-                  </span>
-                </div>
-                <h2 className="text-xl font-extrabold text-slate-900 dark:text-white">
-                  {selectedProduct.title}
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Criado por <strong className="text-slate-800 dark:text-slate-200">{selectedProduct.creatorName}</strong>
-                </p>
-              </div>
-            </div>
-
-            {/* Descrição */}
-            <div className="space-y-2 text-sm text-slate-600 dark:text-slate-300">
-              <h4 className="font-bold text-slate-900 dark:text-white">Sobre este infoproduto</h4>
-              <p className="leading-relaxed">{selectedProduct.description}</p>
-            </div>
-
-            {/* O que está incluso */}
-            <div className="space-y-3">
-              <h4 className="font-bold text-sm text-slate-900 dark:text-white">O que você vai receber:</h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                {selectedProduct.features.map((feat, idx) => (
-                  <div key={idx} className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800">
-                    <span className="text-emerald-500 font-bold text-sm">✓</span>
-                    <span className="text-slate-700 dark:text-slate-300">{feat}</span>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Esquerda (7 cols): Galeria + Título + Abas de Ficha Técnica */}
+              <div className="lg:col-span-7 space-y-5">
+                <div className="relative w-full h-56 sm:h-64 rounded-2xl overflow-hidden bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-inner">
+                  <HotplaceMediaPreview
+                    coverImageUrl={selectedProduct.coverImageUrl}
+                    previewVideoUrl={selectedProduct.previewVideoUrl}
+                    alt={selectedProduct.title}
+                    maxPreviewSeconds={8}
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                    <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-orange-600 text-white shadow">
+                      {selectedProduct.category}
+                    </span>
+                    <span className="px-2.5 py-1 rounded-lg text-[10px] font-black bg-black/75 text-amber-300">
+                      🔥 {selectedProduct.temperature}° • Blueprint {selectedProduct.blueprintScore ?? 92}%
+                    </span>
                   </div>
-                ))}
-              </div>
-            </div>
+                </div>
 
-            {/* Garantia & Pagamento */}
-            <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 flex items-center justify-between text-xs">
-              <div className="flex items-center gap-3">
-                <span className="text-2xl">🛡️</span>
-                <div>
-                  <h5 className="font-bold text-amber-900 dark:text-amber-200">
-                    Garantia Incondicional de {selectedProduct.guaranteeDays} Dias
-                  </h5>
-                  <p className="text-amber-700 dark:text-amber-400">
-                    Se não ficar satisfeito, devolvemos 100% do seu dinheiro sem burocracia.
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2 flex-wrap text-xs">
+                    <span className="text-amber-400 font-black">
+                      ★★★★★ {selectedProduct.rating}
+                    </span>
+                    <span className="text-slate-500">({selectedProduct.reviewCount} avaliações verificadas)</span>
+                    <span className="text-slate-400">•</span>
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                      {selectedProduct.salesCount ?? 0}+ vendas
+                    </span>
+                  </div>
+                  <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white leading-tight">
+                    {selectedProduct.title}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Vendido e entregue por{' '}
+                    <strong className="text-slate-800 dark:text-slate-200">
+                      ✅ {selectedProduct.creatorName}
+                    </strong>{' '}
+                    via HOT-M Oficial
                   </p>
                 </div>
-              </div>
-            </div>
 
-            {/* CTA Final do Modal */}
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div>
-                <span className="text-xs text-slate-400 font-semibold block">Valor do Acesso:</span>
-                <span className="text-2xl font-black text-slate-900 dark:text-white">
-                  {selectedProduct.priceFormatted}
-                </span>
+                {/* Abas estilo AliExpress / Alibaba */}
+                <div className="flex items-center gap-1.5 border-b border-slate-200 dark:border-slate-800 pb-2 overflow-x-auto">
+                  {[
+                    { id: 'OVERVIEW' as const, label: '📋 Descrição' },
+                    { id: 'INCLUDES' as const, label: '📦 O que Recebe' },
+                    { id: 'SPECS' as const, label: '📊 Ficha Técnica' },
+                    { id: 'GUARANTEE' as const, label: '🛡️ Garantia' },
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setDetailModalTab(tab.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition ${
+                        detailModalTab === tab.id
+                          ? 'bg-orange-600 text-white'
+                          : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+
+                {detailModalTab === 'OVERVIEW' && (
+                  <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {selectedProduct.description}
+                  </p>
+                )}
+
+                {detailModalTab === 'INCLUDES' && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    {selectedProduct.features.map((feat, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800"
+                      >
+                        <span className="text-emerald-500 font-black">✓</span>
+                        <span className="text-slate-700 dark:text-slate-300">{feat}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {detailModalTab === 'SPECS' && (
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+                    <div className="flex justify-between p-2.5">
+                      <span className="text-slate-500">Formato</span>
+                      <span className="font-bold text-slate-900 dark:text-white">{selectedProduct.productType}</span>
+                    </div>
+                    <div className="flex justify-between p-2.5">
+                      <span className="text-slate-500">Categoria</span>
+                      <span className="font-bold text-slate-900 dark:text-white">{selectedProduct.category}</span>
+                    </div>
+                    <div className="flex justify-between p-2.5">
+                      <span className="text-slate-500">Entrega</span>
+                      <span className="font-bold text-emerald-600">Automática 24/7 na Biblioteca (/library)</span>
+                    </div>
+                    <div className="flex justify-between p-2.5">
+                      <span className="text-slate-500">Garantia Oficial</span>
+                      <span className="font-bold text-slate-900 dark:text-white">{selectedProduct.guaranteeDays} dias</span>
+                    </div>
+                    <div className="flex justify-between p-2.5">
+                      <span className="text-slate-500">Pagamentos Aceites</span>
+                      <span className="font-bold text-slate-900 dark:text-white">Multicaixa Express, ProxyPay, PayPay, PayPal</span>
+                    </div>
+                  </div>
+                )}
+
+                {detailModalTab === 'GUARANTEE' && (
+                  <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 flex items-start gap-3 text-xs">
+                    <span className="text-2xl">🛡️</span>
+                    <div className="space-y-1">
+                      <h5 className="font-black text-amber-900 dark:text-amber-200">
+                        Protecção ao Comprador • {selectedProduct.guaranteeDays} Dias de Garantia
+                      </h5>
+                      <p className="text-amber-800 dark:text-amber-300 leading-relaxed">
+                        O seu pagamento fica protegido pelo Ledger Bancário Atómico da HOT-M. Se não ficar satisfeito dentro do prazo, pode solicitar reembolso directo na Central de Suporte.
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
 
-              <div className="flex items-center gap-3 w-full sm:w-auto">
-                <button
-                  onClick={() => setSelectedProduct(null)}
-                  className="px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
-                >
-                  Continuar Olhando
-                </button>
-                <button
-                  onClick={() => handleBuyProduct(selectedProduct)}
-                  disabled={isProcessingCheckout === selectedProduct.id}
-                  className={`flex-1 sm:flex-none px-6 py-3 rounded-xl text-white text-xs font-bold shadow-lg transition flex items-center justify-center gap-2 disabled:opacity-60 ${
-                    selectedProduct.isFree
-                      ? 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/30'
-                      : 'bg-orange-600 hover:bg-orange-500 shadow-orange-600/30'
-                  }`}
-                >
-                  {isProcessingCheckout === selectedProduct.id ? (
-                    <span>{selectedProduct.isFree ? 'Liberando Acesso...' : 'Abrindo Checkout...'}</span>
-                  ) : (
-                    <>
-                      <span>{selectedProduct.isFree ? '🎁 Baixar Grátis Agora' : selectedProduct.isBundle ? '📦 Comprar Combo' : 'Comprar'}</span>
-                      <span>&rarr;</span>
-                    </>
-                  )}
-                </button>
+              {/* Direita (5 cols): Buy Box Sticky estilo Amazon */}
+              <div className="lg:col-span-5">
+                <div className="rounded-2xl border-2 border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/80 p-5 space-y-4">
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">
+                      Valor do Acesso
+                    </span>
+                    <div className="text-3xl font-black text-slate-900 dark:text-white">
+                      {selectedProduct.priceFormatted}
+                    </div>
+                    <div className="text-xs font-bold text-emerald-600 dark:text-emerald-400">
+                      ⚡ Em Stock Digital • Liberação em segundos
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 text-[11px] text-slate-600 dark:text-slate-300 border-y border-slate-200 dark:border-slate-800 py-3">
+                    <div className="flex items-center justify-between">
+                      <span>Pagamentos</span>
+                      <span className="font-bold">AOA • USD • EUR</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span>Multicaixa / ProxyPay</span>
+                      <span className="font-bold text-emerald-600">✓ Automático</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span>Garantia Incondicional</span>
+                      <span className="font-bold">{selectedProduct.guaranteeDays} dias</span>
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={() => handleBuyProduct(selectedProduct)}
+                    disabled={isProcessingCheckout === selectedProduct.id}
+                    className={`w-full py-3.5 px-5 rounded-xl text-white text-sm font-black shadow-lg transition flex items-center justify-center gap-2 disabled:opacity-60 ${
+                      selectedProduct.isFree
+                        ? 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/30'
+                        : 'bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 shadow-orange-600/30'
+                    }`}
+                  >
+                    {isProcessingCheckout === selectedProduct.id ? (
+                      <span>{selectedProduct.isFree ? 'A liberar acesso...' : 'A abrir checkout...'}</span>
+                    ) : (
+                      <>
+                        <span>
+                          {selectedProduct.isFree
+                            ? '🎁 Baixar Grátis Agora'
+                            : selectedProduct.isBundle
+                              ? '📦 Comprar Combo Agora'
+                              : '🛒 Comprar Agora'}
+                        </span>
+                        <span>→</span>
+                      </>
+                    )}
+                  </button>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <Link
+                      href={`/p/${selectedProduct.slug}`}
+                      className="py-2.5 px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-center text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                    >
+                      🌐 Página Completa
+                    </Link>
+                    <a
+                      href={`https://wa.me/?text=${encodeURIComponent(
+                        `🔥 Olha este produto na HOT-M: *${selectedProduct.title}* (${selectedProduct.priceFormatted})\nhttps://hot-m.vercel.app/p/${selectedProduct.slug}`
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="py-2.5 px-3 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-xs font-bold text-center text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 transition"
+                    >
+                      📲 WhatsApp
+                    </a>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
