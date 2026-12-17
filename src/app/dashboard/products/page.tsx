@@ -79,14 +79,33 @@ export default function CreatorProductsPage() {
     }
   }
 
-  async function handleToggleStoreVisibility(
-    productId: string,
-    productTitle: string,
-    currentStatus: string
-  ) {
-    const removing = currentStatus === 'PUBLISHED';
+  async function handlePublishProduct(productId: string, productTitle: string) {
+    setBusyActionId(productId);
+    setError(null);
+    setPrepareNotice(null);
+
+    try {
+      const res = await fetch(`/api/v1/products/${productId}/status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'PUBLISHED' }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Não foi possível publicar o produto');
+
+      setProducts((prev) =>
+        prev.map((item) => (item.id === productId ? { ...item, status: 'PUBLISHED' } : item))
+      );
+      setPrepareNotice(`🚀 "${productTitle}" publicado com sucesso na loja Hotplace!`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao publicar produto');
+    } finally {
+      setBusyActionId(null);
+    }
+  }
+
+  async function handleRemoveFromStore(productId: string, productTitle: string) {
     if (
-      removing &&
       !confirm(
         `Remover "${productTitle}" da loja pública?\n\nEle deixará de aparecer no HotPlace para novos clientes, mas os compradores atuais mantêm o acesso e você poderá republicá-lo quando quiser.`
       )
@@ -97,27 +116,22 @@ export default function CreatorProductsPage() {
     setBusyActionId(productId);
     setError(null);
     setPrepareNotice(null);
-    const nextStatus = removing ? 'SUSPENDED' : 'PUBLISHED';
 
     try {
       const res = await fetch(`/api/v1/products/${productId}/status`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: nextStatus }),
+        body: JSON.stringify({ status: 'SUSPENDED' }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Erro ao atualizar estado na loja');
+      if (!res.ok) throw new Error(data.error || 'Erro ao remover produto da loja');
 
       setProducts((prev) =>
-        prev.map((item) => (item.id === productId ? { ...item, status: nextStatus } : item))
+        prev.map((item) => (item.id === productId ? { ...item, status: 'SUSPENDED' } : item))
       );
-      setPrepareNotice(
-        removing
-          ? `📦 "${productTitle}" foi removido da loja pública (pausado).`
-          : `🚀 "${productTitle}" foi publicado novamente na loja!`
-      );
+      setPrepareNotice(`📦 "${productTitle}" foi removido da loja pública (pausado).`);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Erro ao alterar visibilidade na loja');
+      setError(err instanceof Error ? err.message : 'Erro ao remover produto da loja');
     } finally {
       setBusyActionId(null);
     }
@@ -444,12 +458,37 @@ export default function CreatorProductsPage() {
                 </div>
 
                 <div className="px-4 pb-4 pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+                  {/* Botão dedicado exclusivamente à publicação do produto */}
+                  <button
+                    type="button"
+                    disabled={busyActionId === p.id || p.status === 'PUBLISHED' || p.status === 'ARCHIVED'}
+                    onClick={() => handlePublishProduct(p.id, safeTitle)}
+                    title={
+                      p.status === 'PUBLISHED'
+                        ? 'Este produto já está publicado no Hotplace'
+                        : p.status === 'ARCHIVED'
+                        ? 'Produto arquivado'
+                        : 'Publicar este produto imediatamente no Hotplace'
+                    }
+                    className={`w-full py-2.5 rounded-xl text-xs font-black transition shadow-sm flex items-center justify-center gap-1.5 ${
+                      p.status === 'PUBLISHED'
+                        ? 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 cursor-default'
+                        : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white disabled:opacity-50'
+                    }`}
+                  >
+                    {busyActionId === p.id
+                      ? '⏳ A publicar...'
+                      : p.status === 'PUBLISHED'
+                      ? '✅ Publicado'
+                      : '🚀 Publicar'}
+                  </button>
+
                   <div className="grid grid-cols-3 gap-1.5">
                     <button
                       type="button"
                       disabled={preparingId === p.id}
                       onClick={() => handleAutoPrepare(p.id, safeTitle)}
-                      className="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition disabled:opacity-50"
+                      className="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition disabled:opacity-50"
                       title="Gera Página de Vendas + E-book de entrega em 1 clique"
                     >
                       {preparingId === p.id ? '⚡...' : '⚡ Preparar'}
@@ -474,23 +513,14 @@ export default function CreatorProductsPage() {
                       <button
                         type="button"
                         disabled={busyActionId === p.id}
-                        onClick={() => handleToggleStoreVisibility(p.id, safeTitle, p.status)}
+                        onClick={() => handleRemoveFromStore(p.id, safeTitle)}
                         className="w-full py-1.5 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-800 dark:text-amber-300 text-[11px] font-bold transition disabled:opacity-50"
                       >
                         {busyActionId === p.id ? '...' : '📦 Remover da Loja'}
                       </button>
-                    ) : p.status !== 'ARCHIVED' ? (
-                      <button
-                        type="button"
-                        disabled={busyActionId === p.id}
-                        onClick={() => handleToggleStoreVisibility(p.id, safeTitle, p.status)}
-                        className="w-full py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold transition disabled:opacity-50"
-                      >
-                        {busyActionId === p.id ? '...' : '🚀 Publicar na Loja'}
-                      </button>
                     ) : (
                       <span className="w-full py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 text-center text-[11px] font-bold text-slate-400">
-                        📦 Arquivado
+                        {p.status === 'ARCHIVED' ? '📦 Arquivado' : '⏸️ Fora da Loja'}
                       </span>
                     )}
                     <button
@@ -626,25 +656,38 @@ export default function CreatorProductsPage() {
                           >
                             🌐 Página
                           </Link>
-                          {p.status === 'PUBLISHED' ? (
+                          {/* Botão dedicado exclusivamente a Publicar */}
+                          <button
+                            type="button"
+                            disabled={busyActionId === p.id || p.status === 'PUBLISHED' || p.status === 'ARCHIVED'}
+                            onClick={() => handlePublishProduct(p.id, safeTitle)}
+                            title={
+                              p.status === 'PUBLISHED'
+                                ? 'Produto já publicado no Hotplace'
+                                : 'Publicar este produto no Hotplace'
+                            }
+                            className={`px-3 py-1.5 rounded-lg font-black transition ${
+                              p.status === 'PUBLISHED'
+                                ? 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 cursor-default'
+                                : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm disabled:opacity-50'
+                            }`}
+                          >
+                            {busyActionId === p.id
+                              ? '⏳...'
+                              : p.status === 'PUBLISHED'
+                              ? '✅ Publicado'
+                              : '🚀 Publicar'}
+                          </button>
+                          {p.status === 'PUBLISHED' && (
                             <button
                               type="button"
                               disabled={busyActionId === p.id}
-                              onClick={() => handleToggleStoreVisibility(p.id, safeTitle, p.status)}
+                              onClick={() => handleRemoveFromStore(p.id, safeTitle)}
                               className="px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 font-bold hover:bg-amber-100 disabled:opacity-50"
                             >
                               📦 Remover da Loja
                             </button>
-                          ) : p.status !== 'ARCHIVED' ? (
-                            <button
-                              type="button"
-                              disabled={busyActionId === p.id}
-                              onClick={() => handleToggleStoreVisibility(p.id, safeTitle, p.status)}
-                              className="px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 font-bold hover:bg-emerald-100 disabled:opacity-50"
-                            >
-                              🚀 Publicar
-                            </button>
-                          ) : null}
+                          )}
                           <button
                             type="button"
                             disabled={busyActionId === p.id}
