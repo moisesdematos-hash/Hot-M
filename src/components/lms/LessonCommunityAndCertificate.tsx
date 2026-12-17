@@ -39,6 +39,42 @@ export default function LessonCommunityAndCertificate({
   const [isIssuingCert, setIsIssuingCert] = useState(false);
   const [certError, setCertError] = useState<string | null>(null);
 
+  // #20 Private student notes per lesson
+  const notesStorageKey = `hotm_lesson_notes_v1:${productId}:${lessonId}`;
+  const [lessonNotes, setLessonNotes] = useState('');
+  const [notesSavedAt, setNotesSavedAt] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(notesStorageKey) || '';
+      setLessonNotes(saved);
+      setNotesSavedAt(null);
+    } catch {
+      setLessonNotes('');
+    }
+  }, [notesStorageKey]);
+
+  const handleNotesChange = (val: string) => {
+    setLessonNotes(val);
+    try {
+      window.localStorage.setItem(notesStorageKey, val);
+      setNotesSavedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleExportNotes = () => {
+    if (!lessonNotes.trim()) return;
+    const blob = new Blob([lessonNotes], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `anotacoes-aula-${lessonId.slice(0, 8)}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   const loadComments = useCallback(async () => {
     try {
       const res = await fetch(`/api/v1/lms/lessons/${lessonId}/comments`);
@@ -146,6 +182,37 @@ export default function LessonCommunityAndCertificate({
           </button>
         </div>
       )}
+
+      {/* 1.5. #20 Anotações Privadas do Aluno nesta Aula */}
+      <div className="bg-slate-900 p-6 rounded-2xl border border-slate-800 space-y-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <h3 className="text-sm font-bold text-slate-200 flex items-center gap-2">
+            <span>📝</span> Minhas Anotações Privadas desta Aula
+          </h3>
+          <div className="flex items-center gap-2">
+            {notesSavedAt && (
+              <span className="text-[11px] text-emerald-400 font-semibold">
+                ✓ Guardado às {notesSavedAt}
+              </span>
+            )}
+            <button
+              type="button"
+              disabled={!lessonNotes.trim()}
+              onClick={handleExportNotes}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs font-bold text-slate-200 transition"
+            >
+              📥 Exportar (.txt)
+            </button>
+          </div>
+        </div>
+        <textarea
+          rows={4}
+          value={lessonNotes}
+          onChange={(e) => handleNotesChange(e.target.value)}
+          placeholder="Escreva aqui os seus resumos, insights ou dúvidas desta aula... Tudo é guardado automaticamente no seu dispositivo."
+          className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-orange-500 leading-relaxed"
+        />
+      </div>
 
       {/* 2. Dúvidas e Comentários da Aula */}
       <div className="bg-slate-900 p-6 rounded-2xl border border-slate-800 space-y-4">

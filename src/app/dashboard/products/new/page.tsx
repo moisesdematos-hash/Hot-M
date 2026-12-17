@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import FileDropzone from '@/components/storage/FileDropzone';
+import { NetProfitCalculator } from '@/components/products/NetProfitCalculator';
 
 import type { ProductType } from '@/modules/products/schemas';
 
@@ -254,6 +255,7 @@ export default function NewProductPage() {
             className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
             placeholder="Ex: 15000 (ou 0 para Isca Gratuita)"
           />
+          {priceAoa.trim() !== '' && <NetProfitCalculator priceAoa={Number(priceAoa) || 0} />}
         </div>
 
         <div className="pt-2 grid grid-cols-1 sm:grid-cols-3 gap-3">

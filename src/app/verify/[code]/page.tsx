@@ -113,11 +113,20 @@ export default function VerifyCertificatePage({
               <span className="block font-black text-amber-600 text-sm">🎓 SELO OFICIAL HOT-M</span>
               <span>Autenticidade Garantida</span>
             </div>
-            <div>
-              <span className="block font-mono font-black text-slate-900 text-sm">
+            <div className="flex flex-col items-center justify-center gap-1.5">
+              {/* #17 QR Code oficial de verificação no Diploma PDF */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=110x110&margin=4&data=${encodeURIComponent(
+                  `https://hot-m.vercel.app/verify/${cert.verificationCode}`
+                )}`}
+                alt={`QR Code de verificação ${cert.verificationCode}`}
+                className="w-20 h-20 rounded-lg border border-slate-200 p-1 bg-white"
+              />
+              <span className="block font-mono font-black text-slate-900 text-xs">
                 {cert.verificationCode}
               </span>
-              <span>Código de Verificação</span>
+              <span className="text-[10px]">Verifique com QR Code</span>
             </div>
           </div>
         </div>

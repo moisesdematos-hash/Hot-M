@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import FileDropzone from '@/components/storage/FileDropzone';
 import { ProductReadinessPanel } from '@/components/products/ProductReadinessPanel';
+import { NetProfitCalculator } from '@/components/products/NetProfitCalculator';
 
 interface ProductData {
   id: string;
@@ -618,6 +619,10 @@ export default function EditProductPage() {
               onChange={(e) => setPriceEUR(e.target.value)}
               className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm font-bold"
             />
+          </div>
+
+          <div className="sm:col-span-2 lg:col-span-5">
+            <NetProfitCalculator priceAoa={Number(priceAOA) || 0} />
           </div>
 
           <div className="sm:col-span-2 lg:col-span-5 flex items-center justify-between flex-wrap gap-3 pt-1">

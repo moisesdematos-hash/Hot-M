@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { UxQuickControls } from '@/components/ux/UxQuickControls';
+import { RevenueMilestonesCard } from '@/components/dashboard/RevenueMilestonesCard';
 
 interface UserSession {
   id: string;
@@ -594,6 +595,13 @@ export default function DashboardMainHubPage() {
             </Link>
           </div>
         </div>
+
+        {/* #22 Placas & Metas de Facturação HOT-M + #19 Link da Bio */}
+        <RevenueMilestonesCard
+          grossRevenueAoa={Number(analytics?.grossRevenueMajor || 0)}
+          creatorId={user?.id}
+          creatorName={user?.fullName}
+        />
 
         {/* #5 Guia Interactivo: Primeira Venda em 3 Passos */}
         {!onboardingDismissed && (
