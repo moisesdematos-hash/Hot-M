@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { HotmAssistantWidget } from '@/components/chat/HotmAssistantWidget';
 import { GlobalQuickNav } from '@/components/nav/GlobalQuickNav';
+import { HotmButtonHelpOverlay } from '@/components/help/HotmButtonHelpOverlay';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -109,7 +110,10 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     <>
       <GlobalQuickNav />
       {children}
-      <HotmAssistantWidget />
+      <HotmButtonHelpOverlay />
+      <div data-hotm-assistant="true">
+        <HotmAssistantWidget />
+      </div>
 
       {/* Alerta de Modo Offline */}
       {isOffline && (
