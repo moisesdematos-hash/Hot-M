@@ -669,6 +669,9 @@ export default function CreatorProductsPage() {
                     <Link href={`/dashboard/products/${p.id}/webhooks`} className="text-cyan-600 hover:underline">
                       🔌 Webhooks
                     </Link>
+                    <Link href={`/dashboard/products/${p.id}/licenses`} className="text-emerald-600 dark:text-emerald-400 hover:underline font-bold">
+                      🔑 Licenças
+                    </Link>
                     {p.product_type === 'COURSE' && (
                       <Link href={`/dashboard/products/${p.id}/course`} className="text-blue-600 hover:underline">
                         📚 Aulas

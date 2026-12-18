@@ -1,5 +1,6 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { AiCreditsService } from '@/modules/ai-studio/ai-credits-service';
+import { LicenseService } from '@/modules/licenses/license-service';
 import { createTrustedAuthIdentity } from '@/modules/ai-core/context/request-context';
 import { ProxyPayAdapter } from '@/modules/payments/providers/proxypay';
 import { NormalizedWebhookEvent } from '@/core/fintech/payment-provider';
@@ -670,6 +671,18 @@ export class WebhookEngine {
           },
           { onConflict: 'buyer_id,product_id' }
         );
+
+      // 0. Emissão Automática de Licença SaaS (HOTM-XXXX-XXXX-XXXX) — idempotente e não bloqueante
+      try {
+        const licenseService = new LicenseService(this.client);
+        await licenseService.issueLicenseForOrder({
+          productId: item.product_id,
+          buyerId: order.buyer_id,
+          orderId: order.id,
+        });
+      } catch {
+        // Non-blocking if saas_licenses table is absent in isolated tests or before migration
+      }
 
       // 1. Entrega Automática de Combos (Bundles): libera todos os produtos incluídos na Biblioteca
       try {

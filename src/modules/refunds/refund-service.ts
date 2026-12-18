@@ -1,4 +1,5 @@
 import { SupabaseClient } from '@supabase/supabase-js';
+import { LicenseService } from '@/modules/licenses/license-service';
 import { CurrencyCode, Money } from '@/core/fintech/money';
 import { OrderStateMachine, OrderStatus } from '@/core/fintech/state-machines';
 
@@ -169,6 +170,16 @@ export class RefundService {
       }
       switch (row.outcome) {
         case 'REFUNDED':
+          try {
+            if (row.order_id) {
+              await new LicenseService(this.client).revokeLicensesForOrder(
+                String(row.order_id),
+                `Reembolso aprovado (Solicitação #${refundRequestId})`
+              );
+            }
+          } catch {
+            // Non-blocking if saas_licenses table is absent
+          }
           return {
             refundId: String(row.refund_id),
             orderId: String(row.order_id),
@@ -268,6 +279,15 @@ export class RefundService {
         revoke_reason: `Reembolso aprovado (Solicitação #${req.id})`,
       })
       .eq('order_id', order.id);
+
+    try {
+      await new LicenseService(this.client).revokeLicensesForOrder(
+        order.id,
+        `Reembolso aprovado (Solicitação #${req.id})`
+      );
+    } catch {
+      // Non-blocking if saas_licenses table is absent
+    }
 
     // 6. Outbox event
     await this.client.from('outbox_events').insert({

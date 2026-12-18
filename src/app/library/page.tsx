@@ -16,7 +16,7 @@ interface EntitlementItem {
     title: string;
     slug: string;
     description: string | null;
-    productType: 'DIGITAL_DOWNLOAD' | 'COURSE';
+    productType: 'DIGITAL_DOWNLOAD' | 'COURSE' | 'SAAS' | 'WEBSITE' | 'AI_AGENT' | 'SUBSCRIPTION';
     coverImageUrl: string | null;
     assetFileUrl?: string | null;
   };
@@ -35,9 +35,23 @@ interface StudentSubscription {
   } | null;
 }
 
+interface BuyerLicenseItem {
+  id: string;
+  licenseKey: string;
+  productId: string;
+  productTitle?: string;
+  planName: string;
+  status: 'ACTIVE' | 'SUSPENDED' | 'REVOKED' | 'EXPIRED';
+  activationCount: number;
+  maxActivations: number;
+  expiresAt: string | null;
+}
+
 export default function BuyerLibraryPage() {
   const [entitlements, setEntitlements] = useState<EntitlementItem[]>([]);
   const [subscriptions, setSubscriptions] = useState<StudentSubscription[]>([]);
+  const [licenses, setLicenses] = useState<BuyerLicenseItem[]>([]);
+  const [copiedLicenseKey, setCopiedLicenseKey] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
@@ -65,12 +79,14 @@ export default function BuyerLibraryPage() {
   useEffect(() => {
     async function loadLibrary() {
       try {
-        const [entRes, subRes] = await Promise.all([
+        const [entRes, subRes, licRes] = await Promise.all([
           fetch('/api/v1/entitlements'),
           fetch('/api/v1/subscriptions/me'),
+          fetch('/api/v1/licenses/me'),
         ]);
         const data = await entRes.json();
         const subData = await subRes.json().catch(() => ({}));
+        const licData = await licRes.json().catch(() => ({}));
         if (entRes.ok) {
           setEntitlements(data.entitlements || []);
         } else {
@@ -78,6 +94,9 @@ export default function BuyerLibraryPage() {
         }
         if (subRes.ok) {
           setSubscriptions(subData.subscriptions || []);
+        }
+        if (licRes.ok) {
+          setLicenses(licData.licenses || []);
         }
       } catch {
         setError('Falha de conexão com o servidor');
@@ -219,13 +238,33 @@ export default function BuyerLibraryPage() {
               {/* Product Card Top */}
               <div>
                 <div className="h-40 bg-gradient-to-tr from-slate-800 to-slate-900 flex items-center justify-center text-4xl text-white">
-                  {item.product.productType === 'COURSE' ? '🎓' : '📄'}
+                  {item.product.productType === 'COURSE'
+                    ? '🎓'
+                    : item.product.productType === 'SAAS'
+                    ? '💻'
+                    : item.product.productType === 'AI_AGENT'
+                    ? '🤖'
+                    : item.product.productType === 'WEBSITE'
+                    ? '🌐'
+                    : item.product.productType === 'SUBSCRIPTION'
+                    ? '🔁'
+                    : '📄'}
                 </div>
 
                 <div className="p-5 space-y-3">
                   <div className="flex items-center gap-2">
                     <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300">
-                      {item.product.productType === 'COURSE' ? 'Curso Online' : 'Download Digital'}
+                      {item.product.productType === 'COURSE'
+                        ? 'Curso Online'
+                        : item.product.productType === 'SAAS'
+                        ? 'SaaS / App'
+                        : item.product.productType === 'AI_AGENT'
+                        ? 'Agente IA'
+                        : item.product.productType === 'WEBSITE'
+                        ? 'Site / App'
+                        : item.product.productType === 'SUBSCRIPTION'
+                        ? 'Assinatura'
+                        : 'Download Digital'}
                     </span>
                     <span className="text-xs text-slate-400">
                       Adquirido em {new Date(item.grantedAt).toLocaleDateString('pt-AO')}
@@ -241,26 +280,63 @@ export default function BuyerLibraryPage() {
                       {item.product.description}
                     </p>
                   )}
+
+                  {(() => {
+                    const prodLic = licenses.find((l) => l.productId === item.product.id);
+                    if (!prodLic) return null;
+                    return (
+                      <div className="p-2.5 rounded-lg bg-slate-950 text-emerald-300 border border-emerald-800/60 space-y-1.5">
+                        <div className="flex items-center justify-between text-[10px] font-bold uppercase text-emerald-400">
+                          <span>🔑 Chave de Licença ({prodLic.status})</span>
+                          <span>
+                            {prodLic.expiresAt
+                              ? `Até ${new Date(prodLic.expiresAt).toLocaleDateString('pt-AO')}`
+                              : 'Vitalícia'}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <code className="text-xs font-mono font-black tracking-wider truncate">
+                            {prodLic.licenseKey}
+                          </code>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigator.clipboard.writeText(prodLic.licenseKey).catch(() => {});
+                              setCopiedLicenseKey(prodLic.licenseKey);
+                              setTimeout(() => setCopiedLicenseKey(null), 2000);
+                            }}
+                            className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold shrink-0"
+                          >
+                            {copiedLicenseKey === prodLic.licenseKey ? '✅ Copiada' : '📋 Copiar'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 
               {/* Product Card Action */}
               <div className="p-5 border-t border-slate-100 dark:border-slate-800">
-                {item.product.productType === 'DIGITAL_DOWNLOAD' ? (
-                  <button
-                    onClick={() => handleDownload(item.id)}
-                    disabled={downloadingId === item.id}
-                    className="w-full inline-flex items-center justify-center rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50 transition"
-                  >
-                    {downloadingId === item.id ? 'Gerando link...' : '⬇ Baixar Arquivo'}
-                  </button>
-                ) : (
+                {item.product.productType === 'COURSE' ? (
                   <Link
                     href={`/library/courses/${item.product.id}`}
                     className="w-full inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 transition"
                   >
                     ▶ Acessar Aulas
                   </Link>
+                ) : (
+                  <button
+                    onClick={() => handleDownload(item.id)}
+                    disabled={downloadingId === item.id}
+                    className="w-full inline-flex items-center justify-center rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50 transition"
+                  >
+                    {downloadingId === item.id
+                      ? 'A abrir acesso...'
+                      : item.product.productType === 'SAAS' || item.product.productType === 'WEBSITE'
+                      ? '🚀 Abrir SaaS / Acesso'
+                      : '⬇ Baixar Arquivo'}
+                  </button>
                 )}
               </div>
             </div>
@@ -295,22 +371,44 @@ export default function BuyerLibraryPage() {
                 </div>
               </div>
 
-              <div className="shrink-0">
-                {item.product.productType === 'DIGITAL_DOWNLOAD' ? (
-                  <button
-                    onClick={() => handleDownload(item.id)}
-                    disabled={downloadingId === item.id}
-                    className="px-4 py-2 rounded-lg bg-orange-600 text-xs font-bold text-white hover:bg-orange-700 disabled:opacity-50 transition"
-                  >
-                    {downloadingId === item.id ? 'Gerando link...' : '⬇ Baixar Arquivo'}
-                  </button>
-                ) : (
+              <div className="shrink-0 flex items-center gap-2">
+                {(() => {
+                  const prodLic = licenses.find((l) => l.productId === item.product.id);
+                  if (!prodLic) return null;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(prodLic.licenseKey).catch(() => {});
+                        setCopiedLicenseKey(prodLic.licenseKey);
+                        setTimeout(() => setCopiedLicenseKey(null), 2000);
+                      }}
+                      className="px-3 py-2 rounded-lg bg-slate-900 text-emerald-400 font-mono text-[11px] font-bold hover:bg-slate-800 transition"
+                      title="Copiar Chave de Licença SaaS"
+                    >
+                      {copiedLicenseKey === prodLic.licenseKey ? '✅ Copiada!' : `🔑 ${prodLic.licenseKey}`}
+                    </button>
+                  );
+                })()}
+                {item.product.productType === 'COURSE' ? (
                   <Link
                     href={`/library/courses/${item.product.id}`}
                     className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-blue-600 text-xs font-bold text-white hover:bg-blue-700 transition"
                   >
                     ▶ Acessar Aulas
                   </Link>
+                ) : (
+                  <button
+                    onClick={() => handleDownload(item.id)}
+                    disabled={downloadingId === item.id}
+                    className="px-4 py-2 rounded-lg bg-orange-600 text-xs font-bold text-white hover:bg-orange-700 disabled:opacity-50 transition"
+                  >
+                    {downloadingId === item.id
+                      ? 'A abrir...'
+                      : item.product.productType === 'SAAS' || item.product.productType === 'WEBSITE'
+                      ? '🚀 Abrir SaaS'
+                      : '⬇ Baixar Arquivo'}
+                  </button>
                 )}
               </div>
             </div>
@@ -373,6 +471,67 @@ export default function BuyerLibraryPage() {
           </div>
         )}
       </div>
+
+      {licenses.length > 0 && (
+        <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-4">
+          <div>
+            <h2 className="text-lg font-black text-slate-900 dark:text-white">
+              🔑 Minhas Chaves de Licença SaaS ({licenses.length})
+            </h2>
+            <p className="text-xs text-slate-500">
+              Use estas chaves para activar os softwares, SaaS e aplicativos adquiridos na HOT-M.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {licenses.map((lic) => (
+              <div
+                key={lic.id}
+                className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2.5 shadow-xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-bold text-sm text-slate-900 dark:text-white truncate">
+                    {lic.productTitle || lic.planName}
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                      lic.status === 'ACTIVE'
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300'
+                        : 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300'
+                    }`}
+                  >
+                    {lic.status}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-slate-950 text-emerald-300">
+                  <code className="font-mono text-xs font-black tracking-wider truncate">
+                    {lic.licenseKey}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard.writeText(lic.licenseKey).catch(() => {});
+                      setCopiedLicenseKey(lic.licenseKey);
+                      setTimeout(() => setCopiedLicenseKey(null), 2000);
+                    }}
+                    className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold shrink-0"
+                  >
+                    {copiedLicenseKey === lic.licenseKey ? '✅ Copiada!' : '📋 Copiar'}
+                  </button>
+                </div>
+                <div className="text-[11px] text-slate-500 flex items-center justify-between">
+                  <span>{lic.planName}</span>
+                  <span>
+                    Activações: {lic.activationCount}/{lic.maxActivations} &bull;{' '}
+                    {lic.expiresAt
+                      ? `Validade: ${new Date(lic.expiresAt).toLocaleDateString('pt-AO')}`
+                      : 'Vitalícia'}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

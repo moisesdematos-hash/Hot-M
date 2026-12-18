@@ -5,7 +5,7 @@ export interface ProductSummary {
   title: string;
   slug: string;
   description: string | null;
-  productType: 'DIGITAL_DOWNLOAD' | 'COURSE';
+  productType: 'DIGITAL_DOWNLOAD' | 'COURSE' | 'SAAS' | 'WEBSITE' | 'AI_AGENT' | 'SUBSCRIPTION';
   coverImageUrl: string | null;
   assetFileUrl?: string | null;
 }
@@ -56,7 +56,7 @@ export class EntitlementService {
         title: string;
         slug: string;
         description: string | null;
-        product_type: 'DIGITAL_DOWNLOAD' | 'COURSE';
+        product_type: 'DIGITAL_DOWNLOAD' | 'COURSE' | 'SAAS' | 'WEBSITE' | 'AI_AGENT' | 'SUBSCRIPTION';
         cover_image_url: string | null;
         asset_file_url: string | null;
       } | null;
@@ -75,7 +75,7 @@ export class EntitlementService {
           title: p?.title || 'Produto sem título',
           slug: p?.slug || '',
           description: p?.description || null,
-          productType: (p?.product_type || 'DIGITAL_DOWNLOAD') as 'DIGITAL_DOWNLOAD' | 'COURSE',
+          productType: (p?.product_type || 'DIGITAL_DOWNLOAD') as ProductSummary['productType'],
           coverImageUrl: p?.cover_image_url || null,
           assetFileUrl: p?.asset_file_url || null,
         },
@@ -143,7 +143,7 @@ export class EntitlementService {
       throw new Error('PRODUCT_NOT_FOUND: Produto vinculado não encontrado');
     }
 
-    if (product.product_type !== 'DIGITAL_DOWNLOAD') {
+    if (product.product_type === 'COURSE') {
       throw new Error('INVALID_PRODUCT_TYPE: Este produto é um curso e deve ser acessado via LMS');
     }
 
