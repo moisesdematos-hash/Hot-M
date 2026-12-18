@@ -101,13 +101,28 @@ export async function PATCH(
 
     const body = await request.json().catch(() => ({}));
     const licenseId = typeof body.licenseId === 'string' ? body.licenseId : '';
-    const status = body.status as 'ACTIVE' | 'SUSPENDED' | 'REVOKED';
+    const action = typeof body.action === 'string' ? body.action : '';
 
-    if (!licenseId || !['ACTIVE', 'SUSPENDED', 'REVOKED'].includes(status)) {
-      return NextResponse.json({ error: 'licenseId e status válido (ACTIVE, SUSPENDED, REVOKED) são obrigatórios.' }, { status: 400 });
+    if (!licenseId) {
+      return NextResponse.json({ error: 'licenseId é obrigatório.' }, { status: 400 });
     }
 
     const service = new LicenseService(check.adminDb);
+
+    if (action === 'RESET_ACTIVATIONS') {
+      const updated = await service.resetLicenseActivations({
+        licenseId,
+        productId,
+        creatorId: check.product.creator_id,
+      });
+      return NextResponse.json({ success: true, license: updated });
+    }
+
+    const status = body.status as 'ACTIVE' | 'SUSPENDED' | 'REVOKED';
+    if (!['ACTIVE', 'SUSPENDED', 'REVOKED'].includes(status)) {
+      return NextResponse.json({ error: 'status válido (ACTIVE, SUSPENDED, REVOKED) é obrigatório.' }, { status: 400 });
+    }
+
     const updated = await service.updateLicenseStatus({
       licenseId,
       productId,

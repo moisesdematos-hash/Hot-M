@@ -300,6 +300,34 @@ export class LicenseService {
   }
 
   /**
+   * Liberta todos os domínios/dispositivos vinculados a uma licença (permite migração de domínio).
+   */
+  async resetLicenseActivations(params: {
+    licenseId: string;
+    productId: string;
+    creatorId: string;
+  }): Promise<SaasLicenseRecord> {
+    const { data, error } = await this.client
+      .from('saas_licenses')
+      .update({
+        activation_count: 0,
+        activated_domains: [],
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', params.licenseId)
+      .eq('product_id', params.productId)
+      .eq('creator_id', params.creatorId)
+      .select('*, products(title)')
+      .single();
+
+    if (error || !data) {
+      throw new Error(error?.message || 'Licença não encontrada ou sem permissão');
+    }
+
+    return mapRow(data as Record<string, unknown>);
+  }
+
+  /**
    * API Pública de verificação e activação de chave de licença por qualquer SaaS externo.
    */
   async verifyLicense(params: {

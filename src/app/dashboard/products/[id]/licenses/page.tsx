@@ -31,8 +31,15 @@ export default function ProductLicensesPage({
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [copiedSnippet, setCopiedSnippet] = useState(false);
+  const [apiOrigin, setApiOrigin] = useState('https://hot-m.vercel.app');
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.location.origin) {
+      setApiOrigin(window.location.origin);
+    }
+  }, []);
 
   // Manual license form
   const [buyerEmail, setBuyerEmail] = useState('');
@@ -115,13 +122,37 @@ export default function ProductLicensesPage({
     }
   }
 
+  async function handleResetActivations(licenseId: string) {
+    if (!confirm('Libertar todos os domínios/dispositivos activados nesta chave? O cliente poderá activar num novo domínio imediatamente.')) {
+      return;
+    }
+    setUpdatingId(licenseId);
+    setError(null);
+    setSuccess(null);
+    try {
+      const res = await fetch(`/api/v1/products/${productId}/licenses`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ licenseId, action: 'RESET_ACTIVATIONS' }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Falha ao libertar domínios');
+      setSuccess('🔄 Domínios/dispositivos libertados com sucesso! Activações repostas para 0.');
+      await loadLicenses();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao libertar domínios');
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
   function handleCopyKey(key: string) {
     navigator.clipboard.writeText(key).catch(() => {});
     setCopiedKey(key);
     setTimeout(() => setCopiedKey(null), 2000);
   }
 
-  const verifySnippet = `const res = await fetch('https://hot-m.vercel.app/api/v1/licenses/verify', {
+  const verifySnippet = `const res = await fetch('${apiOrigin}/api/v1/licenses/verify', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({
@@ -329,6 +360,17 @@ const data = await res.json();
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {lic.activationCount > 0 && (
+                    <button
+                      type="button"
+                      disabled={updatingId === lic.id}
+                      onClick={() => void handleResetActivations(lic.id)}
+                      className="px-3 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-xs font-bold hover:bg-indigo-50 dark:hover:bg-indigo-950/40 disabled:opacity-50"
+                      title="Limpar domínios/dispositivos antigos para o cliente activar num novo domínio"
+                    >
+                      🔄 Libertar Domínios
+                    </button>
+                  )}
                   {lic.status === 'ACTIVE' ? (
                     <button
                       type="button"
