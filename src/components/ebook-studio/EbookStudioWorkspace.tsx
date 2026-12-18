@@ -130,6 +130,7 @@ export default function EbookStudioWorkspace({
   // Async operations feedback
   const [isGenerating, setIsGenerating] = useState(false);
   const [regeneratingSectionId, setRegeneratingSectionId] = useState<string | null>(null);
+  const [openRegenMenuId, setOpenRegenMenuId] = useState<string | null>(null);
   const [progressMessage, setProgressMessage] = useState<string | null>(null);
   const [isSavingManual, setIsSavingManual] = useState(false);
   const [isPublishingAsset, setIsPublishingAsset] = useState(false);
@@ -596,12 +597,45 @@ export default function EbookStudioWorkspace({
     }
   }
 
-  async function handleRegenerateSingleChapter(sectionId: string) {
+  async function handleRegenerateSingleChapter(
+    sectionId: string,
+    opts?: {
+      multiplier?: 1 | 2 | 3 | 4 | 5;
+      directive?: string;
+      modeLabel?: string;
+    }
+  ) {
     if (!doc || isGenerating || regeneratingSectionId) return;
+    setOpenRegenMenuId(null);
     const chapters = doc.sections.filter((s) => s.enabled && s.type === 'CHAPTER');
     const targetIdx = chapters.findIndex((c) => c.id === sectionId);
     const target = doc.sections.find((s) => s.id === sectionId);
     if (!target) return;
+
+    const multiplier = opts?.multiplier ?? 1;
+    const currentWc = countSectionWords(target);
+    const baseWords = Math.max(1500, currentWc >= 600 ? currentWc : briefMinWords);
+    const targetWords = Math.min(12000, Math.round(baseWords * multiplier));
+    const modeLabel = opts?.modeLabel || (multiplier > 1 ? `${multiplier}x mais palavras` : 'Padrão');
+
+    const existingPlainText = target.blocks
+      .map((b) => {
+        if ('text' in b && typeof b.text === 'string') return b.text;
+        if ('items' in b && Array.isArray(b.items)) return b.items.join('\n');
+        return '';
+      })
+      .filter(Boolean)
+      .join('\n\n')
+      .slice(0, 40000);
+
+    const regenerationDirective = [
+      multiplier > 1
+        ? `EXPANSÃO OBRIGATÓRIA (${multiplier}x): Escreva um capítulo profundamente expandido com pelo menos ${targetWords.toLocaleString('pt-AO')} palavras, desenvolvendo novos subcapítulos, argumentos detalhados, nuances práticas e aprofundamento técnico sem repetir frases.`
+        : 'REESCRITA EDITORIAL PREMIUM: Melhore a clareza, profundidade, fluidez narrativa e estrutura deste capítulo.',
+      opts?.directive || '',
+    ]
+      .filter(Boolean)
+      .join(' ');
 
     const chNumber = target.number || (targetIdx >= 0 ? targetIdx + 1 : 1);
     const totalChapters = Math.max(1, chapters.length);
@@ -616,8 +650,8 @@ export default function EbookStudioWorkspace({
 
     const makeKey = () =>
       typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? `regen_chap_${chNumber}_${crypto.randomUUID()}`
-        : `regen_chap_${chNumber}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+        ? `regen_chap_${chNumber}_${multiplier}x_${crypto.randomUUID()}`
+        : `regen_chap_${chNumber}_${multiplier}x_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 
     let idempotencyKey = makeKey();
     let chData: { content?: string; keyTakeaways?: string[] } | null = null;
@@ -626,7 +660,7 @@ export default function EbookStudioWorkspace({
     try {
       for (let attempt = 1; attempt <= 2; attempt++) {
         setProgressMessage(
-          `🔄 A regenerar "${target.title}"${attempt > 1 ? ` (tentativa ${attempt}/2)` : ''}...`
+          `🔄 A regenerar "${target.title}" [${modeLabel} • ~${targetWords.toLocaleString('pt-AO')} pal.]${attempt > 1 ? ` (tentativa ${attempt}/2)` : ''}...`
         );
         try {
           const res = await fetch('/api/v1/ai-studio/ebook/chapter', {
@@ -643,12 +677,14 @@ export default function EbookStudioWorkspace({
               totalChapters,
               chapterTitle: target.title,
               chapterFocus: target.focus || target.title,
-              minWordsPerChapter: Math.max(1500, briefMinWords),
+              minWordsPerChapter: targetWords,
               language: doc.language,
               tone: doc.tone,
               marketPreset,
               previousChaptersSummary: previousSummary,
               producerKnowledge: producerNotes.trim() || undefined,
+              regenerationDirective,
+              existingContent: multiplier > 1 && existingPlainText.length > 100 ? existingPlainText : undefined,
             }),
           });
           const parsed = await res.json().catch(() => ({}));
@@ -696,13 +732,137 @@ export default function EbookStudioWorkspace({
       loadDocument(updatedDoc);
       const newId = await persistDocument(updatedDoc, savedProjectId);
       if (newId) setSavedProjectId(newId);
-      markSaved(`Capítulo "${target.title}" regenerado`);
+      markSaved(`Capítulo "${target.title}" regenerado (${modeLabel})`);
       await loadSavedProjects();
-      setSuccess(`✅ Capítulo "${target.title}" regenerado e guardado com sucesso!`);
+      setSuccess(`✅ Capítulo "${target.title}" regenerado [${modeLabel}] e salvo com sucesso!`);
     } finally {
       setProgressMessage(null);
       setRegeneratingSectionId(null);
     }
+  }
+
+  function renderRegenerateDropdown(sectionId: string, buttonText = '🔄 Regenerar ▾', primary = false) {
+    const isOpen = openRegenMenuId === sectionId;
+    const isBusy = isGenerating || Boolean(regeneratingSectionId);
+    const isThisBusy = regeneratingSectionId === sectionId;
+
+    return (
+      <div className="relative">
+        <button
+          type="button"
+          disabled={isBusy}
+          onClick={() => setOpenRegenMenuId(isOpen ? null : sectionId)}
+          title="Escolher opções de regeneração (2x, 3x, 4x, 5x palavras e melhorias)"
+          className={
+            primary
+              ? 'px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold disabled:opacity-50 transition'
+              : 'px-2.5 py-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/40 border border-orange-300 dark:border-orange-800 hover:bg-orange-100 text-orange-700 dark:text-orange-300 text-xs font-bold disabled:opacity-50 transition'
+          }
+        >
+          {isThisBusy ? '⏳ A regenerar...' : buttonText}
+        </button>
+
+        {isOpen && !isBusy && (
+          <>
+            <div
+              className="fixed inset-0 z-40"
+              onClick={() => setOpenRegenMenuId(null)}
+              aria-hidden="true"
+            />
+            <div className="absolute right-0 mt-1.5 w-72 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-2.5 z-50 space-y-2 text-left text-xs">
+              <div>
+                <p className="text-[10px] font-black uppercase text-slate-400 px-2 mb-1">
+                  📏 Expandir Volume de Palavras
+                </p>
+                <div className="grid grid-cols-5 gap-1">
+                  {([1, 2, 3, 4, 5] as const).map((mult) => (
+                    <button
+                      key={mult}
+                      type="button"
+                      onClick={() =>
+                        void handleRegenerateSingleChapter(sectionId, {
+                          multiplier: mult,
+                          modeLabel: mult === 1 ? '1x Padrão' : `${mult}x Mais Palavras`,
+                        })
+                      }
+                      className={`py-1.5 rounded-lg font-black text-center transition ${
+                        mult >= 3
+                          ? 'bg-orange-600 hover:bg-orange-700 text-white'
+                          : 'bg-orange-50 dark:bg-orange-950/50 hover:bg-orange-100 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800'
+                      }`}
+                    >
+                      {mult}x
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[10px] text-slate-400 px-1 mt-1">
+                  2x (~3.000 pal.) • 3x (~4.500) • 4x (~6.000) • 5x (~7.500+)
+                </p>
+              </div>
+
+              <div className="border-t border-slate-100 dark:border-slate-800 pt-2 space-y-1">
+                <p className="text-[10px] font-black uppercase text-slate-400 px-2 mb-1">
+                  ✨ Melhorias Editoriais PRO
+                </p>
+                {[
+                  {
+                    label: '📖 + Exemplos Práticos (Angola/CPLP)',
+                    multiplier: 2 as const,
+                    directive:
+                      'Inclua múltiplos exemplos reais, casos práticos do mercado de Angola e CPLP (valores em Kwanzas quando aplicável) e estudos de caso detalhados.',
+                  },
+                  {
+                    label: '✅ + Exercícios, Checklist & Plano de Ação',
+                    multiplier: 2 as const,
+                    directive:
+                      'Adicione exercícios práticos passo a passo, um checklist acionável em lista e um plano de implementação de 7 dias no final do capítulo.',
+                  },
+                  {
+                    label: '📊 + Tabelas Comparativas & Quadros-Resumo',
+                    multiplier: 2 as const,
+                    directive:
+                      'Inclua tabelas comparativas em Markdown, quadros de prós/contras, métricas-chave e caixas de destaque editorial.',
+                  },
+                  {
+                    label: '🔥 Tom Mais Persuasivo & Storytelling',
+                    multiplier: 2 as const,
+                    directive:
+                      'Reescreva com storytelling envolvente, ganchos emocionais fortes, metáforas memoráveis e ritmo de bestseller internacional.',
+                  },
+                  {
+                    label: '🎓 Tom Mais Académico & Técnico',
+                    multiplier: 2 as const,
+                    directive:
+                      'Eleve o rigor técnico e conceptual, aprofunde frameworks, definições precisas e análise estruturada de nível universitário/executivo.',
+                  },
+                  {
+                    label: '💎 Reescrever com Mais Clareza & Fluidez',
+                    multiplier: 1 as const,
+                    directive:
+                      'Reescreva eliminando repetições, melhorando a fluidez de leitura, transições suaves e clareza didática exemplar.',
+                  },
+                ].map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() =>
+                      void handleRegenerateSingleChapter(sectionId, {
+                        multiplier: item.multiplier,
+                        directive: item.directive,
+                        modeLabel: item.label,
+                      })
+                    }
+                    className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-slate-700 dark:text-slate-200 transition"
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    );
   }
 
   function handleClearSectionBlocks(sectionId: string) {
@@ -1596,17 +1756,7 @@ export default function EbookStudioWorkspace({
                         </p>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
-                        {sec.type === 'CHAPTER' && (
-                          <button
-                            type="button"
-                            disabled={isGenerating || Boolean(regeneratingSectionId)}
-                            onClick={() => handleRegenerateSingleChapter(sec.id)}
-                            title="Regenerar este capítulo com IA"
-                            className="px-2.5 py-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/40 border border-orange-300 dark:border-orange-800 hover:bg-orange-100 text-orange-700 dark:text-orange-300 text-xs font-bold disabled:opacity-50"
-                          >
-                            {regeneratingSectionId === sec.id ? '⏳ A gerar...' : '🔄 Regenerar'}
-                          </button>
-                        )}
+                        {sec.type === 'CHAPTER' && renderRegenerateDropdown(sec.id, '🔄 Regenerar ▾', false)}
                         {sec.blocks.length > 0 && (
                           <button
                             type="button"
@@ -1842,18 +1992,8 @@ export default function EbookStudioWorkspace({
                     </button>
                   </div>
                   <div className="flex items-center gap-2">
-                    {activeSection.type === 'CHAPTER' && (
-                      <button
-                        type="button"
-                        disabled={isGenerating || Boolean(regeneratingSectionId)}
-                        onClick={() => handleRegenerateSingleChapter(activeSection.id)}
-                        className="px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold disabled:opacity-50"
-                      >
-                        {regeneratingSectionId === activeSection.id
-                          ? '⏳ A regenerar capítulo...'
-                          : '🔄 Regenerar este Capítulo com IA'}
-                      </button>
-                    )}
+                    {activeSection.type === 'CHAPTER' &&
+                      renderRegenerateDropdown(activeSection.id, '🔄 Regenerar Capítulo (2x–5x) ▾', true)}
                     <button
                       type="button"
                       disabled={isGenerating || Boolean(regeneratingSectionId) || activeSection.blocks.length === 0}

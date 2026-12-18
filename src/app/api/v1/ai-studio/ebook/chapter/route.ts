@@ -37,12 +37,13 @@ const chapterRequestSchema = z.object({
   totalChapters: z.number().int().min(1).max(20),
   chapterTitle: z.string().trim().min(2).max(240),
   chapterFocus: z.string().max(600).optional(),
-  minWordsPerChapter: z.number().int().min(1500).max(5000).optional().default(1500),
+  minWordsPerChapter: z.number().int().min(1500).max(12000).optional().default(1500),
   language: z.enum(['pt-AO', 'pt-PT', 'en', 'fr', 'es']).optional().default('pt-AO'),
   tone: z.string().max(120).optional(),
   marketPreset: MarketPresetEnum.optional().default('ANGOLA_AOA'),
   previousChaptersSummary: z.string().max(4000).optional(),
   producerKnowledge: z.string().max(12000).optional(),
+  regenerationDirective: z.string().max(1200).optional(),
   existingContent: z.string().max(45000).optional(),
   productId: optionalUuidSchema,
   projectId: optionalUuidSchema,
@@ -321,7 +322,9 @@ export async function POST(request: Request) {
         tone: parsed.data.tone,
         marketPreset: parsed.data.marketPreset,
         previousChaptersSummary: parsed.data.previousChaptersSummary,
-        producerKnowledge: parsed.data.producerKnowledge,
+        producerKnowledge: [parsed.data.producerKnowledge, parsed.data.regenerationDirective]
+          .filter(Boolean)
+          .join('\n\n') || undefined,
         existingContent: parsed.data.existingContent,
         strictAi: true,
         executeLlm: buildGatewayExecutor({
