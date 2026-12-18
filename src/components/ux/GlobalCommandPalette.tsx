@@ -24,6 +24,7 @@ const STATIC_COMMANDS: CommandItem[] = [
   { id: 'billing', label: '💎 Planos PRO / Studio & Créditos IA', subtitle: 'PRO 9.900 Kz, Studio 24.900 Kz e Top-Ups', href: '/dashboard/billing', category: 'Financeiro', keywords: 'planos pro studio creditos recarga billing' },
   { id: 'analytics', label: '📈 Métricas & Analytics Pro', subtitle: 'Gráficos de vendas e conversão', href: '/dashboard/analytics', category: 'Gestão', keywords: 'metricas analytics graficos vendas' },
   { id: 'affiliates', label: '🤝 Programa de Afiliados', subtitle: 'Mercado de afiliação e links /r/', href: '/dashboard/affiliates', category: 'Crescimento', keywords: 'afiliados comissao links' },
+  { id: 'automations', label: '⚡ Central de Automações (12 Motores)', subtitle: 'Recuperação, Flash Deals, Licenças, IA, Afiliados e Ads', href: '/dashboard/automations', category: 'Crescimento', keywords: 'automacoes flash deals telegram ia relatorio licencas afiliados' },
   { id: 'recovery', label: '💬 Recuperar Vendas', subtitle: 'Carrinhos abandonados e referências pendentes', href: '/dashboard/recovery', category: 'Crescimento', keywords: 'recuperacao vendas carrinhos whatsapp' },
   { id: 'library', label: '🎓 Minha Biblioteca (LMS)', subtitle: 'Cursos e downloads adquiridos', href: '/library', category: 'Aluno', keywords: 'biblioteca lms cursos aulas downloads' },
   { id: 'leaderboard', label: '🏆 Ranking & XP', subtitle: 'Classificação e metas dos produtores', href: '/dashboard/leaderboard', category: 'Crescimento', keywords: 'ranking xp leaderboard' },

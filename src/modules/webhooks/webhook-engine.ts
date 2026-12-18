@@ -1,6 +1,7 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import { AiCreditsService } from '@/modules/ai-studio/ai-credits-service';
 import { LicenseService } from '@/modules/licenses/license-service';
+import { AutomationEngine } from '@/modules/automations/automation-engine';
 import { createTrustedAuthIdentity } from '@/modules/ai-core/context/request-context';
 import { ProxyPayAdapter } from '@/modules/payments/providers/proxypay';
 import { NormalizedWebhookEvent } from '@/core/fintech/payment-provider';
@@ -682,6 +683,31 @@ export class WebhookEngine {
         });
       } catch {
         // Non-blocking if saas_licenses table is absent in isolated tests or before migration
+      }
+
+      // 0B. Alerta Instantâneo de Venda (#7 — In-App + Telegram Bot) — não bloqueante
+      try {
+        const { data: prodInfo } = await this.client
+          .from('products')
+          .select('creator_id, title')
+          .eq('id', item.product_id)
+          .maybeSingle();
+        if (prodInfo?.creator_id) {
+          const { data: ordInfo } = await this.client
+            .from('orders')
+            .select('total_amount_minor')
+            .eq('id', order.id)
+            .maybeSingle();
+          const amountAoa = Math.round(Number(ordInfo?.total_amount_minor || 0) / 100);
+          await new AutomationEngine(this.client).dispatchSaleAlert({
+            creatorId: String(prodInfo.creator_id),
+            productTitle: String(prodInfo.title || 'Produto HOT-M'),
+            amountAoa,
+            orderId: order.id,
+          });
+        }
+      } catch {
+        // Non-blocking sale alert
       }
 
       // 1. Entrega Automática de Combos (Bundles): libera todos os produtos incluídos na Biblioteca
