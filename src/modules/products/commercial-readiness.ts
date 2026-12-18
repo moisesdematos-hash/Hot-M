@@ -95,24 +95,27 @@ export class CommercialReadinessService {
       });
     }
 
-    // 2. Dados obrigatórios (Título + Descrição)
+    // 2. Dados obrigatórios (Título >= 3; descrição longa é recomendada mas não bloqueia publicação)
     const hasTitle = typeof product.title === 'string' && product.title.trim().length >= 3;
     const hasDesc = typeof product.description === 'string' && product.description.trim().length >= 10;
-    if (hasTitle && hasDesc) {
+    if (hasTitle) {
       satisfied.push({
         code: 'BASIC_INFO_OK',
-        label: 'Dados comerciais obrigatórios preenchidos',
-        detail: 'Título e descrição comercial válidos.',
+        label: 'Título comercial válido',
+        detail: hasDesc ? 'Título e descrição comercial válidos.' : 'Título válido preenchido.',
         severity: 'OK',
       });
+      if (!hasDesc) {
+        recommendations.push('Recomendado: adicione uma descrição mais detalhada para aumentar a conversão.');
+      }
     } else {
       pending.push({
         code: 'BASIC_INFO_MISSING',
-        label: 'Título ou descrição incompletos',
-        detail: 'Defina um título (>= 3 caracteres) e uma descrição comercial (>= 10 caracteres).',
+        label: 'Título incompleto',
+        detail: 'Defina um título com pelo menos 3 caracteres.',
         severity: 'PENDING',
       });
-      recommendations.push('Complete o título e a descrição comercial do produto.');
+      recommendations.push('Complete o título do produto.');
     }
 
     // 3. Capa ou Vídeo Preview (recomendado — não bloqueia a publicação, pois o Hotplace usa capa padrão elegante)
@@ -173,9 +176,6 @@ export class CommercialReadinessService {
         ? Number(priceRow.amount_minor)
         : null;
     const priceCurrency = priceRow?.currency ? String(priceRow.currency).toUpperCase() : null;
-    const isExplicitFreeLead =
-      String(product.title || '').toLowerCase().includes('[grátis]') ||
-      String(product.slug || '').toLowerCase().startsWith('gratis-');
 
     if (parsedAmount === null || Number.isNaN(parsedAmount)) {
       if (statusStr === 'PUBLISHED') {
@@ -203,15 +203,6 @@ export class CommercialReadinessService {
         severity: 'BLOCKER',
       });
       recommendations.push('Corrija o preço para um valor positivo válido.');
-    } else if (parsedAmount === 0 && !isExplicitFreeLead) {
-      pending.push({
-        code: 'PRICE_ZERO_NON_FREE',
-        label: 'Preço igual a 0 sem marcação de Isca Gratuita',
-        detail:
-          'Produtos pagos exigem preço positivo (> 0). Para isca gratuita, marque explicitamente como [Grátis].',
-        severity: 'PENDING',
-      });
-      recommendations.push('Defina um preço positivo (> 0) ou configure o produto como Isca Gratuita.');
     } else if (!priceCurrency || !VALID_CURRENCIES.has(priceCurrency)) {
       blockers.push({
         code: 'CURRENCY_INVALID',

@@ -199,8 +199,7 @@ export default function EditProductPage() {
       } else {
         setSuccess('🚀 Publicação actualizada! A abrir no Hotplace...');
       }
-      const targetSlug = saveData.product?.slug || product?.slug;
-      router.push(targetSlug ? `/p/${targetSlug}` : '/marketplace');
+      router.push('/marketplace');
       router.refresh();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erro ao publicar produto');

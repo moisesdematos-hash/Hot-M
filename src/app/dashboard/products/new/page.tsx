@@ -54,6 +54,20 @@ export default function NewProductPage() {
 
   const createProduct = async (action: 'DRAFT' | 'AI_STUDIO' | 'PUBLISH') => {
     setError(null);
+
+    if (action === 'PUBLISH') {
+      const trimmedPrice = priceAoa.trim();
+      if (trimmedPrice === '') {
+        setError('⚠️ Para publicar agora, informe o Preço em Kwanzas (ex: 15000 ou 0 para Isca Gratuita).');
+        return;
+      }
+      const numericPrice = Number(trimmedPrice.replace(',', '.'));
+      if (!Number.isFinite(numericPrice) || numericPrice < 0) {
+        setError('⚠️ Informe um preço numérico válido em Kwanzas (maior ou igual a 0).');
+        return;
+      }
+    }
+
     setIsLoading(true);
 
     try {
@@ -76,7 +90,6 @@ export default function NewProductPage() {
       }
 
       const createdId = data.product?.id as string | undefined;
-      const createdSlug = data.product?.slug as string | undefined;
 
       // Criar oferta AOA automaticamente se o utilizador informou um preço (0 = gratuito)
       const trimmedPrice = priceAoa.trim();
@@ -131,7 +144,7 @@ export default function NewProductPage() {
           }
         }
 
-        router.push(createdSlug ? `/p/${createdSlug}` : '/marketplace');
+        router.push('/marketplace');
         router.refresh();
         return;
       }
@@ -354,6 +367,12 @@ export default function NewProductPage() {
             </span>
           </span>
         </label>
+
+        {error && (
+          <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 text-xs font-bold border border-red-200 dark:border-red-900">
+            {error}
+          </div>
+        )}
 
         <div className="pt-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
           <button

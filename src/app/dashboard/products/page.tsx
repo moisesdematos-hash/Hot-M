@@ -85,7 +85,7 @@ export default function CreatorProductsPage() {
     }
   }
 
-  async function handlePublishProduct(productId: string, productTitle: string, productSlug?: string) {
+  async function handlePublishProduct(productId: string, productTitle: string) {
     setBusyActionId(productId);
     setError(null);
     setPrepareNotice(null);
@@ -103,8 +103,7 @@ export default function CreatorProductsPage() {
         prev.map((item) => (item.id === productId ? { ...item, status: 'PUBLISHED' } : item))
       );
       setPrepareNotice(`🚀 "${productTitle}" publicado! A abrir no Hotplace...`);
-      const targetSlug = data.product?.slug || productSlug;
-      router.push(targetSlug ? `/p/${targetSlug}` : '/marketplace');
+      router.push('/marketplace');
       router.refresh();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erro ao publicar produto');
@@ -555,7 +554,7 @@ export default function CreatorProductsPage() {
                   <button
                     type="button"
                     disabled={busyActionId === p.id || p.status === 'PUBLISHED' || p.status === 'ARCHIVED'}
-                    onClick={() => handlePublishProduct(p.id, safeTitle, safeSlug)}
+                    onClick={() => handlePublishProduct(p.id, safeTitle)}
                     title={
                       p.status === 'PUBLISHED'
                         ? 'Este produto já está publicado no Hotplace'
@@ -772,7 +771,7 @@ export default function CreatorProductsPage() {
                           <button
                             type="button"
                             disabled={busyActionId === p.id || p.status === 'PUBLISHED' || p.status === 'ARCHIVED'}
-                            onClick={() => handlePublishProduct(p.id, safeTitle, safeSlug)}
+                            onClick={() => handlePublishProduct(p.id, safeTitle)}
                             title={
                               p.status === 'PUBLISHED'
                                 ? 'Produto já publicado no Hotplace'
