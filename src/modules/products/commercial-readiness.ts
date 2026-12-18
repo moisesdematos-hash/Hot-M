@@ -276,7 +276,7 @@ export class CommercialReadinessService {
       );
     }
 
-    // 6. Página de Vendas Publicada
+    // 6. Página de Vendas Personalizada (opcional — /p/[slug] já renderiza automaticamente a página comercial padrão)
     const { data: salesPage } = await this.client
       .from('sales_pages')
       .select('id, is_published')
@@ -286,18 +286,18 @@ export class CommercialReadinessService {
     if (salesPage?.is_published) {
       satisfied.push({
         code: 'SALES_PAGE_PUBLISHED_OK',
-        label: 'Página de vendas publicada',
-        detail: `Página /p/${product.slug} ativa.`,
+        label: 'Página de vendas personalizada publicada',
+        detail: `Página personalizada /p/${product.slug} ativa.`,
         severity: 'OK',
       });
     } else {
-      pending.push({
-        code: 'SALES_PAGE_UNPUBLISHED',
-        label: 'Página de vendas ainda não publicada',
-        detail: 'Publique a página de vendas comercial do produto antes de ir para o Hotplace.',
-        severity: 'PENDING',
+      satisfied.push({
+        code: 'SALES_PAGE_DEFAULT_OK',
+        label: 'Página de vendas padrão automática (/p/[slug])',
+        detail: `Página comercial padrão /p/${product.slug} pronta automaticamente.`,
+        severity: 'OK',
       });
-      recommendations.push('Revise e publique a página de vendas em Configurar Página de Vendas.');
+      recommendations.push('Opcional: personalize a página de vendas em Configurar Página de Vendas para aumentar a conversão.');
     }
 
     // 7. Programa de Afiliados (Opcional — mas se ativo, deve usar commission_percentage válido 1..75)
