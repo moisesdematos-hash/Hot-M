@@ -40,8 +40,10 @@ import type { WhiteboardProjectRecord } from '@/modules/ai-studio/whiteboard-pro
 import {
   getExportPixelDimensions,
   type BackgroundMusicTrack,
+  type BoardSurface,
   type ExportResolution,
   type HandStyle,
+  type SubtitleStyle,
   type VoiceLocale,
   type WhiteboardCreationMode,
   type WhiteboardElement,
@@ -1136,6 +1138,83 @@ export default function WhiteboardStudio2Workspace({
           </div>
         </div>
 
+        {/* ⚡ 6 Templates Prontos de Alta Conversão (1 Clique) */}
+        <div className={`p-4 rounded-2xl border space-y-2.5 ${panelClass}`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-black text-slate-900 dark:text-white">
+              ⚡ Templates Prontos de Alta Conversão (1 Clique)
+            </span>
+            <span className="text-[11px] text-slate-500">Escolhe um molde e a IA gera o vídeo completo</span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+            {[
+              {
+                label: '🔥 VSL Vendas (60s)',
+                title: `VSL: ${productTitle || 'Oferta Irresistível'}`,
+                topic: `Vídeo de vendas persuasivo de 60 segundos para ${productTitle || 'o meu produto digital'}: problema real, solução prática, prova social, pagamento em Kwanzas via Multicaixa e chamada para acção imediata.`,
+                styleId: 'COLOR_ACCENTS' as WhiteboardStyleId,
+                aspect: '16:9' as const,
+              },
+              {
+                label: '📱 Reels / Status 9:16',
+                title: `Reels Viral: ${productTitle || 'Dica Rápida'}`,
+                topic: `Vídeo vertical curto (30s) estilo Reels e WhatsApp Status com gancho forte nos primeiros 3 segundos, 3 benefícios visuais rápidos e CTA directa para ${productTitle || 'o meu produto'}.`,
+                styleId: 'ANIMATED_SKETCH' as WhiteboardStyleId,
+                aspect: '9:16' as const,
+              },
+              {
+                label: '🎓 Aula Explicativa',
+                title: `Aula: ${productTitle || 'Conceito Essencial'}`,
+                topic: `Aula didáctica passo a passo explicando os fundamentos de ${productTitle || 'o tema principal'} com diagramas claros, exemplos práticos de Angola e resumo final.`,
+                styleId: 'EDUCATIONAL' as WhiteboardStyleId,
+                aspect: '16:9' as const,
+              },
+              {
+                label: '💻 Pitch de SaaS',
+                title: `Pitch SaaS: ${productTitle || 'Meu Software'}`,
+                topic: `Apresentação executiva do software SaaS ${productTitle || 'da minha plataforma'}: dor do mercado, demonstração dos 3 módulos principais, segurança, licença automática HOT-M e convite para testar hoje.`,
+                styleId: 'CORPORATE' as WhiteboardStyleId,
+                aspect: '16:9' as const,
+              },
+              {
+                label: '📘 Resumo de Livro',
+                title: `Resumo: ${productTitle || 'Ideias-Chave'}`,
+                topic: `Resumo animado quadro-a-quadro das 4 grandes lições práticas de ${productTitle || 'este livro/e-book'}, com metáforas visuais memoráveis e plano de acção imediato.`,
+                styleId: 'CLASSIC_BW' as WhiteboardStyleId,
+                aspect: '16:9' as const,
+              },
+              {
+                label: '🧭 Tutorial Passo-a-Passo',
+                title: `Tutorial: ${productTitle || 'Guia Prático'}`,
+                topic: `Tutorial visual em 4 passos simples mostrando exactamente como começar e obter resultados com ${productTitle || 'este método'}, sem complicações técnicas.`,
+                styleId: 'HAND_DRAWN_INFOGRAPHIC' as WhiteboardStyleId,
+                aspect: '16:9' as const,
+              },
+            ].map((tpl) => (
+              <button
+                key={tpl.label}
+                type="button"
+                disabled={isGenerating}
+                onClick={() => {
+                  setSelectedStyleId(tpl.styleId);
+                  setPromptTitle(tpl.title);
+                  setPromptTopic(tpl.topic);
+                  setTargetMinutes(tpl.aspect === '9:16' ? 1 : 2);
+                  void handleGenerateProject({
+                    title: tpl.title,
+                    topic: tpl.topic,
+                    styleId: tpl.styleId,
+                    mode: 'IDEA',
+                  });
+                }}
+                className="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:border-orange-500 hover:bg-orange-50 dark:hover:bg-orange-950/30 text-[11px] font-bold text-left transition disabled:opacity-50"
+              >
+                {tpl.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         {error && (
           <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
@@ -1494,7 +1573,84 @@ export default function WhiteboardStudio2Workspace({
 
       {(error || success) && (
         <div className="px-4 pt-3 space-y-1.5">
-          {error && (
+          {/* ⚡ 6 Templates Prontos de Alta Conversão (1 Clique) */}
+        <div className={`p-4 rounded-2xl border space-y-2.5 ${panelClass}`}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-black text-slate-900 dark:text-white">
+              ⚡ Templates Prontos de Alta Conversão (1 Clique)
+            </span>
+            <span className="text-[11px] text-slate-500">Escolhe um molde e a IA gera o vídeo completo</span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+            {[
+              {
+                label: '🔥 VSL Vendas (60s)',
+                title: `VSL: ${productTitle || 'Oferta Irresistível'}`,
+                topic: `Vídeo de vendas persuasivo de 60 segundos para ${productTitle || 'o meu produto digital'}: problema real, solução prática, prova social, pagamento em Kwanzas via Multicaixa e chamada para acção imediata.`,
+                styleId: 'COLOR_ACCENTS' as WhiteboardStyleId,
+                aspect: '16:9' as const,
+              },
+              {
+                label: '📱 Reels / Status 9:16',
+                title: `Reels Viral: ${productTitle || 'Dica Rápida'}`,
+                topic: `Vídeo vertical curto (30s) estilo Reels e WhatsApp Status com gancho forte nos primeiros 3 segundos, 3 benefícios visuais rápidos e CTA directa para ${productTitle || 'o meu produto'}.`,
+                styleId: 'ANIMATED_SKETCH' as WhiteboardStyleId,
+                aspect: '9:16' as const,
+              },
+              {
+                label: '🎓 Aula Explicativa',
+                title: `Aula: ${productTitle || 'Conceito Essencial'}`,
+                topic: `Aula didáctica passo a passo explicando os fundamentos de ${productTitle || 'o tema principal'} com diagramas claros, exemplos práticos de Angola e resumo final.`,
+                styleId: 'EDUCATIONAL' as WhiteboardStyleId,
+                aspect: '16:9' as const,
+              },
+              {
+                label: '💻 Pitch de SaaS',
+                title: `Pitch SaaS: ${productTitle || 'Meu Software'}`,
+                topic: `Apresentação executiva do software SaaS ${productTitle || 'da minha plataforma'}: dor do mercado, demonstração dos 3 módulos principais, segurança, licença automática HOT-M e convite para testar hoje.`,
+                styleId: 'CORPORATE' as WhiteboardStyleId,
+                aspect: '16:9' as const,
+              },
+              {
+                label: '📘 Resumo de Livro',
+                title: `Resumo: ${productTitle || 'Ideias-Chave'}`,
+                topic: `Resumo animado quadro-a-quadro das 4 grandes lições práticas de ${productTitle || 'este livro/e-book'}, com metáforas visuais memoráveis e plano de acção imediato.`,
+                styleId: 'CLASSIC_BW' as WhiteboardStyleId,
+                aspect: '16:9' as const,
+              },
+              {
+                label: '🧭 Tutorial Passo-a-Passo',
+                title: `Tutorial: ${productTitle || 'Guia Prático'}`,
+                topic: `Tutorial visual em 4 passos simples mostrando exactamente como começar e obter resultados com ${productTitle || 'este método'}, sem complicações técnicas.`,
+                styleId: 'HAND_DRAWN_INFOGRAPHIC' as WhiteboardStyleId,
+                aspect: '16:9' as const,
+              },
+            ].map((tpl) => (
+              <button
+                key={tpl.label}
+                type="button"
+                disabled={isGenerating}
+                onClick={() => {
+                  setSelectedStyleId(tpl.styleId);
+                  setPromptTitle(tpl.title);
+                  setPromptTopic(tpl.topic);
+                  setTargetMinutes(tpl.aspect === '9:16' ? 1 : 2);
+                  void handleGenerateProject({
+                    title: tpl.title,
+                    topic: tpl.topic,
+                    styleId: tpl.styleId,
+                    mode: 'IDEA',
+                  });
+                }}
+                className="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:border-orange-500 hover:bg-orange-50 dark:hover:bg-orange-950/30 text-[11px] font-bold text-left transition disabled:opacity-50"
+              >
+                {tpl.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {error && (
             <div className="p-2.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-semibold flex items-center gap-2">
               <AlertCircle className="w-4 h-4" /> {error}
             </div>
@@ -1751,6 +1907,76 @@ export default function WhiteboardStudio2Workspace({
                   <option value="TECH_PEN">Caneta Técnica</option>
                   <option value="NONE">Sem Mão (Desenho Progressivo)</option>
                 </select>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-500 mb-1">🎨 Superfície do Quadro</label>
+                <select
+                  value={project.style.boardSurface || 'WHITEBOARD'}
+                  onChange={(e) =>
+                    mutateProject((p) => ({
+                      ...p,
+                      style: { ...p.style, boardSurface: e.target.value as BoardSurface },
+                    }))
+                  }
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-bold"
+                >
+                  <option value="WHITEBOARD">⬜ Quadro Branco Clássico</option>
+                  <option value="CHALKBOARD">🟩 Quadro Negro de Giz (Chalkboard)</option>
+                  <option value="GLASSBOARD">🌌 Vidro Futurista (Glassboard Neon)</option>
+                  <option value="KRAFT_PAPER">📜 Papel Kraft / Caderno Editorial</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-500 mb-1">🎬 Estilo de Legendas Sincronizadas</label>
+                <select
+                  value={project.style.subtitleStyle || 'VIRAL_REELS'}
+                  onChange={(e) =>
+                    mutateProject((p) => ({
+                      ...p,
+                      style: { ...p.style, subtitleStyle: e.target.value as SubtitleStyle },
+                    }))
+                  }
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-bold"
+                >
+                  <option value="VIRAL_REELS">🔥 Viral Reels / CapCut (Palavra Destacada)</option>
+                  <option value="EDUCATIONAL">🎓 Educativo (Barra Limpa)</option>
+                  <option value="CLASSIC">✨ Clássico Amarelo (Cinema)</option>
+                  <option value="NONE">🚫 Sem Legendas</option>
+                </select>
+              </div>
+
+              <label className="flex items-center gap-2 text-xs font-bold cursor-pointer p-2 rounded-xl bg-orange-50/70 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-900/50">
+                <input
+                  type="checkbox"
+                  checked={project.style.cinematicCamera !== false}
+                  onChange={(e) =>
+                    mutateProject((p) => ({
+                      ...p,
+                      style: { ...p.style, cinematicCamera: e.target.checked },
+                    }))
+                  }
+                  className="accent-orange-600"
+                />
+                <span>🎥 Câmara Cinemática (Pan &amp; Zoom Auto)</span>
+              </label>
+
+              <div>
+                <label className="block font-bold text-slate-500 mb-1">🖼️ Marca d&apos;Água / Logótipo (canto)</label>
+                <input
+                  type="text"
+                  maxLength={60}
+                  value={project.style.watermarkText || ''}
+                  onChange={(e) =>
+                    mutateProject((p) => ({
+                      ...p,
+                      style: { ...p.style, watermarkText: e.target.value },
+                    }))
+                  }
+                  placeholder="Ex: VIRALBOOK IA • HOT-M"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs"
+                />
               </div>
 
               <div>
@@ -2148,6 +2374,20 @@ export default function WhiteboardStudio2Workspace({
                     }
                   />
                   Som Suave nas Transições de Cena
+                </label>
+                <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={project.audio.autoDuckingEnabled !== false}
+                    onChange={(e) =>
+                      mutateProject((p) => ({
+                        ...p,
+                        audio: { ...p.audio, autoDuckingEnabled: e.target.checked },
+                      }))
+                    }
+                    className="accent-orange-600"
+                  />
+                  🎚️ Auto-Ducking (baixa música quando a voz fala)
                 </label>
               </div>
             </div>

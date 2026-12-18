@@ -357,8 +357,18 @@ export function renderProjectAudioTrackPCM(
       const release = Math.min(1, (chordSec - localChordT) / 0.4);
       const env = attack * decay * release;
 
-      // Smooth ducking when voice is active so narrator stays crystal clear
-      const duck = audio.voiceEnabled ? 0.48 : 1.0;
+      // Dynamic Auto-Ducking: baixa suavemente a música quando a voz fala e sobe nas pausas
+      const inSpeech =
+        audio.voiceEnabled &&
+        plan.scenes.some((sc) => t >= sc.globalStartSec && t <= sc.globalStartSec + sc.estimatedSpeechSec);
+      const duck =
+        audio.autoDuckingEnabled === false
+          ? 1.0
+          : inSpeech
+          ? 0.32
+          : audio.voiceEnabled
+          ? 0.85
+          : 1.0;
 
       // Warm sub-bass root note (one octave below chord root)
       const rootSub = chord[0]! * 0.5;
@@ -423,7 +433,11 @@ export function renderProjectAudioTrackPCM(
         const pink = (b0 + b1 + b2 + white * 0.1848) * 0.16;
 
         const mod = 0.72 + 0.28 * Math.sin(2 * Math.PI * 11 * (i / sampleRate));
-        const val = pink * env * mod * sfxGain;
+        const isLaser = project.style.handStyle === 'AI_HOLOGRAM_LASER';
+        const laserHum = isLaser
+          ? Math.sin(2 * Math.PI * (340 + 60 * Math.sin(2 * Math.PI * 6 * (i / sampleRate))) * (i / sampleRate)) * 0.22
+          : 0;
+        const val = (pink * mod + laserHum) * env * sfxGain;
         left[i] = (left[i] ?? 0) + val;
         right[i] = (right[i] ?? 0) + val;
       }

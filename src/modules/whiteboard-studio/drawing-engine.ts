@@ -503,7 +503,74 @@ function drawBackground(
   height: number,
   style: WhiteboardStyleConfig
 ) {
+  const surface = style.boardSurface || 'WHITEBOARD';
   const preset = getWhiteboardStylePreset(style.styleId);
+
+  if (surface === 'CHALKBOARD') {
+    const grad = ctx.createRadialGradient(width * 0.5, height * 0.45, 120, width * 0.5, height * 0.5, width * 0.72);
+    grad.addColorStop(0, '#1e3a2f');
+    grad.addColorStop(0.65, '#152b23');
+    grad.addColorStop(1, '#0d1d17');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Moldura de madeira subtil do quadro negro
+    ctx.strokeStyle = '#78350f';
+    ctx.lineWidth = 14;
+    ctx.strokeRect(7, 7, width - 14, height - 14);
+    return;
+  }
+
+  if (surface === 'GLASSBOARD') {
+    const grad = ctx.createLinearGradient(0, 0, width, height);
+    grad.addColorStop(0, '#020617');
+    grad.addColorStop(0.5, '#0f172a');
+    grad.addColorStop(1, '#0b1120');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Grelha neon subtil estilo estúdio futurista
+    ctx.save();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x <= width; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, height);
+      ctx.stroke();
+    }
+    for (let y = 0; y <= height; y += 64) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (surface === 'KRAFT_PAPER') {
+    const grad = ctx.createLinearGradient(0, 0, width, height);
+    grad.addColorStop(0, '#f5ead6');
+    grad.addColorStop(1, '#ead7b7');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+
+    if (style.showGrid) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(120, 53, 15, 0.09)';
+      ctx.lineWidth = 1;
+      for (let y = 72; y < height; y += 54) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    return;
+  }
+
   ctx.fillStyle = style.backgroundColor;
   ctx.fillRect(0, 0, width, height);
 
@@ -898,6 +965,17 @@ export function renderWhiteboardV2Frame(params: {
   const scaleX = canvasWidth / virtualW;
   const scaleY = canvasHeight / virtualH;
   const speed = style.drawSpeed || 1.0;
+  const surface = style.boardSurface || 'WHITEBOARD';
+  const isDarkSurface = surface === 'CHALKBOARD' || surface === 'GLASSBOARD';
+
+  // Ajusta automaticamente a cor do marcador em superfícies escuras (Giz branco / Neon claro)
+  const effectiveStyle: WhiteboardStyleConfig = isDarkSurface
+    ? {
+        ...style,
+        markerColor: surface === 'CHALKBOARD' ? '#f8fafc' : '#e2e8f0',
+        accentColor: surface === 'GLASSBOARD' ? '#38bdf8' : '#fbbf24',
+      }
+    : style;
 
   ctx.save();
   ctx.scale(scaleX, scaleY);
@@ -915,15 +993,40 @@ export function renderWhiteboardV2Frame(params: {
     }
   }
 
-  drawBackground(ctx, virtualW, virtualH, style);
-
-  // Top progress bar
-  const sceneRatio = Math.min(1, Math.max(0, sceneTimeSec / Math.max(1, scene.durationSeconds)));
-  ctx.fillStyle = style.accentColor;
-  ctx.fillRect(0, 0, virtualW * ((scene.sceneNumber - 1 + sceneRatio) / Math.max(1, totalScenes)), 8);
+  drawBackground(ctx, virtualW, virtualH, effectiveStyle);
 
   // Render elements in chronological start order
   const sorted = [...scene.elements].sort((a, b) => a.startTimeSec - b.startTimeSec);
+
+  // 🎥 Câmara Cinemática Automática (Pan & Zoom suave acompanhando o elemento activo)
+  const cinematicOn = style.cinematicCamera !== false && !selectedElementId;
+  let camZoom = 1;
+  let camFocusX = virtualW / 2;
+  let camFocusY = virtualH / 2;
+
+  if (cinematicOn && sorted.length > 0) {
+    const activeEl = sorted.find((el) => {
+      const dur = Math.max(0.2, el.durationSec / speed);
+      return sceneTimeSec >= el.startTimeSec && sceneTimeSec <= el.startTimeSec + dur;
+    });
+    const sceneEndWindow = Math.max(0, scene.durationSeconds - sceneTimeSec);
+    if (activeEl && sceneEndWindow > 1.0) {
+      const dur = Math.max(0.2, activeEl.durationSec / speed);
+      const localP = Math.min(1, Math.max(0, (sceneTimeSec - activeEl.startTimeSec) / dur));
+      const zoomEase = Math.sin(localP * Math.PI); // aproxima no meio do desenho e suaviza nas pontas
+      camZoom = 1 + 0.14 * zoomEase;
+      camFocusX = Math.max(virtualW * 0.25, Math.min(virtualW * 0.75, activeEl.x + activeEl.width / 2));
+      camFocusY = Math.max(virtualH * 0.25, Math.min(virtualH * 0.72, activeEl.y + activeEl.height / 2));
+    }
+  }
+
+  ctx.save();
+  if (camZoom > 1.001) {
+    ctx.translate(virtualW / 2, virtualH / 2);
+    ctx.scale(camZoom, camZoom);
+    ctx.translate(-camFocusX, -camFocusY);
+  }
+
   let activePen: ActivePenPose | null = null;
   let activeElementId: string | null = null;
   let lastFinishedPen: ActivePenPose | null = null;
@@ -945,7 +1048,7 @@ export function renderWhiteboardV2Frame(params: {
     }
 
     const localP = Math.min(1, (sceneTimeSec - el.startTimeSec) / effectiveDur);
-    const pen = renderElementAtProgress(ctx, el, localP, style);
+    const pen = renderElementAtProgress(ctx, el, localP, effectiveStyle);
 
     if (localP < 1 && pen) {
       activePen = pen;
@@ -965,23 +1068,108 @@ export function renderWhiteboardV2Frame(params: {
     }
   }
 
-  // Draw Virtual Hand on top of active stroke
+  // Draw Virtual Hand / Laser / Quill on top of active stroke
   if (activePen) {
-    drawVirtualHand(ctx, activePen, style.handStyle, style.markerColor);
+    drawVirtualHand(ctx, activePen, effectiveStyle.handStyle, effectiveStyle.markerColor);
   }
 
-  // Clean bottom subtitle bar
-  if (showSubtitles && (scene.subtitleText || scene.narration)) {
-    const sub = (scene.subtitleText || scene.narration).slice(0, 130);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
+  ctx.restore(); // End cinematic camera transform
+
+  // Top progress bar (fixo no ecrã fora do zoom)
+  const sceneRatio = Math.min(1, Math.max(0, sceneTimeSec / Math.max(1, scene.durationSeconds)));
+  ctx.fillStyle = effectiveStyle.accentColor;
+  ctx.fillRect(0, 0, virtualW * ((scene.sceneNumber - 1 + sceneRatio) / Math.max(1, totalScenes)), 8);
+
+  // 🖼️ Marca d'Água / Logótipo do Produtor no canto superior direito
+  const wm = style.watermarkText?.trim();
+  if (wm) {
+    ctx.save();
+    ctx.font = '800 22px "Segoe UI", system-ui, sans-serif';
+    const textW = Math.min(420, ctx.measureText(wm).width + 32);
+    ctx.fillStyle = isDarkSurface ? 'rgba(255, 255, 255, 0.14)' : 'rgba(15, 23, 42, 0.08)';
     ctx.beginPath();
-    ctx.roundRect(140, virtualH - 96, virtualW - 280, 64, 16);
+    ctx.roundRect(virtualW - textW - 36, 26, textW, 44, 12);
     ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '600 26px "Segoe UI", system-ui, sans-serif';
+    ctx.fillStyle = isDarkSurface ? 'rgba(248, 250, 252, 0.82)' : 'rgba(15, 23, 42, 0.65)';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(sub, virtualW / 2, virtualH - 64, virtualW - 340);
+    ctx.fillText(wm, virtualW - textW / 2 - 36, 48, textW - 20);
+    ctx.restore();
+  }
+
+  // 🎬 Legendas Dinâmicas Sincronizadas (VIRAL_REELS / EDUCATIONAL / CLASSIC)
+  const subtitleMode = style.subtitleStyle || 'VIRAL_REELS';
+  const rawSub = (scene.subtitleText || scene.narration || '').trim();
+  if (showSubtitles && subtitleMode !== 'NONE' && rawSub) {
+    const words = rawSub.split(/\s+/).filter(Boolean);
+    const activeWordIdx = Math.min(words.length - 1, Math.floor(sceneRatio * words.length));
+
+    if (subtitleMode === 'VIRAL_REELS') {
+      // Estilo CapCut/Reels: mostra blocos de 5 palavras com a palavra actual destacada a laranja vibrante
+      const chunkSize = 5;
+      const chunkStart = Math.floor(activeWordIdx / chunkSize) * chunkSize;
+      const chunkWords = words.slice(chunkStart, chunkStart + chunkSize);
+      const localActive = activeWordIdx - chunkStart;
+
+      ctx.save();
+      ctx.font = '900 44px "Segoe UI", system-ui, sans-serif';
+      const spacing = 18;
+      const widths = chunkWords.map((w) => ctx.measureText(w).width);
+      const totalW = widths.reduce((a, b) => a + b, 0) + spacing * Math.max(0, chunkWords.length - 1);
+      const boxW = Math.min(virtualW - 160, totalW + 72);
+
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.86)';
+      ctx.beginPath();
+      ctx.roundRect((virtualW - boxW) / 2, virtualH - 134, boxW, 86, 22);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(249, 115, 22, 0.65)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      let curX = (virtualW - Math.min(totalW, boxW - 48)) / 2;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      chunkWords.forEach((word, i) => {
+        const w = widths[i] || 0;
+        if (i === localActive) {
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath();
+          ctx.roundRect(curX - 10, virtualH - 118, w + 20, 54, 12);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+        } else {
+          ctx.fillStyle = '#f8fafc';
+        }
+        ctx.fillText(word, curX, virtualH - 91);
+        curX += w + spacing;
+      });
+      ctx.restore();
+    } else if (subtitleMode === 'EDUCATIONAL') {
+      // Barra educativa limpa em 2 linhas / frase completa
+      const sub = rawSub.slice(0, 145);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.beginPath();
+      ctx.roundRect(120, virtualH - 100, virtualW - 240, 68, 16);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 27px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(sub, virtualW / 2, virtualH - 66, virtualW - 300);
+    } else {
+      // CLASSIC: legenda minimalista com contorno escuro
+      const sub = rawSub.slice(0, 125);
+      ctx.save();
+      ctx.font = '700 30px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.9)';
+      ctx.lineWidth = 6;
+      ctx.strokeText(sub, virtualW / 2, virtualH - 62, virtualW - 260);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillText(sub, virtualW / 2, virtualH - 62, virtualW - 260);
+      ctx.restore();
+    }
   }
 
   ctx.restore();

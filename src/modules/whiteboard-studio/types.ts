@@ -93,6 +93,12 @@ export type BackgroundMusicTrack = z.infer<typeof BackgroundMusicTrackEnum>;
 export const ExportResolutionEnum = z.enum(['720p', '1080p', '4k']);
 export type ExportResolution = z.infer<typeof ExportResolutionEnum>;
 
+export const BoardSurfaceEnum = z.enum(['WHITEBOARD', 'CHALKBOARD', 'GLASSBOARD', 'KRAFT_PAPER']);
+export type BoardSurface = z.infer<typeof BoardSurfaceEnum>;
+
+export const SubtitleStyleEnum = z.enum(['VIRAL_REELS', 'EDUCATIONAL', 'CLASSIC', 'NONE']);
+export type SubtitleStyle = z.infer<typeof SubtitleStyleEnum>;
+
 export const WhiteboardElementSchema = z.object({
   id: z.string(),
   type: WhiteboardElementTypeEnum,
@@ -156,6 +162,10 @@ export const WhiteboardStyleConfigSchema = z.object({
   handwrittenFont: z.string().default('"Caveat", "Comic Sans MS", "Segoe Print", cursive'),
   drawSpeed: z.number().min(0.5).max(2.0).default(1.0),
   showGrid: z.boolean().default(true),
+  boardSurface: BoardSurfaceEnum.optional(),
+  cinematicCamera: z.boolean().optional(),
+  subtitleStyle: SubtitleStyleEnum.optional(),
+  watermarkText: z.string().max(60).optional(),
 });
 export type WhiteboardStyleConfig = z.infer<typeof WhiteboardStyleConfigSchema>;
 
@@ -171,6 +181,7 @@ export const WhiteboardAudioConfigSchema = z.object({
   markerSfxEnabled: z.boolean().default(true),
   markerSfxVolume: z.number().min(0).max(1).default(0.28),
   transitionSfxEnabled: z.boolean().default(true),
+  autoDuckingEnabled: z.boolean().optional(),
   customMusicDataUrl: z.string().optional(),
 });
 export type WhiteboardAudioConfig = z.infer<typeof WhiteboardAudioConfigSchema>;
