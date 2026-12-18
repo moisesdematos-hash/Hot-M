@@ -76,6 +76,7 @@ export default function NewProductPage() {
       }
 
       const createdId = data.product?.id as string | undefined;
+      const createdSlug = data.product?.slug as string | undefined;
 
       // Criar oferta AOA automaticamente se o utilizador informou um preço (0 = gratuito)
       const trimmedPrice = priceAoa.trim();
@@ -130,7 +131,7 @@ export default function NewProductPage() {
           }
         }
 
-        router.push('/dashboard/products');
+        router.push(createdSlug ? `/p/${createdSlug}` : '/marketplace');
         router.refresh();
         return;
       }

@@ -150,7 +150,9 @@ export default function EditProductPage() {
       if (!res.ok) throw new Error(data.error || 'Falha ao salvar alterações');
 
       setProduct(data.product);
-      setSuccess('✅ Dados do produto salvos com sucesso!');
+      setSuccess('✅ Rascunho / alterações salvas! A abrir Meus Produtos...');
+      router.push('/dashboard/products');
+      router.refresh();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erro ao salvar produto');
     } finally {
@@ -193,10 +195,13 @@ export default function EditProductPage() {
           );
         }
         setProduct((prev) => (prev ? { ...prev, status: 'PUBLISHED' } : prev));
-        setSuccess('🚀 Produto salvo e publicado com sucesso no Hotplace!');
+        setSuccess('🚀 Produto salvo e publicado! A abrir no Hotplace...');
       } else {
-        setSuccess('🚀 Alterações salvas e publicação actualizada no Hotplace!');
+        setSuccess('🚀 Publicação actualizada! A abrir no Hotplace...');
       }
+      const targetSlug = saveData.product?.slug || product?.slug;
+      router.push(targetSlug ? `/p/${targetSlug}` : '/marketplace');
+      router.refresh();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erro ao publicar produto');
     } finally {

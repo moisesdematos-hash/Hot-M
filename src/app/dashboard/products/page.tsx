@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import ProductSalesChartModal from '@/components/analytics/ProductSalesChartModal';
 import { ProductShareModal } from '@/components/products/ProductShareModal';
 
@@ -18,6 +19,7 @@ interface ProductItem {
 }
 
 export default function CreatorProductsPage() {
+  const router = useRouter();
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [viewMode, setViewMode] = useState<'MOSAIC' | 'DETAILS'>('MOSAIC');
   const [searchQuery, setSearchQuery] = useState('');
@@ -83,7 +85,7 @@ export default function CreatorProductsPage() {
     }
   }
 
-  async function handlePublishProduct(productId: string, productTitle: string) {
+  async function handlePublishProduct(productId: string, productTitle: string, productSlug?: string) {
     setBusyActionId(productId);
     setError(null);
     setPrepareNotice(null);
@@ -100,7 +102,10 @@ export default function CreatorProductsPage() {
       setProducts((prev) =>
         prev.map((item) => (item.id === productId ? { ...item, status: 'PUBLISHED' } : item))
       );
-      setPrepareNotice(`🚀 "${productTitle}" publicado com sucesso na loja Hotplace!`);
+      setPrepareNotice(`🚀 "${productTitle}" publicado! A abrir no Hotplace...`);
+      const targetSlug = data.product?.slug || productSlug;
+      router.push(targetSlug ? `/p/${targetSlug}` : '/marketplace');
+      router.refresh();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erro ao publicar produto');
     } finally {
@@ -550,7 +555,7 @@ export default function CreatorProductsPage() {
                   <button
                     type="button"
                     disabled={busyActionId === p.id || p.status === 'PUBLISHED' || p.status === 'ARCHIVED'}
-                    onClick={() => handlePublishProduct(p.id, safeTitle)}
+                    onClick={() => handlePublishProduct(p.id, safeTitle, safeSlug)}
                     title={
                       p.status === 'PUBLISHED'
                         ? 'Este produto já está publicado no Hotplace'
@@ -767,7 +772,7 @@ export default function CreatorProductsPage() {
                           <button
                             type="button"
                             disabled={busyActionId === p.id || p.status === 'PUBLISHED' || p.status === 'ARCHIVED'}
-                            onClick={() => handlePublishProduct(p.id, safeTitle)}
+                            onClick={() => handlePublishProduct(p.id, safeTitle, safeSlug)}
                             title={
                               p.status === 'PUBLISHED'
                                 ? 'Produto já publicado no Hotplace'
