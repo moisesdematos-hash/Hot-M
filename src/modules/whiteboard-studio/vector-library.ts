@@ -387,6 +387,427 @@ export const VECTOR_ASSETS: Record<string, VectorAssetDefinition> = {
       { points: [{ x: 0.66, y: 0.54 }, { x: 0.84, y: 0.34 }], colorRole: 'accent', lineWidthScale: 1.3 },
     ],
   },
+
+  // =========================================================================
+  // CULINÁRIA & GASTRONOMIA
+  // =========================================================================
+  chef_hat: {
+    key: 'chef_hat',
+    label: 'Chapéu de Chef',
+    category: 'icon',
+    strokes: [
+      { points: rectPoints(0.28, 0.56, 0.44, 0.26), colorRole: 'marker', fillRole: 'white', lineWidthScale: 1.25 },
+      { points: arcPoints(0.32, 0.46, 0.16, 0.16, Math.PI * 0.7, Math.PI * 1.9, 12), colorRole: 'marker', fillRole: 'white', lineWidthScale: 1.25 },
+      { points: arcPoints(0.5, 0.34, 0.2, 0.18, Math.PI, Math.PI * 2, 14), colorRole: 'marker', fillRole: 'white', lineWidthScale: 1.25 },
+      { points: arcPoints(0.68, 0.46, 0.16, 0.16, Math.PI * 1.1, Math.PI * 2.3, 12), colorRole: 'marker', fillRole: 'white', lineWidthScale: 1.25 },
+      { points: [{ x: 0.28, y: 0.72 }, { x: 0.72, y: 0.72 }], colorRole: 'accent', lineWidthScale: 1.4 },
+    ],
+  },
+
+  cooking_pot: {
+    key: 'cooking_pot',
+    label: 'Panela Gourmet',
+    category: 'icon',
+    strokes: [
+      { points: rectPoints(0.22, 0.44, 0.56, 0.38), colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.3 },
+      { points: [{ x: 0.12, y: 0.52 }, { x: 0.22, y: 0.52 }], colorRole: 'marker', lineWidthScale: 1.4 },
+      { points: [{ x: 0.78, y: 0.52 }, { x: 0.88, y: 0.52 }], colorRole: 'marker', lineWidthScale: 1.4 },
+      { points: [{ x: 0.2, y: 0.44 }, { x: 0.8, y: 0.44 }], colorRole: 'accent', lineWidthScale: 1.4 },
+      { points: [{ x: 0.38, y: 0.34 }, { x: 0.35, y: 0.22 }, { x: 0.4, y: 0.14 }], colorRole: 'accent', lineWidthScale: 1.1 },
+      { points: [{ x: 0.52, y: 0.32 }, { x: 0.49, y: 0.2 }, { x: 0.54, y: 0.12 }], colorRole: 'accent', lineWidthScale: 1.1 },
+      { points: [{ x: 0.64, y: 0.34 }, { x: 0.61, y: 0.22 }, { x: 0.66, y: 0.14 }], colorRole: 'accent', lineWidthScale: 1.1 },
+    ],
+  },
+
+  plate_fork: {
+    key: 'plate_fork',
+    label: 'Prato & Talheres',
+    category: 'icon',
+    strokes: [
+      { points: circlePoints(0.5, 0.52, 0.26, 22), colorRole: 'marker', fillRole: 'white', lineWidthScale: 1.3 },
+      { points: circlePoints(0.5, 0.52, 0.16, 18), colorRole: 'accent', fillRole: 'accent_soft', lineWidthScale: 1.0 },
+      { points: [{ x: 0.14, y: 0.24 }, { x: 0.14, y: 0.8 }], colorRole: 'marker', lineWidthScale: 1.2 },
+      { points: [{ x: 0.1, y: 0.24 }, { x: 0.1, y: 0.4 }, { x: 0.18, y: 0.4 }, { x: 0.18, y: 0.24 }], colorRole: 'marker', lineWidthScale: 1.0 },
+      { points: [{ x: 0.86, y: 0.24 }, { x: 0.86, y: 0.8 }], colorRole: 'marker', lineWidthScale: 1.2 },
+      { points: [{ x: 0.86, y: 0.24 }, { x: 0.91, y: 0.42 }, { x: 0.86, y: 0.46 }], colorRole: 'marker', lineWidthScale: 1.0 },
+    ],
+  },
+
+  coffee_cup: {
+    key: 'coffee_cup',
+    label: 'Café & Pausa',
+    category: 'icon',
+    strokes: [
+      { points: [{ x: 0.22, y: 0.4 }, { x: 0.72, y: 0.4 }, { x: 0.66, y: 0.8 }, { x: 0.28, y: 0.8 }, { x: 0.22, y: 0.4 }], colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.3 },
+      { points: arcPoints(0.72, 0.58, 0.12, 0.12, -Math.PI / 2, Math.PI / 2, 12), colorRole: 'marker', lineWidthScale: 1.3 },
+      { points: [{ x: 0.16, y: 0.84 }, { x: 0.78, y: 0.84 }], colorRole: 'accent', lineWidthScale: 1.4 },
+      { points: [{ x: 0.4, y: 0.32 }, { x: 0.44, y: 0.18 }], colorRole: 'accent', lineWidthScale: 1.1 },
+      { points: [{ x: 0.54, y: 0.32 }, { x: 0.58, y: 0.18 }], colorRole: 'accent', lineWidthScale: 1.1 },
+    ],
+  },
+
+  // =========================================================================
+  // SAÚDE, MEDICINA & FITNESS
+  // =========================================================================
+  heart_health: {
+    key: 'heart_health',
+    label: 'Saúde & Coração',
+    category: 'icon',
+    strokes: [
+      { points: [{ x: 0.5, y: 0.84 }, { x: 0.16, y: 0.48 }, { x: 0.22, y: 0.24 }, { x: 0.38, y: 0.2 }, { x: 0.5, y: 0.34 }, { x: 0.62, y: 0.2 }, { x: 0.78, y: 0.24 }, { x: 0.84, y: 0.48 }, { x: 0.5, y: 0.84 }], colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.35 },
+      { points: [{ x: 0.24, y: 0.52 }, { x: 0.4, y: 0.52 }, { x: 0.46, y: 0.38 }, { x: 0.54, y: 0.64 }, { x: 0.6, y: 0.52 }, { x: 0.76, y: 0.52 }], colorRole: 'accent', lineWidthScale: 1.4 },
+    ],
+  },
+
+  medical_cross: {
+    key: 'medical_cross',
+    label: 'Medicina & Clínica',
+    category: 'icon',
+    strokes: [
+      { points: circlePoints(0.5, 0.5, 0.38, 22), colorRole: 'marker', fillRole: 'white', lineWidthScale: 1.25 },
+      { points: [{ x: 0.42, y: 0.26 }, { x: 0.58, y: 0.26 }, { x: 0.58, y: 0.42 }, { x: 0.74, y: 0.42 }, { x: 0.74, y: 0.58 }, { x: 0.58, y: 0.58 }, { x: 0.58, y: 0.74 }, { x: 0.42, y: 0.74 }, { x: 0.42, y: 0.58 }, { x: 0.26, y: 0.58 }, { x: 0.26, y: 0.42 }, { x: 0.42, y: 0.42 }, { x: 0.42, y: 0.26 }], colorRole: 'accent', fillRole: 'accent_soft', lineWidthScale: 1.3 },
+    ],
+  },
+
+  dumbbell_fitness: {
+    key: 'dumbbell_fitness',
+    label: 'Fitness & Treino',
+    category: 'icon',
+    strokes: [
+      { points: rectPoints(0.14, 0.32, 0.12, 0.36), colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.3 },
+      { points: rectPoints(0.26, 0.38, 0.08, 0.24), colorRole: 'accent', lineWidthScale: 1.2 },
+      { points: [{ x: 0.34, y: 0.5 }, { x: 0.66, y: 0.5 }], colorRole: 'marker', lineWidthScale: 1.8 },
+      { points: rectPoints(0.66, 0.38, 0.08, 0.24), colorRole: 'accent', lineWidthScale: 1.2 },
+      { points: rectPoints(0.74, 0.32, 0.12, 0.36), colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.3 },
+    ],
+  },
+
+  apple_nutrition: {
+    key: 'apple_nutrition',
+    label: 'Nutrição & Bem-Estar',
+    category: 'icon',
+    strokes: [
+      { points: circlePoints(0.42, 0.56, 0.24, 18), colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.25 },
+      { points: circlePoints(0.58, 0.56, 0.24, 18), colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.25 },
+      { points: [{ x: 0.5, y: 0.34 }, { x: 0.52, y: 0.18 }], colorRole: 'marker', lineWidthScale: 1.3 },
+      { points: [{ x: 0.52, y: 0.24 }, { x: 0.68, y: 0.16 }, { x: 0.62, y: 0.3 }, { x: 0.52, y: 0.24 }], colorRole: 'accent', fillRole: 'accent_soft', lineWidthScale: 1.2 },
+    ],
+  },
+
+  // =========================================================================
+  // MARKETING DIGITAL, REDES SOCIAIS, E-COMMERCE & TECNOLOGIA
+  // =========================================================================
+  smartphone_app: {
+    key: 'smartphone_app',
+    label: 'Smartphone & App',
+    category: 'business',
+    strokes: [
+      { points: rectPoints(0.3, 0.12, 0.4, 0.76), colorRole: 'marker', fillRole: 'white', lineWidthScale: 1.35 },
+      { points: rectPoints(0.35, 0.22, 0.3, 0.52), colorRole: 'accent', fillRole: 'accent_soft', lineWidthScale: 1.0 },
+      { points: [{ x: 0.44, y: 0.17 }, { x: 0.56, y: 0.17 }], colorRole: 'marker', lineWidthScale: 1.1 },
+      { points: circlePoints(0.5, 0.81, 0.035, 10), colorRole: 'marker', lineWidthScale: 1.1 },
+    ],
+  },
+
+  megaphone_ads: {
+    key: 'megaphone_ads',
+    label: 'Marketing & Anúncios',
+    category: 'business',
+    strokes: [
+      { points: [{ x: 0.2, y: 0.44 }, { x: 0.68, y: 0.22 }, { x: 0.68, y: 0.74 }, { x: 0.2, y: 0.56 }, { x: 0.2, y: 0.44 }], colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.35 },
+      { points: [{ x: 0.28, y: 0.58 }, { x: 0.34, y: 0.82 }, { x: 0.44, y: 0.8 }, { x: 0.38, y: 0.62 }], colorRole: 'marker', lineWidthScale: 1.25 },
+      { points: [{ x: 0.76, y: 0.36 }, { x: 0.88, y: 0.28 }], colorRole: 'accent', lineWidthScale: 1.3 },
+      { points: [{ x: 0.78, y: 0.48 }, { x: 0.9, y: 0.48 }], colorRole: 'accent', lineWidthScale: 1.3 },
+      { points: [{ x: 0.76, y: 0.6 }, { x: 0.88, y: 0.68 }], colorRole: 'accent', lineWidthScale: 1.3 },
+    ],
+  },
+
+  shopping_cart: {
+    key: 'shopping_cart',
+    label: 'Loja & E-commerce',
+    category: 'business',
+    strokes: [
+      { points: [{ x: 0.12, y: 0.24 }, { x: 0.24, y: 0.24 }, { x: 0.34, y: 0.66 }, { x: 0.78, y: 0.66 }, { x: 0.86, y: 0.34 }, { x: 0.27, y: 0.34 }], colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.35 },
+      { points: circlePoints(0.4, 0.78, 0.06, 12), colorRole: 'accent', lineWidthScale: 1.3 },
+      { points: circlePoints(0.72, 0.78, 0.06, 12), colorRole: 'accent', lineWidthScale: 1.3 },
+    ],
+  },
+
+  video_camera: {
+    key: 'video_camera',
+    label: 'Vídeo & YouTube',
+    category: 'education',
+    strokes: [
+      { points: rectPoints(0.14, 0.28, 0.5, 0.44), colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.35 },
+      { points: [{ x: 0.64, y: 0.42 }, { x: 0.86, y: 0.28 }, { x: 0.86, y: 0.72 }, { x: 0.64, y: 0.58 }], colorRole: 'marker', fillRole: 'white', lineWidthScale: 1.3 },
+      { points: [{ x: 0.34, y: 0.4 }, { x: 0.5, y: 0.5 }, { x: 0.34, y: 0.6 }, { x: 0.34, y: 0.4 }], colorRole: 'accent', lineWidthScale: 1.3 },
+    ],
+  },
+
+  laptop_code: {
+    key: 'laptop_code',
+    label: 'Software & SaaS',
+    category: 'engineering',
+    strokes: [
+      { points: rectPoints(0.2, 0.2, 0.6, 0.44), colorRole: 'marker', fillRole: 'white', lineWidthScale: 1.35 },
+      { points: [{ x: 0.1, y: 0.64 }, { x: 0.9, y: 0.64 }, { x: 0.82, y: 0.78 }, { x: 0.18, y: 0.78 }, { x: 0.1, y: 0.64 }], colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.3 },
+      { points: [{ x: 0.38, y: 0.34 }, { x: 0.3, y: 0.42 }, { x: 0.38, y: 0.5 }], colorRole: 'accent', lineWidthScale: 1.3 },
+      { points: [{ x: 0.62, y: 0.34 }, { x: 0.7, y: 0.42 }, { x: 0.62, y: 0.5 }], colorRole: 'accent', lineWidthScale: 1.3 },
+      { points: [{ x: 0.54, y: 0.32 }, { x: 0.46, y: 0.52 }], colorRole: 'accent', lineWidthScale: 1.2 },
+    ],
+  },
+
+  ai_robot: {
+    key: 'ai_robot',
+    label: 'Inteligência Artificial',
+    category: 'engineering',
+    strokes: [
+      { points: rectPoints(0.24, 0.28, 0.52, 0.46), colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.35 },
+      { points: [{ x: 0.5, y: 0.28 }, { x: 0.5, y: 0.14 }], colorRole: 'marker', lineWidthScale: 1.3 },
+      { points: circlePoints(0.5, 0.12, 0.04, 10), colorRole: 'accent', lineWidthScale: 1.3 },
+      { points: circlePoints(0.38, 0.46, 0.055, 12), colorRole: 'accent', fillRole: 'white', lineWidthScale: 1.2 },
+      { points: circlePoints(0.62, 0.46, 0.055, 12), colorRole: 'accent', fillRole: 'white', lineWidthScale: 1.2 },
+      { points: [{ x: 0.36, y: 0.62 }, { x: 0.64, y: 0.62 }], colorRole: 'marker', lineWidthScale: 1.3 },
+      { points: [{ x: 0.34, y: 0.74 }, { x: 0.34, y: 0.88 }], colorRole: 'marker', lineWidthScale: 1.2 },
+      { points: [{ x: 0.66, y: 0.74 }, { x: 0.66, y: 0.88 }], colorRole: 'marker', lineWidthScale: 1.2 },
+    ],
+  },
+
+  // =========================================================================
+  // FINANÇAS, IMOBILIÁRIA & NEGÓCIOS
+  // =========================================================================
+  growth_chart: {
+    key: 'growth_chart',
+    label: 'Crescimento & Lucro',
+    category: 'business',
+    strokes: [
+      { points: [{ x: 0.16, y: 0.18 }, { x: 0.16, y: 0.82 }, { x: 0.86, y: 0.82 }], colorRole: 'marker', lineWidthScale: 1.35 },
+      { points: rectPoints(0.24, 0.6, 0.12, 0.22), colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.15 },
+      { points: rectPoints(0.44, 0.46, 0.12, 0.36), colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.15 },
+      { points: rectPoints(0.64, 0.28, 0.12, 0.54), colorRole: 'accent', fillRole: 'accent_soft', lineWidthScale: 1.25 },
+      { points: [{ x: 0.24, y: 0.5 }, { x: 0.5, y: 0.36 }, { x: 0.76, y: 0.18 }], colorRole: 'accent', lineWidthScale: 1.4 },
+    ],
+  },
+
+  credit_card: {
+    key: 'credit_card',
+    label: 'Pagamentos & Multicaixa',
+    category: 'business',
+    strokes: [
+      { points: rectPoints(0.14, 0.26, 0.72, 0.48), colorRole: 'marker', fillRole: 'white', lineWidthScale: 1.35 },
+      { points: [{ x: 0.14, y: 0.4 }, { x: 0.86, y: 0.4 }], colorRole: 'accent', lineWidthScale: 1.8 },
+      { points: rectPoints(0.22, 0.5, 0.14, 0.1), colorRole: 'accent', fillRole: 'accent_soft', lineWidthScale: 1.1 },
+      { points: [{ x: 0.44, y: 0.62 }, { x: 0.76, y: 0.62 }], colorRole: 'marker', lineWidthScale: 1.2 },
+    ],
+  },
+
+  handshake_deal: {
+    key: 'handshake_deal',
+    label: 'Parceria & Acordo',
+    category: 'business',
+    strokes: [
+      { points: [{ x: 0.1, y: 0.44 }, { x: 0.34, y: 0.36 }, { x: 0.52, y: 0.48 }, { x: 0.36, y: 0.68 }, { x: 0.16, y: 0.58 }], colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.3 },
+      { points: [{ x: 0.9, y: 0.44 }, { x: 0.66, y: 0.36 }, { x: 0.48, y: 0.48 }, { x: 0.64, y: 0.68 }, { x: 0.84, y: 0.58 }], colorRole: 'marker', fillRole: 'white', lineWidthScale: 1.3 },
+      { points: [{ x: 0.42, y: 0.56 }, { x: 0.58, y: 0.56 }], colorRole: 'accent', lineWidthScale: 1.4 },
+    ],
+  },
+
+  briefcase_biz: {
+    key: 'briefcase_biz',
+    label: 'Negócios & Carreira',
+    category: 'business',
+    strokes: [
+      { points: rectPoints(0.16, 0.32, 0.68, 0.48), colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.35 },
+      { points: [{ x: 0.38, y: 0.32 }, { x: 0.38, y: 0.2 }, { x: 0.62, y: 0.2 }, { x: 0.62, y: 0.32 }], colorRole: 'marker', lineWidthScale: 1.3 },
+      { points: [{ x: 0.16, y: 0.52 }, { x: 0.84, y: 0.52 }], colorRole: 'accent', lineWidthScale: 1.3 },
+      { points: rectPoints(0.45, 0.48, 0.1, 0.1), colorRole: 'accent', fillRole: 'white', lineWidthScale: 1.2 },
+    ],
+  },
+
+  key_real_estate: {
+    key: 'key_real_estate',
+    label: 'Chave & Imobiliária',
+    category: 'business',
+    strokes: [
+      { points: circlePoints(0.32, 0.5, 0.16, 18), colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.35 },
+      { points: circlePoints(0.32, 0.5, 0.06, 12), colorRole: 'marker', fillRole: 'white', lineWidthScale: 1.1 },
+      { points: [{ x: 0.48, y: 0.5 }, { x: 0.86, y: 0.5 }], colorRole: 'marker', lineWidthScale: 1.5 },
+      { points: [{ x: 0.7, y: 0.5 }, { x: 0.7, y: 0.64 }], colorRole: 'accent', lineWidthScale: 1.4 },
+      { points: [{ x: 0.82, y: 0.5 }, { x: 0.82, y: 0.68 }], colorRole: 'accent', lineWidthScale: 1.4 },
+    ],
+  },
+
+  // =========================================================================
+  // AGRICULTURA, AMBIENTE & VIAGENS
+  // =========================================================================
+  plant_sprout: {
+    key: 'plant_sprout',
+    label: 'Agricultura & Cultivo',
+    category: 'icon',
+    strokes: [
+      { points: [{ x: 0.2, y: 0.82 }, { x: 0.8, y: 0.82 }], colorRole: 'marker', lineWidthScale: 1.4 },
+      { points: [{ x: 0.5, y: 0.82 }, { x: 0.5, y: 0.34 }], colorRole: 'marker', lineWidthScale: 1.35 },
+      { points: [{ x: 0.5, y: 0.52 }, { x: 0.24, y: 0.36 }, { x: 0.32, y: 0.22 }, { x: 0.5, y: 0.42 }], colorRole: 'accent', fillRole: 'accent_soft', lineWidthScale: 1.25 },
+      { points: [{ x: 0.5, y: 0.46 }, { x: 0.76, y: 0.3 }, { x: 0.68, y: 0.18 }, { x: 0.5, y: 0.36 }], colorRole: 'accent', fillRole: 'accent_soft', lineWidthScale: 1.25 },
+    ],
+  },
+
+  sun_weather: {
+    key: 'sun_weather',
+    label: 'Sol & Energia',
+    category: 'icon',
+    strokes: [
+      { points: circlePoints(0.5, 0.5, 0.2, 18), colorRole: 'accent', fillRole: 'accent_soft', lineWidthScale: 1.35 },
+      { points: [{ x: 0.5, y: 0.14 }, { x: 0.5, y: 0.24 }], colorRole: 'accent', lineWidthScale: 1.3 },
+      { points: [{ x: 0.5, y: 0.76 }, { x: 0.5, y: 0.86 }], colorRole: 'accent', lineWidthScale: 1.3 },
+      { points: [{ x: 0.14, y: 0.5 }, { x: 0.24, y: 0.5 }], colorRole: 'accent', lineWidthScale: 1.3 },
+      { points: [{ x: 0.76, y: 0.5 }, { x: 0.86, y: 0.5 }], colorRole: 'accent', lineWidthScale: 1.3 },
+      { points: [{ x: 0.24, y: 0.24 }, { x: 0.32, y: 0.32 }], colorRole: 'marker', lineWidthScale: 1.2 },
+      { points: [{ x: 0.68, y: 0.68 }, { x: 0.76, y: 0.76 }], colorRole: 'marker', lineWidthScale: 1.2 },
+      { points: [{ x: 0.76, y: 0.24 }, { x: 0.68, y: 0.32 }], colorRole: 'marker', lineWidthScale: 1.2 },
+      { points: [{ x: 0.32, y: 0.68 }, { x: 0.24, y: 0.76 }], colorRole: 'marker', lineWidthScale: 1.2 },
+    ],
+  },
+
+  airplane_travel: {
+    key: 'airplane_travel',
+    label: 'Viagens & Turismo',
+    category: 'icon',
+    strokes: [
+      { points: [{ x: 0.16, y: 0.54 }, { x: 0.84, y: 0.26 }, { x: 0.64, y: 0.78 }, { x: 0.48, y: 0.56 }, { x: 0.16, y: 0.54 }], colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.3 },
+      { points: [{ x: 0.48, y: 0.56 }, { x: 0.84, y: 0.26 }], colorRole: 'accent', lineWidthScale: 1.2 },
+    ],
+  },
+
+  car_auto: {
+    key: 'car_auto',
+    label: 'Automóvel & Logística',
+    category: 'icon',
+    strokes: [
+      { points: [{ x: 0.14, y: 0.64 }, { x: 0.18, y: 0.46 }, { x: 0.32, y: 0.32 }, { x: 0.66, y: 0.32 }, { x: 0.8, y: 0.46 }, { x: 0.86, y: 0.64 }, { x: 0.14, y: 0.64 }], colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.35 },
+      { points: circlePoints(0.3, 0.7, 0.09, 14), colorRole: 'marker', fillRole: 'white', lineWidthScale: 1.3 },
+      { points: circlePoints(0.7, 0.7, 0.09, 14), colorRole: 'marker', fillRole: 'white', lineWidthScale: 1.3 },
+    ],
+  },
+
+  // =========================================================================
+  // DIREITO, CONTABILIDADE & PRODUTIVIDADE
+  // =========================================================================
+  scales_justice: {
+    key: 'scales_justice',
+    label: 'Direito & Justiça',
+    category: 'business',
+    strokes: [
+      { points: [{ x: 0.5, y: 0.18 }, { x: 0.5, y: 0.82 }], colorRole: 'marker', lineWidthScale: 1.4 },
+      { points: [{ x: 0.3, y: 0.82 }, { x: 0.7, y: 0.82 }], colorRole: 'marker', lineWidthScale: 1.4 },
+      { points: [{ x: 0.2, y: 0.3 }, { x: 0.8, y: 0.3 }], colorRole: 'accent', lineWidthScale: 1.4 },
+      { points: [{ x: 0.24, y: 0.3 }, { x: 0.16, y: 0.56 }, { x: 0.32, y: 0.56 }, { x: 0.24, y: 0.3 }], colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.2 },
+      { points: [{ x: 0.76, y: 0.3 }, { x: 0.68, y: 0.56 }, { x: 0.84, y: 0.56 }, { x: 0.76, y: 0.3 }], colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.2 },
+    ],
+  },
+
+  contract_doc: {
+    key: 'contract_doc',
+    label: 'Contrato & Documento',
+    category: 'business',
+    strokes: [
+      { points: rectPoints(0.24, 0.14, 0.52, 0.72), colorRole: 'marker', fillRole: 'white', lineWidthScale: 1.3 },
+      { points: [{ x: 0.34, y: 0.3 }, { x: 0.66, y: 0.3 }], colorRole: 'accent', lineWidthScale: 1.3 },
+      { points: [{ x: 0.34, y: 0.44 }, { x: 0.66, y: 0.44 }], colorRole: 'marker', lineWidthScale: 1.1 },
+      { points: [{ x: 0.34, y: 0.56 }, { x: 0.58, y: 0.56 }], colorRole: 'marker', lineWidthScale: 1.1 },
+      { points: [{ x: 0.46, y: 0.72 }, { x: 0.54, y: 0.66 }, { x: 0.62, y: 0.74 }, { x: 0.68, y: 0.68 }], colorRole: 'accent', lineWidthScale: 1.3 },
+    ],
+  },
+
+  clock_time: {
+    key: 'clock_time',
+    label: 'Tempo & Produtividade',
+    category: 'education',
+    strokes: [
+      { points: circlePoints(0.5, 0.5, 0.36, 22), colorRole: 'marker', fillRole: 'white', lineWidthScale: 1.35 },
+      { points: [{ x: 0.5, y: 0.5 }, { x: 0.5, y: 0.28 }], colorRole: 'accent', lineWidthScale: 1.4 },
+      { points: [{ x: 0.5, y: 0.5 }, { x: 0.68, y: 0.58 }], colorRole: 'marker', lineWidthScale: 1.3 },
+      { points: circlePoints(0.5, 0.5, 0.04, 10), colorRole: 'accent', lineWidthScale: 1.2 },
+    ],
+  },
+
+  // =========================================================================
+  // MÚSICA, ARTE, BELEZA, FÉ & CONQUISTAS
+  // =========================================================================
+  music_note: {
+    key: 'music_note',
+    label: 'Música & Áudio',
+    category: 'icon',
+    strokes: [
+      { points: [{ x: 0.36, y: 0.72 }, { x: 0.36, y: 0.24 }, { x: 0.74, y: 0.16 }, { x: 0.74, y: 0.64 }], colorRole: 'marker', lineWidthScale: 1.4 },
+      { points: circlePoints(0.28, 0.74, 0.09, 14), colorRole: 'accent', fillRole: 'accent_soft', lineWidthScale: 1.3 },
+      { points: circlePoints(0.66, 0.66, 0.09, 14), colorRole: 'accent', fillRole: 'accent_soft', lineWidthScale: 1.3 },
+    ],
+  },
+
+  microphone_pod: {
+    key: 'microphone_pod',
+    label: 'Podcast & Oratória',
+    category: 'education',
+    strokes: [
+      { points: rectPoints(0.38, 0.16, 0.24, 0.38), colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.35 },
+      { points: arcPoints(0.5, 0.46, 0.22, 0.2, 0, Math.PI, 14), colorRole: 'accent', lineWidthScale: 1.35 },
+      { points: [{ x: 0.5, y: 0.66 }, { x: 0.5, y: 0.84 }], colorRole: 'marker', lineWidthScale: 1.4 },
+      { points: [{ x: 0.32, y: 0.84 }, { x: 0.68, y: 0.84 }], colorRole: 'marker', lineWidthScale: 1.4 },
+    ],
+  },
+
+  palette_art: {
+    key: 'palette_art',
+    label: 'Design & Criatividade',
+    category: 'icon',
+    strokes: [
+      { points: circlePoints(0.5, 0.5, 0.36, 22), colorRole: 'marker', fillRole: 'white', lineWidthScale: 1.3 },
+      { points: circlePoints(0.36, 0.38, 0.055, 10), colorRole: 'accent', fillRole: 'accent_soft', lineWidthScale: 1.2 },
+      { points: circlePoints(0.54, 0.3, 0.055, 10), colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.2 },
+      { points: circlePoints(0.68, 0.44, 0.055, 10), colorRole: 'accent', fillRole: 'accent_soft', lineWidthScale: 1.2 },
+      { points: circlePoints(0.38, 0.6, 0.055, 10), colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.2 },
+      { points: circlePoints(0.62, 0.64, 0.08, 12), colorRole: 'marker', fillRole: 'white', lineWidthScale: 1.1 },
+    ],
+  },
+
+  diamond_luxury: {
+    key: 'diamond_luxury',
+    label: 'Beleza, Moda & Luxo',
+    category: 'business',
+    strokes: [
+      { points: [{ x: 0.24, y: 0.26 }, { x: 0.76, y: 0.26 }, { x: 0.88, y: 0.44 }, { x: 0.5, y: 0.84 }, { x: 0.12, y: 0.44 }, { x: 0.24, y: 0.26 }], colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.35 },
+      { points: [{ x: 0.12, y: 0.44 }, { x: 0.88, y: 0.44 }], colorRole: 'accent', lineWidthScale: 1.2 },
+      { points: [{ x: 0.34, y: 0.44 }, { x: 0.5, y: 0.84 }, { x: 0.66, y: 0.44 }], colorRole: 'accent', lineWidthScale: 1.1 },
+    ],
+  },
+
+  trophy_award: {
+    key: 'trophy_award',
+    label: 'Troféu & Sucesso',
+    category: 'business',
+    strokes: [
+      { points: [{ x: 0.26, y: 0.2 }, { x: 0.74, y: 0.2 }, { x: 0.66, y: 0.56 }, { x: 0.34, y: 0.56 }, { x: 0.26, y: 0.2 }], colorRole: 'marker', fillRole: 'accent_soft', lineWidthScale: 1.35 },
+      { points: arcPoints(0.24, 0.36, 0.1, 0.12, Math.PI / 2, Math.PI * 1.5, 10), colorRole: 'accent', lineWidthScale: 1.25 },
+      { points: arcPoints(0.76, 0.36, 0.1, 0.12, -Math.PI / 2, Math.PI / 2, 10), colorRole: 'accent', lineWidthScale: 1.25 },
+      { points: [{ x: 0.5, y: 0.56 }, { x: 0.5, y: 0.76 }], colorRole: 'marker', lineWidthScale: 1.4 },
+      { points: rectPoints(0.32, 0.76, 0.36, 0.1), colorRole: 'accent', fillRole: 'accent_soft', lineWidthScale: 1.3 },
+    ],
+  },
+
+  open_bible: {
+    key: 'open_bible',
+    label: 'Fé, Leitura & Sabedoria',
+    category: 'education',
+    strokes: [
+      { points: [{ x: 0.5, y: 0.26 }, { x: 0.14, y: 0.2 }, { x: 0.14, y: 0.76 }, { x: 0.5, y: 0.82 }, { x: 0.5, y: 0.26 }], colorRole: 'marker', fillRole: 'white', lineWidthScale: 1.3 },
+      { points: [{ x: 0.5, y: 0.26 }, { x: 0.86, y: 0.2 }, { x: 0.86, y: 0.76 }, { x: 0.5, y: 0.82 }], colorRole: 'marker', fillRole: 'white', lineWidthScale: 1.3 },
+      { points: [{ x: 0.5, y: 0.12 }, { x: 0.5, y: 0.22 }], colorRole: 'accent', lineWidthScale: 1.3 },
+      { points: [{ x: 0.45, y: 0.16 }, { x: 0.55, y: 0.16 }], colorRole: 'accent', lineWidthScale: 1.3 },
+      { points: [{ x: 0.22, y: 0.4 }, { x: 0.42, y: 0.42 }], colorRole: 'accent', lineWidthScale: 1.0 },
+      { points: [{ x: 0.58, y: 0.42 }, { x: 0.78, y: 0.4 }], colorRole: 'accent', lineWidthScale: 1.0 },
+    ],
+  },
 };
 
 export const VECTOR_ASSET_LIST: VectorAssetDefinition[] = Object.values(VECTOR_ASSETS);

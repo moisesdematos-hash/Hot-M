@@ -32,24 +32,97 @@ export function estimateNarrationDurationSec(narration: string, voiceRate = 1.0)
   return Math.max(6, Math.min(45, Math.ceil(words / wordsPerSec) + 1));
 }
 
-function inferSemanticAssetKey(text: string): string {
+const SEMANTIC_ASSET_RULES: Array<{ pattern: RegExp; keys: string[] }> = [
+  // Culinária & Gastronomia
+  { pattern: /chef|cozinha|receita|culin[aá]ria|gastronomia|prato|restaurante|bolo|doce|comida|salgado|tempero|alimento/i, keys: ['chef_hat', 'cooking_pot', 'plate_fork', 'coffee_cup'] },
+  { pattern: /caf[eé]|padaria|barista|lanch|bebida/i, keys: ['coffee_cup', 'chef_hat', 'plate_fork'] },
+  // Saúde, Medicina & Fitness
+  { pattern: /sa[uú]de|cora[cç][aã]o|cl[ií]nica|m[eé]dic|enferm|hospital|bem-?estar|terapia/i, keys: ['heart_health', 'medical_cross', 'apple_nutrition'] },
+  { pattern: /fitness|treino|academia|muscula|emagrec|dieta|nutri[cç]|exerc[ií]cio/i, keys: ['dumbbell_fitness', 'apple_nutrition', 'heart_health'] },
+  // Marketing, Redes Sociais, E-commerce & Vídeo
+  { pattern: /marketing|an[uú]ncio|tr[aá]fego|publicidade|reels|tiktok|instagram|facebook|divulga|campanha/i, keys: ['megaphone_ads', 'smartphone_app', 'video_camera', 'growth_chart'] },
+  { pattern: /whatsapp|telem[oó]vel|celular|app\b|aplicativo|mobile/i, keys: ['smartphone_app', 'megaphone_ads', 'laptop_code'] },
+  { pattern: /loja|e-?commerce|carrinho|checkout|produto|hotplace|marketplace|comprar/i, keys: ['shopping_cart', 'credit_card', 'megaphone_ads', 'trophy_award'] },
+  { pattern: /v[ií]deo|youtube|edi[cç][aã]o|c[aâ]mara|grava|podcast|oratória|falar em p[uú]blico/i, keys: ['video_camera', 'microphone_pod', 'smartphone_app'] },
+  // Software, SaaS & IA
+  { pattern: /intelig[êe]ncia artificial|\bia\b|agente|automa[cç]|prompt|rob[oô]|chatgpt/i, keys: ['ai_robot', 'brain', 'laptop_code', 'server_cloud'] },
+  { pattern: /saas|software|c[oó]digo|programa[cç]|sistema|site|web|api|servidor|nuvem|cloud/i, keys: ['laptop_code', 'server_cloud', 'ai_robot', 'smartphone_app'] },
+  // Finanças, Pagamentos & Negócios
+  { pattern: /dinheiro|kwanza|\bkz\b|finan[çc]|lucro|pre[çc]o|custo|caixa|venda|fatura|invest|bolsa/i, keys: ['money', 'growth_chart', 'credit_card', 'briefcase_biz'] },
+  { pattern: /multicaixa|cart[aã]o|pagamento|banco|iban|transfer[êe]ncia|saque/i, keys: ['credit_card', 'money', 'shield'] },
+  { pattern: /parceria|afiliado|neg[oó]cio|empresa|empreended|lideran[cç]|gest[aã]o|equipa|carreira/i, keys: ['handshake_deal', 'briefcase_biz', 'building', 'trophy_award'] },
+  { pattern: /imobili[aá]ri|im[oó]vel|aluguer|arrendar|apartamento|terreno|casa|resid[êe]ncia/i, keys: ['key_real_estate', 'house', 'building', 'contract_doc'] },
+  // Agricultura, Ambiente & Viagens
+  { pattern: /agricultura|agro|fazenda|planta|cultivo|campo|ambiente|sustent/i, keys: ['plant_sprout', 'sun_weather', 'globe'] },
+  { pattern: /viagem|turismo|voo|avi[aã]o|hotel|passaporte|exporta|global|mundo|internacional/i, keys: ['airplane_travel', 'globe', 'car_auto'] },
+  { pattern: /carro|autom[oó]vel|transporte|log[ií]stica|entrega|frota/i, keys: ['car_auto', 'globe', 'clock_time'] },
+  // Direito, Contabilidade & Produtividade
+  { pattern: /direito|lei|jur[ií]dic|advog|contrato|imposto|agt|contabil|fiscal|documento/i, keys: ['scales_justice', 'contract_doc', 'shield', 'briefcase_biz'] },
+  { pattern: /tempo|produtividade|rotina|h[aá]bito|organiza|agenda|foco|meta|objetivo|estrat[ée]gia/i, keys: ['clock_time', 'target', 'trophy_award', 'check'] },
+  // Música, Arte, Beleza, Fé & Educação
+  { pattern: /m[uú]sica|canto|instrumento|est[uú]dio|[aá]udio|voz/i, keys: ['music_note', 'microphone_pod', 'video_camera'] },
+  { pattern: /design|arte|ilustra|criativ|desenho|cor|marca|logo/i, keys: ['palette_art', 'lightbulb_idea', 'diamond_luxury'] },
+  { pattern: /beleza|moda|est[eé]tica|maquilhagem|cabelo|luxo|joia|perfume/i, keys: ['diamond_luxury', 'palette_art', 'shopping_cart'] },
+  { pattern: /b[ií]blia|f[eé]|igreja|deus|crist[aã]|espiritual|devocional|ora[cç][aã]o|fam[ií]lia/i, keys: ['open_bible', 'heart_health', 'sun_weather'] },
+  { pattern: /livro|e-?book|estudo|curso|aula|educa|aprender|escola|universidade/i, keys: ['book_academy', 'open_bible', 'brain', 'trophy_award'] },
+  // Engenharia & Energia
+  { pattern: /torre|alta tens[ãa]o|subesta[çc][ãa]o|transformador|poste|el[eé]tric|energia|solar/i, keys: ['power_tower', 'substation', 'transformer', 'utility_pole', 'solar_panel'] },
+  { pattern: /seguran[çc]a|prote[çc]|fraude|garantia|risco|licen[cç]a/i, keys: ['shield', 'contract_doc', 'check'] },
+  { pattern: /c[ée]rebro|mente|psicolog|ideia|inova[cç]/i, keys: ['brain', 'lightbulb_idea', 'rocket'] },
+  { pattern: /crescimento|escala|lan[çc]amento|foguete|sucesso|resultado|vit[oó]ria/i, keys: ['rocket', 'growth_chart', 'trophy_award', 'target'] },
+];
+
+const FALLBACK_DIVERSE_POOL = [
+  'lightbulb_idea',
+  'rocket',
+  'growth_chart',
+  'target',
+  'brain',
+  'trophy_award',
+  'clock_time',
+  'handshake_deal',
+  'book_academy',
+  'globe',
+  'shield',
+  'check',
+];
+
+function inferSemanticAssetKey(text: string, usedKeys?: Set<string>): string {
+  const candidates: string[] = [];
+  for (const rule of SEMANTIC_ASSET_RULES) {
+    if (rule.pattern.test(text)) {
+      for (const k of rule.keys) {
+        if (!candidates.includes(k)) candidates.push(k);
+      }
+    }
+  }
+
+  for (const k of candidates) {
+    if (!usedKeys || !usedKeys.has(k)) {
+      usedKeys?.add(k);
+      return k;
+    }
+  }
+
+  // Se todas as chaves do nicho já foram usadas, roda pelo pool diverso sem repetir!
+  for (const k of FALLBACK_DIVERSE_POOL) {
+    if (!usedKeys || !usedKeys.has(k)) {
+      usedKeys?.add(k);
+      return k;
+    }
+  }
+
+  const fallback = candidates[0] || 'lightbulb_idea';
+  usedKeys?.add(fallback);
+  return fallback;
+}
+
+function inferCharacterForNiche(text: string): string {
   const lower = text.toLowerCase();
-  if (/torre|alta tens[ãa]o/.test(lower)) return 'power_tower';
-  if (/subesta[çc][ãa]o/.test(lower)) return 'substation';
-  if (/transformador/.test(lower)) return 'transformer';
-  if (/poste|distribui[çc][ãa]o/.test(lower)) return 'utility_pole';
-  if (/casa|resid[êe]ncia|lar/.test(lower)) return 'house';
-  if (/edif[íi]cio|pr[ée]dio|empresa|escrit[óo]rio/.test(lower)) return 'building';
-  if (/solar|renov[áa]vel|fotovoltaic/.test(lower)) return 'solar_panel';
-  if (/servidor|nuvem|cloud|software|sistema|rede|api|ia\b/.test(lower)) return 'server_cloud';
-  if (/dinheiro|kwanza|finan[çc]|lucro|pre[çc]o|custo|caixa|venda/.test(lower)) return 'money';
-  if (/meta|objetivo|alvo|estrat[ée]gia|foco/.test(lower)) return 'target';
-  if (/seguran[çc]a|prote[çc]|fraude|garantia|risco/.test(lower)) return 'shield';
-  if (/global|mundo|exporta|internacional|mercado/.test(lower)) return 'globe';
-  if (/livro|estudo|curso|aula|educa|aprender/.test(lower)) return 'book_academy';
-  if (/c[ée]rebro|mente|psicolog|ideia|intelig/.test(lower)) return 'brain';
-  if (/crescimento|escala|lan[çc]amento|foguete/.test(lower)) return 'rocket';
-  return 'lightbulb_idea';
+  if (/engenh|el[eé]tric|obra|t[eé]cnic|software|c[oó]digo|saas|sistema|ia\b/i.test(lower)) return 'engineer';
+  if (/neg[oó]cio|venda|marketing|beleza|moda|culin[aá]ria|sa[uú]de|finan[çc]|empresa|loja/i.test(lower)) return 'entrepreneur';
+  if (/aluno|estudante|jovem|come[cç]ar|iniciante/i.test(lower)) return 'student';
+  return 'professor';
 }
 
 /**
@@ -251,6 +324,8 @@ export function composeSceneElements(params: {
   points: string[];
   visualLayout: 'technical_power' | 'flowchart' | 'chart' | 'visual_explainer';
   assetKey?: string;
+  usedAssetKeys?: Set<string>;
+  nicheContext?: string;
   durationSeconds: number;
   markerColor: string;
   accentColor: string;
@@ -392,7 +467,13 @@ export function composeSceneElements(params: {
   }
 
   // Default: Visual Explainer (Illustration + Flow Arrow + Key Points + Optional Character)
-  const resolvedAsset = params.assetKey || inferSemanticAssetKey(`${title} ${points.join(' ')}`);
+  const semanticText = `${params.nicheContext || ''} ${title} ${points.join(' ')}`;
+  const preferredUnused =
+    params.assetKey && (!params.usedAssetKeys || !params.usedAssetKeys.has(params.assetKey))
+      ? params.assetKey
+      : undefined;
+  const resolvedAsset = preferredUnused || inferSemanticAssetKey(semanticText, params.usedAssetKeys);
+  params.usedAssetKeys?.add(resolvedAsset);
   elements.push(
     {
       id: nextWhiteboardId('ill'),
@@ -465,7 +546,7 @@ export function composeSceneElements(params: {
       animationType: 'draw_stroke',
       color: markerColor,
       fillColor: accentColor,
-      assetKey: 'professor',
+      assetKey: inferCharacterForNiche(semanticText),
     });
   }
 
@@ -611,7 +692,7 @@ Retorna estritamente este JSON:
       "narration": "Texto completo e natural que o narrador vai falar nesta cena (35 a 75 palavras)",
       "points": ["Ponto visual 1", "Ponto visual 2", "Ponto visual 3"],
       "visualLayout": "technical_power | flowchart | chart | visual_explainer",
-      "assetKey": "power_tower | substation | transformer | utility_pole | house | building | solar_panel | server_cloud | lightbulb_idea | brain | rocket | money | target | shield | globe | book_academy | check"
+      "assetKey": "chef_hat | cooking_pot | plate_fork | coffee_cup | heart_health | medical_cross | dumbbell_fitness | apple_nutrition | smartphone_app | megaphone_ads | shopping_cart | video_camera | laptop_code | ai_robot | growth_chart | credit_card | handshake_deal | briefcase_biz | key_real_estate | plant_sprout | sun_weather | airplane_travel | car_auto | scales_justice | contract_doc | clock_time | music_note | microphone_pod | palette_art | diamond_luxury | trophy_award | open_bible | power_tower | substation | transformer | utility_pole | house | building | solar_panel | server_cloud | lightbulb_idea | brain | rocket | money | target | shield | globe | book_academy | check (OBRIGATÓRIO: escolha um assetKey DIFERENTE e específico do nicho em cada cena, sem repetir!)"
     }
   ]
 }`,
@@ -636,6 +717,8 @@ Retorna estritamente este JSON:
   const aiScenes = parseAndValidateAiStoryboard(completion?.content);
 
   if (aiScenes) {
+    const aiUsedAssetKeys = new Set<string>();
+    const projectNicheContext = `${input.title} ${input.topic}`;
     const scenes: WhiteboardSceneV2[] = aiScenes.map((sc, idx) => {
       const narration = sc.narration.trim();
       const durationSeconds = estimateNarrationDurationSec(narration, 1.0);
@@ -664,6 +747,8 @@ Retorna estritamente este JSON:
           markerColor: preset.config.markerColor,
           accentColor: preset.config.accentColor,
           includeCharacter: defaultStyleId === 'CHARACTERS',
+          usedAssetKeys: aiUsedAssetKeys,
+          nicheContext: projectNicheContext,
         }),
       };
     });
@@ -798,6 +883,8 @@ Retorna estritamente este JSON:
             | 'visual_explainer',
         }));
 
+  const fallbackUsedAssetKeys = new Set<string>();
+  const fallbackNicheContext = `${input.title} ${input.topic}`;
   const scenes: WhiteboardSceneV2[] = rawScenes.map((sc, idx) => {
     const durationSeconds = estimateNarrationDurationSec(sc.narration, 1.0);
     return {
@@ -819,6 +906,8 @@ Retorna estritamente este JSON:
         markerColor: preset.config.markerColor,
         accentColor: preset.config.accentColor,
         includeCharacter: defaultStyleId === 'CHARACTERS',
+        usedAssetKeys: fallbackUsedAssetKeys,
+        nicheContext: fallbackNicheContext,
       }),
     };
   });
