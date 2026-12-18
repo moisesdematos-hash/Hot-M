@@ -7,12 +7,46 @@ import { ProductService } from '@/modules/products/product-service';
 import { createProductSchema } from '@/modules/products/schemas';
 import { UserRole } from '@/core/security/rbac';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const supabase = await createServerSupabaseClient();
     const productService = new ProductService(supabase);
+    const { searchParams } = new URL(request.url);
+    const mineOnly = searchParams.get('mine') === '1';
 
-    const products = await productService.listPublishedProducts();
+    let products = await productService.listPublishedProducts();
+
+    if (mineOnly) {
+      const authService = new AuthService(supabase);
+      const session = await authService.getCurrentSession();
+      if (session) {
+        const isAdmin = session.roles.includes('ADMIN') || session.roles.includes('SUPER_ADMIN');
+        const adminDb = getAdminOrFallbackClient(supabase);
+
+        if (isAdmin) {
+          const primary = await adminDb
+            .from('products')
+            .select('*')
+            .order('created_at', { ascending: false });
+          if (!primary.error && primary.data) {
+            products = primary.data;
+          } else {
+            const fallback = await supabase
+              .from('products')
+              .select('*')
+              .order('created_at', { ascending: false });
+            if (!fallback.error && fallback.data) products = fallback.data;
+          }
+        } else {
+          const own = await supabase
+            .from('products')
+            .select('*')
+            .eq('creator_id', session.id)
+            .order('created_at', { ascending: false });
+          if (!own.error && own.data) products = own.data;
+        }
+      }
+    }
 
     // Enriquecer cada produto com prontidão real (se já tem oferta/preço activo) para distinguir "Produto em criação" vs "Pronto para Publicar"
     const productIds = products.map((p) => p.id);

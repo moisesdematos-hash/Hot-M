@@ -298,7 +298,7 @@ export default function CreatorProductsPage() {
   useEffect(() => {
     async function loadProducts() {
       try {
-        const res = await fetch('/api/v1/products');
+        const res = await fetch('/api/v1/products?mine=1');
         const data = await res.json();
         if (res.ok) {
           setProducts(data.products || []);
