@@ -101,9 +101,12 @@ export function HotmSponsoredBanner({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-4 min-w-0">
           {currentAd.image_url && (
+            // eslint-disable-next-line @next/next/no-img-element
             <img
               src={currentAd.image_url}
               alt={currentAd.sponsor_name}
+              loading="lazy"
+              decoding="async"
               className={`${
                 compact ? 'w-14 h-14' : 'w-16 h-16 sm:w-20 sm:h-20'
               } rounded-xl object-cover shrink-0 border border-white/25 bg-white/10 shadow-md`}

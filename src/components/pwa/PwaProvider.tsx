@@ -46,9 +46,6 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
       navigator.serviceWorker
         .register('/sw.js')
-        .then((reg) => {
-          console.log('[HOT-M PWA] Service Worker ativo e registrado:', reg.scope);
-        })
         .catch((err) => {
           console.warn('[HOT-M PWA] Falha ao registrar Service Worker:', err);
         });
@@ -57,7 +54,6 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
     // 3. Captura do evento de instalação do Chrome/Edge/Android
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
-      console.log('[HOT-M PWA] Evento beforeinstallprompt capturado com sucesso!');
       setInstallPrompt(e as BeforeInstallPromptEvent);
     };
 
@@ -65,7 +61,6 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
 
     // 4. Captura de quando a instalação foi concluída
     const handleAppInstalled = () => {
-      console.log('[HOT-M PWA] Aplicativo instalado!');
       setIsInstalled(true);
       setInstallPrompt(null);
     };
