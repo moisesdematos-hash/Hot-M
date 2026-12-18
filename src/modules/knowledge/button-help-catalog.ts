@@ -85,6 +85,16 @@ const BUTTON_HELP_RULES: ButtonHelpRule[] = [
     },
   },
   {
+    pattern: /produto em cria[cç][aã]o/i,
+    entry: {
+      title: '🛠️ Produto em criação',
+      category: 'Produtos & Publicação',
+      summary: 'Este produto ainda não está pronto para venda pública no Hotplace.',
+      details:
+        'O botão 🚀 Publicar só aparece quando o produto já tem preço configurado (AOA/USD/EUR) e material de entrega pronto. Clique em "Produto em criação" para concluir a edição em segundos.',
+    },
+  },
+  {
     pattern: /salvar como rascunho|guardar rascunho|rascunho \(draft\)/i,
     entry: {
       title: '📝 Salvar como Rascunho (DRAFT)',

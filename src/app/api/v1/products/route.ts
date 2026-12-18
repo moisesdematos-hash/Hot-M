@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
-import { createAdminSupabaseClient } from '@/core/database/supabase-admin';
+import { createAdminSupabaseClient, getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import { ProductService } from '@/modules/products/product-service';
 import { createProductSchema } from '@/modules/products/schemas';
@@ -13,7 +13,50 @@ export async function GET() {
     const productService = new ProductService(supabase);
 
     const products = await productService.listPublishedProducts();
-    return NextResponse.json({ success: true, products });
+
+    // Enriquecer cada produto com prontidão real (se já tem oferta/preço activo) para distinguir "Produto em criação" vs "Pronto para Publicar"
+    const productIds = products.map((p) => p.id);
+    const activePriceByProduct = new Set<string>();
+    if (productIds.length > 0) {
+      try {
+        const adminDb = getAdminOrFallbackClient(supabase);
+        const { data: offers } = await adminDb
+          .from('offers')
+          .select('id, product_id, is_active, prices(id, amount_minor, is_active)')
+          .in('product_id', productIds)
+          .eq('is_active', true);
+
+        for (const o of offers ?? []) {
+          const priceList = (o.prices as unknown as Array<{ amount_minor?: unknown; is_active?: boolean }> | null) ?? [];
+          const hasValidPrice = priceList.some(
+            (pr) => pr.is_active !== false && pr.amount_minor !== null && pr.amount_minor !== undefined && Number(pr.amount_minor) >= 0
+          );
+          if (hasValidPrice) {
+            activePriceByProduct.add(String(o.product_id));
+          }
+        }
+      } catch {
+        // Fallback silencioso
+      }
+    }
+
+    const flexibleTypes = new Set(['SAAS', 'WEBSITE', 'SUBSCRIPTION', 'AI_AGENT', 'COURSE']);
+    const enrichedProducts = products.map((p) => {
+      const hasActivePrice = activePriceByProduct.has(p.id);
+      const hasTitle = typeof p.title === 'string' && p.title.trim().length >= 3;
+      const hasDeliverable =
+        flexibleTypes.has(String(p.product_type || '')) ||
+        (typeof p.asset_file_url === 'string' && p.asset_file_url.trim().length > 0);
+      const isReadyToPublish = p.status !== 'ARCHIVED' && hasTitle && hasActivePrice && hasDeliverable;
+
+      return {
+        ...p,
+        has_active_price: hasActivePrice,
+        is_ready_to_publish: isReadyToPublish,
+      };
+    });
+
+    return NextResponse.json({ success: true, products: enrichedProducts });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Erro ao listar produtos';
     return NextResponse.json({ error: message }, { status: 500 });

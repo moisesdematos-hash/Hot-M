@@ -476,31 +476,53 @@ function AiStudioHubContent() {
                         : '🚀 Converter em Produto'}
                     </button>
 
-                    {proj.productId && (
-                      <>
-                        <button
-                          type="button"
-                          disabled={publishingProductId === proj.productId}
-                          onClick={() => void handlePublishLinkedProduct(proj.productId!, proj.title, proj.id)}
-                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition disabled:opacity-50"
-                        >
-                          {publishingProductId === proj.productId ? 'A publicar...' : '🚀 Publicar'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openStudio(proj.productId!, mapModeToTab(proj.mode))}
-                          className="px-3 py-1.5 rounded-lg border border-orange-300 dark:border-orange-800 text-orange-700 dark:text-orange-300 text-xs font-bold hover:bg-orange-50 dark:hover:bg-orange-950/30 transition"
-                        >
-                          Abrir Studio
-                        </button>
-                        <Link
-                          href={`/dashboard/products/${proj.productId}/edit`}
-                          className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                        >
-                          Configurar
-                        </Link>
-                      </>
-                    )}
+                    {proj.productId && (() => {
+                      const linked = products.find((item) => item.id === proj.productId) as
+                        | { id: string; status?: string; is_ready_to_publish?: boolean }
+                        | undefined;
+                      const isPublished = linked?.status === 'PUBLISHED';
+                      const isReady = Boolean(linked && linked.is_ready_to_publish !== false && proj.suggestedPriceMinor !== null);
+
+                      return (
+                        <>
+                          {isPublished ? (
+                            <span className="px-3 py-1.5 rounded-lg bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 text-xs font-black">
+                              ✅ Publicado
+                            </span>
+                          ) : isReady ? (
+                            <button
+                              type="button"
+                              disabled={publishingProductId === proj.productId}
+                              onClick={() => void handlePublishLinkedProduct(proj.productId!, proj.title, proj.id)}
+                              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition disabled:opacity-50"
+                            >
+                              {publishingProductId === proj.productId ? 'A publicar...' : '🚀 Publicar'}
+                            </button>
+                          ) : (
+                            <Link
+                              href={`/dashboard/products/${proj.productId}/edit`}
+                              title="Produto ainda em criação (falta preço ou material pronto). Clique para concluir."
+                              className="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 text-xs font-black transition"
+                            >
+                              🛠️ Produto em criação
+                            </Link>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => openStudio(proj.productId!, mapModeToTab(proj.mode))}
+                            className="px-3 py-1.5 rounded-lg border border-orange-300 dark:border-orange-800 text-orange-700 dark:text-orange-300 text-xs font-bold hover:bg-orange-50 dark:hover:bg-orange-950/30 transition"
+                          >
+                            Abrir Studio
+                          </button>
+                          <Link
+                            href={`/dashboard/products/${proj.productId}/edit`}
+                            className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                          >
+                            Configurar
+                          </Link>
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
               );
@@ -554,31 +576,53 @@ function AiStudioHubContent() {
                         ? '🔄 Sincronizar'
                         : '🚀 Converter'}
                     </button>
-                    {proj.productId && (
-                      <>
-                        <button
-                          type="button"
-                          disabled={publishingProductId === proj.productId}
-                          onClick={() => void handlePublishLinkedProduct(proj.productId!, proj.title, proj.id)}
-                          className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition disabled:opacity-50"
-                        >
-                          {publishingProductId === proj.productId ? 'A publicar...' : '🚀 Publicar'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openStudio(proj.productId!, mapModeToTab(proj.mode))}
-                          className="px-3 py-1.5 rounded-lg border border-orange-300 dark:border-orange-800 text-orange-700 dark:text-orange-300 text-xs font-bold transition"
-                        >
-                          Studio
-                        </button>
-                        <Link
-                          href={`/dashboard/products/${proj.productId}/edit`}
-                          className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold transition"
-                        >
-                          Configurar
-                        </Link>
-                      </>
-                    )}
+                    {proj.productId && (() => {
+                      const linked = products.find((item) => item.id === proj.productId) as
+                        | { id: string; status?: string; is_ready_to_publish?: boolean }
+                        | undefined;
+                      const isPublished = linked?.status === 'PUBLISHED';
+                      const isReady = Boolean(linked && linked.is_ready_to_publish !== false && proj.suggestedPriceMinor !== null);
+
+                      return (
+                        <>
+                          {isPublished ? (
+                            <span className="px-3 py-1.5 rounded-lg bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 text-xs font-black">
+                              ✅ Publicado
+                            </span>
+                          ) : isReady ? (
+                            <button
+                              type="button"
+                              disabled={publishingProductId === proj.productId}
+                              onClick={() => void handlePublishLinkedProduct(proj.productId!, proj.title, proj.id)}
+                              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition disabled:opacity-50"
+                            >
+                              {publishingProductId === proj.productId ? 'A publicar...' : '🚀 Publicar'}
+                            </button>
+                          ) : (
+                            <Link
+                              href={`/dashboard/products/${proj.productId}/edit`}
+                              title="Produto ainda em criação (falta preço ou material pronto). Clique para concluir."
+                              className="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 text-xs font-black transition"
+                            >
+                              🛠️ Produto em criação
+                            </Link>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => openStudio(proj.productId!, mapModeToTab(proj.mode))}
+                            className="px-3 py-1.5 rounded-lg border border-orange-300 dark:border-orange-800 text-orange-700 dark:text-orange-300 text-xs font-bold transition"
+                          >
+                            Studio
+                          </button>
+                          <Link
+                            href={`/dashboard/products/${proj.productId}/edit`}
+                            className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold transition"
+                          >
+                            Configurar
+                          </Link>
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
               );

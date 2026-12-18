@@ -15,6 +15,8 @@ interface ProductItem {
   asset_file_url?: string | null;
   product_type: string;
   status: string;
+  has_active_price?: boolean;
+  is_ready_to_publish?: boolean;
   created_at: string;
 }
 
@@ -23,7 +25,7 @@ export default function CreatorProductsPage() {
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [viewMode, setViewMode] = useState<'MOSAIC' | 'DETAILS'>('MOSAIC');
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PUBLISHED' | 'DRAFT' | 'SUSPENDED'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PUBLISHED' | 'IN_CREATION' | 'DRAFT' | 'SUSPENDED'>('ALL');
   const [chartProduct, setChartProduct] = useState<{ id: string; title: string } | null>(null);
   const [shareProduct, setShareProduct] = useState<{ title: string; slug: string } | null>(null);
   const [preparingId, setPreparingId] = useState<string | null>(null);
@@ -316,6 +318,7 @@ export default function CreatorProductsPage() {
     const q = searchQuery.trim().toLowerCase();
     return products.filter((p) => {
       if (statusFilter === 'PUBLISHED' && p.status !== 'PUBLISHED') return false;
+      if (statusFilter === 'IN_CREATION' && !(p.status !== 'PUBLISHED' && p.status !== 'ARCHIVED' && p.is_ready_to_publish === false)) return false;
       if (statusFilter === 'DRAFT' && p.status !== 'DRAFT' && p.status !== 'UNDER_REVIEW') return false;
       if (statusFilter === 'SUSPENDED' && p.status !== 'SUSPENDED' && p.status !== 'ARCHIVED') return false;
       if (q) {
@@ -330,6 +333,7 @@ export default function CreatorProductsPage() {
     () => ({
       all: products.length,
       published: products.filter((p) => p.status === 'PUBLISHED').length,
+      inCreation: products.filter((p) => p.status !== 'PUBLISHED' && p.status !== 'ARCHIVED' && p.is_ready_to_publish === false).length,
       draft: products.filter((p) => p.status === 'DRAFT' || p.status === 'UNDER_REVIEW').length,
       paused: products.filter((p) => p.status === 'SUSPENDED' || p.status === 'ARCHIVED').length,
     }),
@@ -465,6 +469,7 @@ export default function CreatorProductsPage() {
             {[
               { id: 'ALL' as const, label: `Todos (${counts.all})` },
               { id: 'PUBLISHED' as const, label: `✅ Publicados (${counts.published})` },
+              { id: 'IN_CREATION' as const, label: `🛠️ Em criação (${counts.inCreation})` },
               { id: 'DRAFT' as const, label: `📝 Rascunhos (${counts.draft})` },
               { id: 'SUSPENDED' as const, label: `⏸️ Pausados (${counts.paused})` },
             ].map((f) => (
@@ -553,30 +558,40 @@ export default function CreatorProductsPage() {
                 </div>
 
                 <div className="px-4 pb-4 pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
-                  {/* Botão dedicado exclusivamente à publicação do produto */}
-                  <button
-                    type="button"
-                    disabled={busyActionId === p.id || p.status === 'PUBLISHED' || p.status === 'ARCHIVED'}
-                    onClick={() => handlePublishProduct(p.id, safeTitle)}
-                    title={
-                      p.status === 'PUBLISHED'
-                        ? 'Este produto já está publicado no Hotplace'
-                        : p.status === 'ARCHIVED'
-                        ? 'Produto arquivado'
-                        : 'Publicar este produto imediatamente no Hotplace'
-                    }
-                    className={`w-full py-2.5 rounded-xl text-xs font-black transition shadow-sm flex items-center justify-center gap-1.5 ${
-                      p.status === 'PUBLISHED'
-                        ? 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 cursor-default'
-                        : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white disabled:opacity-50'
-                    }`}
-                  >
-                    {busyActionId === p.id
-                      ? '⏳ A publicar...'
-                      : p.status === 'PUBLISHED'
-                      ? '✅ Publicado'
-                      : '🚀 Publicar'}
-                  </button>
+                  {/* Botão dedicado à publicação — só activa quando o produto estiver pronto; caso contrário indica "Produto em criação" */}
+                  {p.status !== 'PUBLISHED' && p.status !== 'ARCHIVED' && p.is_ready_to_publish === false ? (
+                    <Link
+                      href={`/dashboard/products/${p.id}/edit`}
+                      title="Este produto ainda está em criação (falta definir preço ou ficheiro de entrega). Clique para concluir e liberar o botão Publicar."
+                      className="w-full py-2.5 rounded-xl text-xs font-black transition shadow-xs flex items-center justify-center gap-1.5 bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/50 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800"
+                    >
+                      🛠️ Produto em criação
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={busyActionId === p.id || p.status === 'PUBLISHED' || p.status === 'ARCHIVED'}
+                      onClick={() => handlePublishProduct(p.id, safeTitle)}
+                      title={
+                        p.status === 'PUBLISHED'
+                          ? 'Este produto já está publicado no Hotplace'
+                          : p.status === 'ARCHIVED'
+                          ? 'Produto arquivado'
+                          : 'Publicar este produto imediatamente no Hotplace'
+                      }
+                      className={`w-full py-2.5 rounded-xl text-xs font-black transition shadow-sm flex items-center justify-center gap-1.5 ${
+                        p.status === 'PUBLISHED'
+                          ? 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 cursor-default'
+                          : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white disabled:opacity-50'
+                      }`}
+                    >
+                      {busyActionId === p.id
+                        ? '⏳ A publicar...'
+                        : p.status === 'PUBLISHED'
+                        ? '✅ Publicado'
+                        : '🚀 Publicar'}
+                    </button>
+                  )}
 
                   <div className="grid grid-cols-3 gap-1.5">
                     <button
@@ -774,27 +789,37 @@ export default function CreatorProductsPage() {
                             🌐 Página
                           </Link>
                           {/* Botão dedicado exclusivamente a Publicar */}
-                          <button
-                            type="button"
-                            disabled={busyActionId === p.id || p.status === 'PUBLISHED' || p.status === 'ARCHIVED'}
-                            onClick={() => handlePublishProduct(p.id, safeTitle)}
-                            title={
-                              p.status === 'PUBLISHED'
-                                ? 'Produto já publicado no Hotplace'
-                                : 'Publicar este produto no Hotplace'
-                            }
-                            className={`px-3 py-1.5 rounded-lg font-black transition ${
-                              p.status === 'PUBLISHED'
-                                ? 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 cursor-default'
-                                : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm disabled:opacity-50'
-                            }`}
-                          >
-                            {busyActionId === p.id
-                              ? '⏳...'
-                              : p.status === 'PUBLISHED'
-                              ? '✅ Publicado'
-                              : '🚀 Publicar'}
-                          </button>
+                          {p.status !== 'PUBLISHED' && p.status !== 'ARCHIVED' && p.is_ready_to_publish === false ? (
+                            <Link
+                              href={`/dashboard/products/${p.id}/edit`}
+                              title="Produto ainda em criação (falta preço ou entrega). Clique para concluir."
+                              className="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 font-black transition"
+                            >
+                              🛠️ Produto em criação
+                            </Link>
+                          ) : (
+                            <button
+                              type="button"
+                              disabled={busyActionId === p.id || p.status === 'PUBLISHED' || p.status === 'ARCHIVED'}
+                              onClick={() => handlePublishProduct(p.id, safeTitle)}
+                              title={
+                                p.status === 'PUBLISHED'
+                                  ? 'Produto já publicado no Hotplace'
+                                  : 'Publicar este produto no Hotplace'
+                              }
+                              className={`px-3 py-1.5 rounded-lg font-black transition ${
+                                p.status === 'PUBLISHED'
+                                  ? 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 cursor-default'
+                                  : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm disabled:opacity-50'
+                              }`}
+                            >
+                              {busyActionId === p.id
+                                ? '⏳...'
+                                : p.status === 'PUBLISHED'
+                                ? '✅ Publicado'
+                                : '🚀 Publicar'}
+                            </button>
+                          )}
                           {p.status === 'PUBLISHED' && (
                             <button
                               type="button"
