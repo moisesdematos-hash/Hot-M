@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
-import { createAdminSupabaseClient, getAdminOrFallbackClient } from '@/core/database/supabase-admin';
+import { getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import { ProductService } from '@/modules/products/product-service';
 import { updateProductSchema } from '@/modules/products/schemas';
@@ -103,7 +103,7 @@ export async function DELETE(
       return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
     }
 
-    const admin = createAdminSupabaseClient();
+    const admin = getAdminOrFallbackClient(supabase);
     const { data: product, error: prodErr } = await admin
       .from('products')
       .select('id, title, creator_id, status')
@@ -138,11 +138,25 @@ export async function DELETE(
       );
     }
 
-    let { error: delErr } = await admin.from('products').delete().eq('id', id);
+    const attemptDelete = async () => {
+      return admin.from('products').delete().eq('id', id).select('id');
+    };
 
-    if (delErr) {
+    let { data: deletedRows, error: delErr } = await attemptDelete();
+
+    if (delErr || !deletedRows || deletedRows.length === 0) {
       // Clean non-financial child tables that may not have ON DELETE CASCADE and retry
-      const childTables = ['sales_pages', 'affiliate_programs', 'coupons', 'offers', 'courses'];
+      const childTables = [
+        'ai_studio_projects',
+        'sales_pages',
+        'affiliate_programs',
+        'coupons',
+        'offers',
+        'courses',
+        'saas_licenses',
+        'product_pixels',
+        'product_webhooks',
+      ];
       for (const table of childTables) {
         try {
           await admin.from(table).delete().eq('product_id', id);
@@ -150,7 +164,8 @@ export async function DELETE(
           // ignore if table/column does not apply
         }
       }
-      const retry = await admin.from('products').delete().eq('id', id);
+      const retry = await attemptDelete();
+      deletedRows = retry.data;
       delErr = retry.error;
     }
 
@@ -158,6 +173,16 @@ export async function DELETE(
       return NextResponse.json(
         { error: `Não foi possível apagar o produto: ${delErr.message}` },
         { status: 400 }
+      );
+    }
+
+    if (!deletedRows || deletedRows.length === 0) {
+      return NextResponse.json(
+        {
+          error:
+            'Permissão de exclusão bloqueada pelo RLS do Supabase. Execute a migração 20260408000000_creator_products_delete_rls.sql no SQL Editor.',
+        },
+        { status: 403 }
       );
     }
 
