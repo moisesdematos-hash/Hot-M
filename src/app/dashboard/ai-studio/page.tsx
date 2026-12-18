@@ -85,9 +85,39 @@ function AiStudioHubContent() {
   const [isCreating, setIsCreating] = useState(false);
   const [promotingId, setPromotingId] = useState<string | null>(null);
   const [publishingProductId, setPublishingProductId] = useState<string | null>(null);
+  const [deletingProjectId, setDeletingProjectId] = useState<string | null>(null);
   const [projectsViewMode, setProjectsViewMode] = useState<'MOSAIC' | 'DETAILS'>('MOSAIC');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  async function handleDeleteProject(proj: StudioProjectSummary) {
+    if (
+      !confirm(
+        `Tem a certeza que deseja APAGAR o projeto "${proj.title}" do Project Hub?\n\nEsta ação remove o projeto do estúdio (produtos já publicados na loja não são afetados).`
+      )
+    ) {
+      return;
+    }
+    setDeletingProjectId(proj.id);
+    setError(null);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/v1/ai-studio/projects/${proj.id}`, {
+        method: 'DELETE',
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Não foi possível apagar o projeto.');
+      setProjects((prev) => prev.filter((item) => item.id !== proj.id));
+      setFeedback(`🗑️ Projeto "${proj.title}" removido do Project Hub.`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao apagar projeto.');
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    } finally {
+      setDeletingProjectId(null);
+    }
+  }
 
   useEffect(() => {
     try {
@@ -336,7 +366,14 @@ function AiStudioHubContent() {
             type="text"
             required
             value={projectTitle}
-            onChange={(e) => setProjectTitle(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setProjectTitle(val);
+              if (val.trim() === '') {
+                setProjectTopic('');
+                setSuggestedPriceKz('');
+              }
+            }}
             placeholder="Título do projeto (ex: Guia Prático de Finanças BODIVA)"
             className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm"
           />
@@ -523,6 +560,16 @@ function AiStudioHubContent() {
                         </>
                       );
                     })()}
+
+                    <button
+                      type="button"
+                      disabled={deletingProjectId === proj.id}
+                      onClick={() => void handleDeleteProject(proj)}
+                      title="Apagar este projeto do Project Hub"
+                      className="px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-xs font-bold transition disabled:opacity-50"
+                    >
+                      {deletingProjectId === proj.id ? '...' : '🗑️ Apagar'}
+                    </button>
                   </div>
                 </div>
               );
@@ -623,6 +670,15 @@ function AiStudioHubContent() {
                         </>
                       );
                     })()}
+                    <button
+                      type="button"
+                      disabled={deletingProjectId === proj.id}
+                      onClick={() => void handleDeleteProject(proj)}
+                      title="Apagar este projeto do Project Hub"
+                      className="px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-xs font-bold transition disabled:opacity-50"
+                    >
+                      {deletingProjectId === proj.id ? '...' : '🗑️ Apagar'}
+                    </button>
                   </div>
                 </div>
               );
