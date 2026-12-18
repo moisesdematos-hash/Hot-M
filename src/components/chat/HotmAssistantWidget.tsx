@@ -111,6 +111,7 @@ export function HotmAssistantWidget() {
   const pathname = usePathname() || '/';
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
+  const [isCleanScreen, setIsCleanScreen] = useState(false);
   const [isIdleOrb, setIsIdleOrb] = useState(false);
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -161,6 +162,12 @@ export function HotmAssistantWidget() {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
+    try {
+      const savedClean = window.localStorage.getItem('hotm_assistant_clean_screen_v1');
+      if (savedClean === '1') setIsCleanScreen(true);
+    } catch {
+      // ignore
+    }
     setIsOnline(navigator.onLine);
     const goOnline = () => setIsOnline(true);
     const goOffline = () => setIsOnline(false);
@@ -508,6 +515,32 @@ export function HotmAssistantWidget() {
             <div className="flex items-center gap-1 text-white">
               <button
                 type="button"
+                onClick={() => {
+                  const next = !isCleanScreen;
+                  setIsCleanScreen(next);
+                  try {
+                    window.localStorage.setItem('hotm_assistant_clean_screen_v1', next ? '1' : '0');
+                  } catch {
+                    // ignore
+                  }
+                }}
+                className={`px-2 py-1 rounded-lg text-[10px] font-black transition flex items-center gap-1 border ${
+                  isCleanScreen
+                    ? 'bg-emerald-500 text-slate-950 border-emerald-300 shadow-xs'
+                    : 'bg-white/15 hover:bg-white/30 text-white border-white/25'
+                }`}
+                title={
+                  isCleanScreen
+                    ? 'Tela Limpa LIGADA (clique para voltar a mostrar menus e boas-vindas nativas)'
+                    : 'Ativar Tela Limpa (esconder menus, sugestões e boas-vindas nativas)'
+                }
+                aria-pressed={isCleanScreen}
+              >
+                <span>🧹</span>
+                <span>{isCleanScreen ? 'Limpa ON' : 'Limpa OFF'}</span>
+              </button>
+              <button
+                type="button"
                 onClick={handleClearHistory}
                 className="px-2 py-1.5 rounded-lg bg-white/15 hover:bg-red-600/90 flex items-center gap-1 text-[11px] font-bold transition"
                 title="Apagar conversa e limpar memória"
@@ -541,6 +574,7 @@ export function HotmAssistantWidget() {
           </div>
 
           {/* Seletor de 3 Modos Oficiais (Ajuda / Preparar / Executar) + Especialista */}
+          {!isCleanScreen && (
           <div className="bg-slate-950 border-b border-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 text-[11px]">
             <div className="inline-flex rounded-lg bg-slate-900 border border-slate-800 p-0.5">
               {(
@@ -587,8 +621,10 @@ export function HotmAssistantWidget() {
               </select>
             )}
           </div>
+          )}
 
           {/* Quick Categories Bar (HOT-M 2026) */}
+          {!isCleanScreen && (
           <div className="bg-slate-950/80 border-b border-slate-800 p-2 overflow-x-auto flex items-center gap-1.5 scrollbar-none shrink-0 text-[11px]">
             <button
               onClick={() => void handleSend('Como usar o Whiteboard Studio 2.0 com Voz Neural HD e MP4?')}
@@ -627,9 +663,10 @@ export function HotmAssistantWidget() {
               💰 Saques &amp; Carteira
             </button>
           </div>
+          )}
 
           {/* Barra de controlo de colapso (aparece quando há histórico) */}
-          {messages.length > 2 && (
+          {!isCleanScreen && messages.length > 2 && (
             <div className="bg-slate-900/90 border-b border-slate-800/80 px-3 py-1.5 flex items-center justify-between text-[10px] shrink-0">
               <span className="text-slate-400">
                 {collapsedIds.length > 0
@@ -663,7 +700,20 @@ export function HotmAssistantWidget() {
 
           {/* Área de Mensagens (Scrollable) */}
           <div className="flex-1 overflow-y-auto p-4 space-y-3 text-xs leading-relaxed">
-            {messages.map((msg) => {
+            {isCleanScreen &&
+              messages.filter((m) => !m.id.startsWith('msg-welcome')).length === 0 && (
+                <div className="h-full min-h-[220px] flex flex-col items-center justify-center text-center text-slate-400 space-y-2 select-none">
+                  <div className="text-2xl opacity-70">✨</div>
+                  <p className="text-xs font-semibold text-slate-300">Tela limpa activa</p>
+                  <p className="text-[11px] text-slate-500 max-w-[230px]">
+                    Conteúdo nativo oculto. Escreve abaixo para conversar ou desliga &ldquo;Limpa ON&rdquo; no topo.
+                  </p>
+                </div>
+              )}
+            {(isCleanScreen
+              ? messages.filter((m) => !m.id.startsWith('msg-welcome'))
+              : messages
+            ).map((msg) => {
               const isCollapsed = collapsedIds.includes(msg.id);
 
               if (isCollapsed) {

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
-import { createAdminSupabaseClient } from '@/core/database/supabase-admin';
+import { createAdminSupabaseClient, getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import { ProductService } from '@/modules/products/product-service';
 import { updateProductSchema } from '@/modules/products/schemas';
@@ -13,7 +13,8 @@ export async function GET(
   try {
     const { id } = await context.params;
     const supabase = await createServerSupabaseClient();
-    const productService = new ProductService(supabase);
+    const adminDb = getAdminOrFallbackClient(supabase);
+    const productService = new ProductService(adminDb);
 
     const product = await productService.getProductById(id);
     if (!product) {
@@ -51,7 +52,8 @@ export async function PUT(
       );
     }
 
-    const productService = new ProductService(supabase);
+    const adminDb = getAdminOrFallbackClient(supabase);
+    const productService = new ProductService(adminDb);
     const requestId = crypto.randomUUID();
 
     const updated = await productService.updateProduct({

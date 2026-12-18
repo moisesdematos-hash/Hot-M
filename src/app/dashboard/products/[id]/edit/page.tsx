@@ -181,6 +181,35 @@ export default function EditProductPage() {
       if (!saveRes.ok) throw new Error(saveData.error || 'Falha ao salvar alterações');
       setProduct(saveData.product);
 
+      // Se o produto ainda não tem oferta salva mas o utilizador preencheu preço AOA, regista a oferta automaticamente!
+      if (offers.length === 0 && priceAOA.trim() !== '') {
+        const aoaMinor = Math.round(Number(priceAOA.replace(',', '.')) * 100);
+        if (Number.isFinite(aoaMinor) && aoaMinor >= 0) {
+          const pricesToCreate: Array<{ currency: 'AOA' | 'USD' | 'EUR'; amountMinor: number }> = [
+            { currency: 'AOA', amountMinor: aoaMinor },
+          ];
+          const usdMinor = Math.round(Number(priceUSD) * 100);
+          const eurMinor = Math.round(Number(priceEUR) * 100);
+          if (Number.isFinite(usdMinor) && usdMinor > 0) pricesToCreate.push({ currency: 'USD', amountMinor: usdMinor });
+          if (Number.isFinite(eurMinor) && eurMinor > 0) pricesToCreate.push({ currency: 'EUR', amountMinor: eurMinor });
+
+          const offerRes = await fetch('/api/v1/pricing/offers', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              productId,
+              name: aoaMinor === 0 ? 'Acesso Gratuito' : offerName.trim() || 'Oferta Principal',
+              isDefault: true,
+              prices: pricesToCreate,
+            }),
+          });
+          if (!offerRes.ok) {
+            const offerErr = await offerRes.json().catch(() => ({}));
+            throw new Error(offerErr.error || 'Falha ao registar o preço em AOA antes de publicar.');
+          }
+        }
+      }
+
       if (saveData.product?.status !== 'PUBLISHED') {
         const pubRes = await fetch(`/api/v1/products/${productId}/status`, {
           method: 'POST',
@@ -203,6 +232,7 @@ export default function EditProductPage() {
       router.refresh();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erro ao publicar produto');
+      if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setIsSaving(false);
       setIsChangingStatus(false);
@@ -217,16 +247,18 @@ export default function EditProductPage() {
 
     try {
       const prices: Array<{ currency: 'AOA' | 'USD' | 'EUR'; amountMinor: number }> = [];
-      const aoaVal = Math.round(Number(priceAOA) * 100);
+      const aoaVal = Math.round(Number(priceAOA.replace(',', '.')) * 100);
       const usdVal = Math.round(Number(priceUSD) * 100);
       const eurVal = Math.round(Number(priceEUR) * 100);
 
-      if (aoaVal > 0) prices.push({ currency: 'AOA', amountMinor: aoaVal });
-      if (usdVal > 0) prices.push({ currency: 'USD', amountMinor: usdVal });
-      if (eurVal > 0) prices.push({ currency: 'EUR', amountMinor: eurVal });
+      if (priceAOA.trim() !== '' && Number.isFinite(aoaVal) && aoaVal >= 0) {
+        prices.push({ currency: 'AOA', amountMinor: aoaVal });
+      }
+      if (Number.isFinite(usdVal) && usdVal > 0) prices.push({ currency: 'USD', amountMinor: usdVal });
+      if (Number.isFinite(eurVal) && eurVal > 0) prices.push({ currency: 'EUR', amountMinor: eurVal });
 
       if (prices.length === 0) {
-        throw new Error('Informe pelo menos um preço maior que zero.');
+        throw new Error('Informe um preço válido em Kwanzas (0 para gratuito ou maior que zero).');
       }
 
       const res = await fetch('/api/v1/pricing/offers', {
