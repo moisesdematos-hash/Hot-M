@@ -10,24 +10,31 @@ export const runtime = 'nodejs';
 const DEFAULT_NEURAL_VOICE_BY_LOCALE: Record<VoiceLocale, string> = {
   'pt-AO': 'pt-PT-DuarteNeural',
   'pt-PT': 'pt-PT-RaquelNeural',
-  'pt-BR': 'pt-BR-FranciscaNeural',
+  'pt-BR': 'pt-BR-ThalitaMultilingualNeural',
   'en-US': 'en-US-JennyNeural',
   'es-ES': 'es-ES-ElviraNeural',
   'fr-FR': 'fr-FR-DeniseNeural',
 };
 
-const ALLOWED_NEURAL_VOICES = new Set([
-  'pt-PT-DuarteNeural',
-  'pt-PT-RaquelNeural',
-  'pt-BR-FranciscaNeural',
-  'pt-BR-AntonioNeural',
-  'en-US-JennyNeural',
-  'en-US-GuyNeural',
-  'es-ES-ElviraNeural',
-  'es-ES-AlvaroNeural',
-  'fr-FR-DeniseNeural',
-  'fr-FR-HenriNeural',
-]);
+/**
+ * Mapeamento dos presets de voz HD Lusófona (Angola, Portugal, Brasil)
+ * para as vozes neurais de estúdio de maior fidelidade (24kHz 96kbps MP3).
+ */
+const PRESET_TO_NEURAL_VOICE: Record<string, { voice: string; rateOffset?: number; pitchOffset?: number }> = {
+  'ao-duarte': { voice: 'pt-PT-DuarteNeural', rateOffset: -0.02, pitchOffset: -0.01 },
+  'ao-raquel': { voice: 'pt-PT-RaquelNeural', rateOffset: -0.02, pitchOffset: 0 },
+  'pt-PT-DuarteNeural': { voice: 'pt-PT-DuarteNeural' },
+  'pt-PT-RaquelNeural': { voice: 'pt-PT-RaquelNeural' },
+  'pt-BR-ThalitaMultilingualNeural': { voice: 'pt-BR-ThalitaMultilingualNeural' },
+  'pt-BR-FranciscaNeural': { voice: 'pt-BR-FranciscaNeural' },
+  'pt-BR-AntonioNeural': { voice: 'pt-BR-AntonioNeural' },
+  'en-US-JennyNeural': { voice: 'en-US-JennyNeural' },
+  'en-US-GuyNeural': { voice: 'en-US-GuyNeural' },
+  'es-ES-ElviraNeural': { voice: 'es-ES-ElviraNeural' },
+  'es-ES-AlvaroNeural': { voice: 'es-ES-AlvaroNeural' },
+  'fr-FR-DeniseNeural': { voice: 'fr-FR-DeniseNeural' },
+  'fr-FR-HenriNeural': { voice: 'fr-FR-HenriNeural' },
+};
 
 const TtsRequestSchema = z.object({
   text: z.string().min(2).max(2500),
@@ -66,10 +73,10 @@ export async function POST(req: NextRequest) {
     }
 
     const { text, locale, neuralVoiceId, rate, pitch } = parsed.data;
-    const chosenVoice =
-      neuralVoiceId && ALLOWED_NEURAL_VOICES.has(neuralVoiceId)
-        ? neuralVoiceId
-        : DEFAULT_NEURAL_VOICE_BY_LOCALE[locale];
+    const presetConfig = neuralVoiceId ? PRESET_TO_NEURAL_VOICE[neuralVoiceId] : undefined;
+    const chosenVoice = presetConfig?.voice || DEFAULT_NEURAL_VOICE_BY_LOCALE[locale];
+    const effectiveRate = Math.min(1.4, Math.max(0.7, rate + (presetConfig?.rateOffset || 0)));
+    const effectivePitch = Math.min(1.2, Math.max(0.8, pitch + (presetConfig?.pitchOffset || 0)));
 
     const tts = new MsEdgeTTS({
       connectionTimeoutMs: 10000,
@@ -79,8 +86,8 @@ export async function POST(req: NextRequest) {
     try {
       await tts.setMetadata(chosenVoice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
       const { audioStream } = tts.toStream(text.trim(), {
-        rate: formatRatePercent(rate),
-        pitch: formatPitchHz(pitch),
+        rate: formatRatePercent(effectiveRate),
+        pitch: formatPitchHz(effectivePitch),
       });
 
       const chunks: Buffer[] = [];

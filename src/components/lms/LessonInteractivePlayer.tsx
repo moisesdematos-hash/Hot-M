@@ -1,6 +1,15 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  loadPreferredHotmVoiceId,
+  NEURAL_VOICE_PRESETS,
+  savePreferredHotmVoiceId,
+} from '@/modules/whiteboard-studio/audio-engine';
+
+const LUSOPHONE_VOICES = NEURAL_VOICE_PRESETS.filter(
+  (v) => v.group === 'ANGOLA' || v.group === 'PORTUGAL' || v.group === 'BRASIL'
+);
 
 interface LessonInteractivePlayerProps {
   lessonTitle: string;
@@ -43,38 +52,83 @@ export default function LessonInteractivePlayer({
 
   const [slideIdx, setSlideIdx] = useState(0);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [isLoadingAudio, setIsLoadingAudio] = useState(false);
   const [speechRate, setSpeechRate] = useState(1.0);
-  const [speechSupported, setSpeechSupported] = useState(false);
+  const [selectedVoiceId, setSelectedVoiceId] = useState<string>('ao-duarte');
+  const [speechSupported, setSpeechSupported] = useState(true);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
     setSlideIdx(0);
-    setSpeechSupported(typeof window !== 'undefined' && 'speechSynthesis' in window);
+    setSelectedVoiceId(loadPreferredHotmVoiceId());
+    setSpeechSupported(true);
     return () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
     };
   }, [lessonTitle]);
 
-  function handleSpeak() {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
+  async function handleSpeak() {
+    handleStopSpeech();
+    const rawText = `${lessonTitle}. ${(bodyText || '').replace(/[#*_`]/g, '')}`.trim();
+    if (!rawText) return;
 
-    const textToRead = `${lessonTitle}. ${(bodyText || '').replace(/[#*_`]/g, '')}`;
-    const utterance = new SpeechSynthesisUtterance(textToRead);
-    utterance.lang = 'pt-PT';
+    const preset = LUSOPHONE_VOICES.find((v) => v.id === selectedVoiceId) || LUSOPHONE_VOICES[0]!;
+    setIsLoadingAudio(true);
+
+    try {
+      // 1. Voz Neural HD de Estúdio (Angola / Portugal / Brasil — 24kHz 96kbps MP3)
+      const res = await fetch('/api/v1/ai-studio/whiteboard/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text: rawText.slice(0, 2400),
+          locale: preset.locale,
+          neuralVoiceId: preset.id,
+          rate: speechRate,
+          pitch: 1.0,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data?.audioDataUrl) {
+        const audio = new Audio(data.audioDataUrl);
+        audioRef.current = audio;
+        audio.onended = () => setIsSpeaking(false);
+        audio.onerror = () => setIsSpeaking(false);
+        setIsLoadingAudio(false);
+        setIsSpeaking(true);
+        await audio.play();
+        return;
+      }
+    } catch {
+      // Fallback para voz local do navegador quando offline
+    }
+
+    setIsLoadingAudio(false);
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const utterance = new SpeechSynthesisUtterance(rawText);
+    utterance.lang = preset.locale === 'pt-BR' ? 'pt-BR' : 'pt-PT';
     utterance.rate = speechRate;
     utterance.onend = () => setIsSpeaking(false);
     utterance.onerror = () => setIsSpeaking(false);
-
     setIsSpeaking(true);
     window.speechSynthesis.speak(utterance);
   }
 
   function handleStopSpeech() {
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
+    setIsLoadingAudio(false);
     setIsSpeaking(false);
   }
 
@@ -89,16 +143,33 @@ export default function LessonInteractivePlayer({
         </span>
 
         {speechSupported && (
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <select
+              value={selectedVoiceId}
+              onChange={(e) => {
+                setSelectedVoiceId(e.target.value);
+                savePreferredHotmVoiceId(e.target.value);
+              }}
+              className="rounded-lg bg-slate-800 border border-slate-700 px-2 py-1 text-[11px] font-bold text-slate-200 max-w-[215px]"
+              title="Escolher voz HD: Angola, Portugal ou Brasil"
+            >
+              {LUSOPHONE_VOICES.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+
             <select
               value={speechRate}
               onChange={(e) => setSpeechRate(Number(e.target.value))}
               className="rounded-lg bg-slate-800 border border-slate-700 px-2 py-1 text-[11px] font-bold text-slate-200"
               title="Velocidade da narração"
             >
+              <option value={0.9}>0.9x</option>
               <option value={1.0}>1.0x</option>
-              <option value={1.25}>1.25x</option>
-              <option value={1.5}>1.5x</option>
+              <option value={1.2}>1.2x</option>
+              <option value={1.35}>1.35x</option>
             </select>
 
             {isSpeaking ? (
@@ -112,10 +183,11 @@ export default function LessonInteractivePlayer({
             ) : (
               <button
                 type="button"
-                onClick={handleSpeak}
-                className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black transition"
+                disabled={isLoadingAudio}
+                onClick={() => void handleSpeak()}
+                className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white text-[11px] font-black transition"
               >
-                🎧 Ouvir Aula Narrada
+                {isLoadingAudio ? '⏳ A gerar Voz HD...' : '🎙️ Ouvir Aula HD'}
               </button>
             )}
           </div>

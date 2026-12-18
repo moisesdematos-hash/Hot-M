@@ -54,8 +54,10 @@ import { renderWhiteboardV2Frame } from '@/modules/whiteboard-studio/drawing-eng
 import {
   getAvailableBrowserVoices,
   getDefaultNeuralVoiceId,
+  loadPreferredHotmVoiceId,
   MUSIC_TRACK_CATALOG,
   NEURAL_VOICE_PRESETS,
+  savePreferredHotmVoiceId,
   syncProjectNarrationAndDrawing,
   VOICE_LOCALE_LABELS,
   WhiteboardLiveAudioEngine,
@@ -145,8 +147,46 @@ export default function WhiteboardStudio2Workspace({
   );
   const [availableVoices, setAvailableVoices] = useState<VoiceOption[]>([]);
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
-  const [neuralVoiceId, setNeuralVoiceId] = useState<string>('pt-PT-DuarteNeural');
+  const [neuralVoiceId, setNeuralVoiceId] = useState<string>(() => loadPreferredHotmVoiceId());
   const [ttsProgress, setTtsProgress] = useState<string | null>(null);
+  const [isTestingVoice, setIsTestingVoice] = useState(false);
+
+  async function handleTestNeuralVoice() {
+    if (isTestingVoice) return;
+    setIsTestingVoice(true);
+    try {
+      const preset = NEURAL_VOICE_PRESETS.find((v) => v.id === neuralVoiceId);
+      const sampleText =
+        preset?.group === 'ANGOLA'
+          ? 'Olá! Bem-vindo à HOT-M, a plataforma líder de infoprodutos de Angola. Esta é a sua voz neural em alta qualidade.'
+          : preset?.group === 'PORTUGAL'
+          ? 'Olá! Bem-vindo à HOT-M. Esta é a sua narração em Português de Portugal com qualidade de estúdio.'
+          : preset?.group === 'BRASIL'
+          ? 'Olá! Bem-vindo à HOT-M. Esta é a sua narração em Português do Brasil com qualidade de estúdio.'
+          : 'Welcome to HOT-M Studio HD Neural Voice.';
+
+      const res = await fetch('/api/v1/ai-studio/whiteboard/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text: sampleText,
+          locale: preset?.locale || project?.audio.voiceLocale || 'pt-AO',
+          neuralVoiceId,
+          rate: project?.audio.voiceRate || 1.0,
+          pitch: project?.audio.voicePitch || 1.0,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.audioDataUrl) {
+        const audio = new Audio(data.audioDataUrl);
+        await audio.play();
+      }
+    } catch {
+      // Silencioso se o navegador bloquear autoplay
+    } finally {
+      setIsTestingVoice(false);
+    }
+  }
 
   // Export state (FASE 6)
   const exportAbortRef = useRef<AbortController | null>(null);
@@ -1776,23 +1816,58 @@ export default function WhiteboardStudio2Workspace({
                 </div>
                 <select
                   value={neuralVoiceId}
-                  onChange={(e) => setNeuralVoiceId(e.target.value)}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setNeuralVoiceId(nextId);
+                    savePreferredHotmVoiceId(nextId);
+                    const matched = NEURAL_VOICE_PRESETS.find((v) => v.id === nextId);
+                    if (matched) {
+                      mutateProject((p) => ({
+                        ...p,
+                        audio: { ...p.audio, voiceLocale: matched.locale },
+                      }));
+                    }
+                  }}
                   className="w-full rounded-lg border border-orange-300 dark:border-orange-700 bg-white dark:bg-slate-950 px-2 py-1.5 text-[11px] font-bold"
                 >
-                  {NEURAL_VOICE_PRESETS.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.label}
-                    </option>
-                  ))}
+                  <optgroup label="🇦🇴 Português de Angola (Preferência)">
+                    {NEURAL_VOICE_PRESETS.filter((v) => v.group === 'ANGOLA').map((v) => (
+                      <option key={v.id} value={v.id}>{v.label}</option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="🇵🇹 Português de Portugal">
+                    {NEURAL_VOICE_PRESETS.filter((v) => v.group === 'PORTUGAL').map((v) => (
+                      <option key={v.id} value={v.id}>{v.label}</option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="🇧🇷 Português do Brasil">
+                    {NEURAL_VOICE_PRESETS.filter((v) => v.group === 'BRASIL').map((v) => (
+                      <option key={v.id} value={v.id}>{v.label}</option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="🌍 Outros Idiomas">
+                    {NEURAL_VOICE_PRESETS.filter((v) => v.group === 'OUTROS').map((v) => (
+                      <option key={v.id} value={v.id}>{v.label}</option>
+                    ))}
+                  </optgroup>
                 </select>
                 <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    disabled={isTestingVoice}
+                    onClick={() => void handleTestNeuralVoice()}
+                    className="py-1.5 px-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-amber-300 text-[11px] font-black disabled:opacity-50 whitespace-nowrap"
+                    title="Ouvir amostra desta voz HD antes de gerar"
+                  >
+                    {isTestingVoice ? '⏳...' : '🎧 Testar'}
+                  </button>
                   <button
                     type="button"
                     disabled={Boolean(ttsProgress)}
                     onClick={() => void handleSynthesizeNeuralVoice('ALL')}
                     className="flex-1 py-1.5 px-2 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-[11px] font-black disabled:opacity-50"
                   >
-                    {ttsProgress ? 'A gerar...' : 'Gerar Todas as Cenas'}
+                    {ttsProgress ? 'A gerar...' : 'Gerar Todas'}
                   </button>
                   <button
                     type="button"

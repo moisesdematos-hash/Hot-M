@@ -44,12 +44,12 @@ export interface ProjectSyncPlan {
 }
 
 export const VOICE_LOCALE_LABELS: Record<VoiceLocale, string> = {
-  'pt-PT': 'Português (Portugal)',
-  'pt-BR': 'Português (Brasil)',
-  'pt-AO': 'Português (Angola)',
-  'en-US': 'English (US)',
-  'es-ES': 'Español',
-  'fr-FR': 'Français',
+  'pt-AO': '🇦🇴 Português (Angola) — Preferência',
+  'pt-PT': '🇵🇹 Português (Portugal)',
+  'pt-BR': '🇧🇷 Português (Brasil)',
+  'en-US': '🇺🇸 English (US)',
+  'es-ES': '🇪🇸 Español',
+  'fr-FR': '🇫🇷 Français',
 };
 
 export interface NeuralVoicePreset {
@@ -57,24 +57,56 @@ export interface NeuralVoicePreset {
   label: string;
   locale: VoiceLocale;
   gender: 'M' | 'F';
+  group: 'ANGOLA' | 'PORTUGAL' | 'BRASIL' | 'OUTROS';
 }
 
 export const NEURAL_VOICE_PRESETS: NeuralVoicePreset[] = [
-  { id: 'pt-PT-DuarteNeural', label: 'Duarte — Estúdio HD (PT / Angola)', locale: 'pt-AO', gender: 'M' },
-  { id: 'pt-PT-RaquelNeural', label: 'Raquel — Estúdio HD (PT / Angola)', locale: 'pt-PT', gender: 'F' },
-  { id: 'pt-BR-FranciscaNeural', label: 'Francisca — Estúdio HD (Brasil)', locale: 'pt-BR', gender: 'F' },
-  { id: 'pt-BR-AntonioNeural', label: 'António — Estúdio HD (Brasil)', locale: 'pt-BR', gender: 'M' },
-  { id: 'en-US-JennyNeural', label: 'Jenny — Studio HD (English US)', locale: 'en-US', gender: 'F' },
-  { id: 'en-US-GuyNeural', label: 'Guy — Studio HD (English US)', locale: 'en-US', gender: 'M' },
-  { id: 'es-ES-ElviraNeural', label: 'Elvira — Estudio HD (Español)', locale: 'es-ES', gender: 'F' },
-  { id: 'es-ES-AlvaroNeural', label: 'Álvaro — Estudio HD (Español)', locale: 'es-ES', gender: 'M' },
-  { id: 'fr-FR-DeniseNeural', label: 'Denise — Studio HD (Français)', locale: 'fr-FR', gender: 'F' },
-  { id: 'fr-FR-HenriNeural', label: 'Henri — Studio HD (Français)', locale: 'fr-FR', gender: 'M' },
+  // 🇦🇴 Português de Angola (Preferência HOT-M)
+  { id: 'ao-duarte', label: '🇦🇴 Duarte HD — Português de Angola (Masculino)', locale: 'pt-AO', gender: 'M', group: 'ANGOLA' },
+  { id: 'ao-raquel', label: '🇦🇴 Raquel HD — Português de Angola (Feminino)', locale: 'pt-AO', gender: 'F', group: 'ANGOLA' },
+  // 🇵🇹 Português de Portugal
+  { id: 'pt-PT-RaquelNeural', label: '🇵🇹 Raquel HD — Português de Portugal (Feminino)', locale: 'pt-PT', gender: 'F', group: 'PORTUGAL' },
+  { id: 'pt-PT-DuarteNeural', label: '🇵🇹 Duarte HD — Português de Portugal (Masculino)', locale: 'pt-PT', gender: 'M', group: 'PORTUGAL' },
+  // 🇧🇷 Português do Brasil
+  { id: 'pt-BR-ThalitaMultilingualNeural', label: '🇧🇷 Thalita Ultra HD — Português do Brasil (Feminino)', locale: 'pt-BR', gender: 'F', group: 'BRASIL' },
+  { id: 'pt-BR-FranciscaNeural', label: '🇧🇷 Francisca HD — Português do Brasil (Feminino)', locale: 'pt-BR', gender: 'F', group: 'BRASIL' },
+  { id: 'pt-BR-AntonioNeural', label: '🇧🇷 António HD — Português do Brasil (Masculino)', locale: 'pt-BR', gender: 'M', group: 'BRASIL' },
+  // Outros idiomas
+  { id: 'en-US-JennyNeural', label: '🇺🇸 Jenny — Studio HD (English US)', locale: 'en-US', gender: 'F', group: 'OUTROS' },
+  { id: 'en-US-GuyNeural', label: '🇺🇸 Guy — Studio HD (English US)', locale: 'en-US', gender: 'M', group: 'OUTROS' },
+  { id: 'es-ES-ElviraNeural', label: '🇪🇸 Elvira — Estudio HD (Español)', locale: 'es-ES', gender: 'F', group: 'OUTROS' },
+  { id: 'es-ES-AlvaroNeural', label: '🇪🇸 Álvaro — Estudio HD (Español)', locale: 'es-ES', gender: 'M', group: 'OUTROS' },
+  { id: 'fr-FR-DeniseNeural', label: '🇫🇷 Denise — Studio HD (Français)', locale: 'fr-FR', gender: 'F', group: 'OUTROS' },
+  { id: 'fr-FR-HenriNeural', label: '🇫🇷 Henri — Studio HD (Français)', locale: 'fr-FR', gender: 'M', group: 'OUTROS' },
 ];
+
+export const PREFERRED_VOICE_STORAGE_KEY = 'hotm_preferred_voice_v1';
+
+export function loadPreferredHotmVoiceId(): string {
+  if (typeof window === 'undefined') return 'ao-duarte';
+  try {
+    const saved = window.localStorage.getItem(PREFERRED_VOICE_STORAGE_KEY);
+    if (saved && NEURAL_VOICE_PRESETS.some((v) => v.id === saved)) {
+      return saved;
+    }
+  } catch {
+    // ignore
+  }
+  return 'ao-duarte';
+}
+
+export function savePreferredHotmVoiceId(voiceId: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(PREFERRED_VOICE_STORAGE_KEY, voiceId);
+  } catch {
+    // ignore
+  }
+}
 
 export function getDefaultNeuralVoiceId(locale: VoiceLocale): string {
   const match = NEURAL_VOICE_PRESETS.find((v) => v.locale === locale);
-  return match?.id || 'pt-PT-DuarteNeural';
+  return match?.id || 'ao-duarte';
 }
 
 export const MUSIC_TRACK_CATALOG: Array<{

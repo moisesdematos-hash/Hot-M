@@ -12,6 +12,19 @@ const updateProfileSchema = z.object({
   kycBiNumber: z.string().trim().max(30).optional().or(z.literal('')),
   kycNif: z.string().trim().max(30).optional().or(z.literal('')),
   kycDocumentUrl: z.string().url('URL do comprovativo KYC inválida').optional().or(z.literal('')),
+  // Campos Profissionais
+  headline: z.string().trim().max(120).optional().or(z.literal('')),
+  bio: z.string().trim().max(1200).optional().or(z.literal('')),
+  companyName: z.string().trim().max(120).optional().or(z.literal('')),
+  specialty: z.string().trim().max(80).optional().or(z.literal('')),
+  location: z.string().trim().max(80).optional().or(z.literal('')),
+  country: z.string().trim().max(60).optional().or(z.literal('')),
+  websiteUrl: z.string().trim().max(240).optional().or(z.literal('')),
+  instagram: z.string().trim().max(80).optional().or(z.literal('')),
+  linkedin: z.string().trim().max(160).optional().or(z.literal('')),
+  youtube: z.string().trim().max(160).optional().or(z.literal('')),
+  tiktok: z.string().trim().max(80).optional().or(z.literal('')),
+  preferredVoiceId: z.string().trim().max(60).optional().or(z.literal('')),
 });
 
 export async function GET() {
@@ -50,6 +63,20 @@ export async function GET() {
         avatarUrl: profile?.avatar_url || '',
         roles: session.roles,
         createdAt: profile?.created_at || null,
+        professional: {
+          headline: typeof meta.pro_headline === 'string' ? meta.pro_headline : '',
+          bio: typeof meta.pro_bio === 'string' ? meta.pro_bio : '',
+          companyName: typeof meta.pro_company === 'string' ? meta.pro_company : '',
+          specialty: typeof meta.pro_specialty === 'string' ? meta.pro_specialty : '',
+          location: typeof meta.pro_location === 'string' ? meta.pro_location : '',
+          country: typeof meta.pro_country === 'string' ? meta.pro_country : 'Angola',
+          websiteUrl: typeof meta.pro_website === 'string' ? meta.pro_website : '',
+          instagram: typeof meta.pro_instagram === 'string' ? meta.pro_instagram : '',
+          linkedin: typeof meta.pro_linkedin === 'string' ? meta.pro_linkedin : '',
+          youtube: typeof meta.pro_youtube === 'string' ? meta.pro_youtube : '',
+          tiktok: typeof meta.pro_tiktok === 'string' ? meta.pro_tiktok : '',
+          preferredVoiceId: typeof meta.pro_preferred_voice === 'string' ? meta.pro_preferred_voice : 'ao-duarte',
+        },
         kyc: {
           biNumber: kycBiNumber,
           nif: kycNif,
@@ -91,6 +118,18 @@ export async function PUT(request: Request) {
       kycBiNumber,
       kycNif,
       kycDocumentUrl,
+      headline,
+      bio,
+      companyName,
+      specialty,
+      location,
+      country,
+      websiteUrl,
+      instagram,
+      linkedin,
+      youtube,
+      tiktok,
+      preferredVoiceId,
     } = parsed.data;
 
     // Validate KYC if user is submitting or updating BI / NIF
@@ -135,13 +174,33 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: `Erro ao atualizar perfil: ${profErr.message}` }, { status: 400 });
     }
 
-    if (kycMetadataUpdate || (newPassword && newPassword.trim().length >= 8)) {
+    const proMetadataUpdate: Record<string, unknown> = {};
+    if (headline !== undefined) proMetadataUpdate.pro_headline = headline;
+    if (bio !== undefined) proMetadataUpdate.pro_bio = bio;
+    if (companyName !== undefined) proMetadataUpdate.pro_company = companyName;
+    if (specialty !== undefined) proMetadataUpdate.pro_specialty = specialty;
+    if (location !== undefined) proMetadataUpdate.pro_location = location;
+    if (country !== undefined) proMetadataUpdate.pro_country = country;
+    if (websiteUrl !== undefined) proMetadataUpdate.pro_website = websiteUrl;
+    if (instagram !== undefined) proMetadataUpdate.pro_instagram = instagram;
+    if (linkedin !== undefined) proMetadataUpdate.pro_linkedin = linkedin;
+    if (youtube !== undefined) proMetadataUpdate.pro_youtube = youtube;
+    if (tiktok !== undefined) proMetadataUpdate.pro_tiktok = tiktok;
+    if (preferredVoiceId !== undefined) proMetadataUpdate.pro_preferred_voice = preferredVoiceId;
+
+    const mergedMetaUpdate = {
+      ...proMetadataUpdate,
+      ...(kycMetadataUpdate || {}),
+    };
+    const hasMetaUpdate = Object.keys(mergedMetaUpdate).length > 0;
+
+    if (hasMetaUpdate || (newPassword && newPassword.trim().length >= 8)) {
       const authUpdate: { password?: string; data?: Record<string, unknown> } = {};
       if (newPassword && newPassword.trim().length >= 8) {
         authUpdate.password = newPassword.trim();
       }
-      if (kycMetadataUpdate) {
-        authUpdate.data = kycMetadataUpdate;
+      if (hasMetaUpdate) {
+        authUpdate.data = mergedMetaUpdate;
       }
 
       const { error: authErr } = await supabase.auth.updateUser(authUpdate);
