@@ -976,6 +976,113 @@ Ao clicar em **Comprar** em qualquer produto do Hotplace, o comprador escolhe o 
       'Como anunciar a minha marca na HOT-M (HOT-M Ads)?',
     ],
   },
+
+  // 22. MOTOR NATIVO DE LICENÇAS SAAS (HOTM-XXXX-XXXX-XXXX)
+  {
+    id: 'saas-native-licenses-engine',
+    category: 'PRODUCTS',
+    title: 'Como funciona o Motor Nativo de Licenças SaaS (HOTM-XXXX-XXXX-XXXX)',
+    keywords: [
+      'licenca',
+      'licencas',
+      'licença',
+      'licenças',
+      'saas',
+      'chave',
+      'hotm-xxxx',
+      'libertar dominios',
+      'verify',
+      'ativacao',
+      'white-label',
+    ],
+    intentPatterns: [
+      /licen[cç]as?\s*(saas|software|de uso)?/i,
+      /chave de licen[cç]a/i,
+      /como publicar um saas/i,
+      /libertar dom[ií]nios/i,
+      /validar licen[cç]a/i,
+    ],
+    summary: 'Geração e revogação automáticas de chaves HOTM-XXXX-XXXX-XXXX, gestão de domínios e API pública de validação.',
+    answer: `A HOT-M inclui um **Motor Nativo de Licenças SaaS** pronto a usar sem precisar de servidor externo:
+
+1. **Emissão Automática na Compra:**
+   - Sempre que alguém compra um produto do tipo **SaaS, Site/App, Agente IA ou Assinatura**, a HOT-M gera automaticamente uma chave única **\`HOTM-XXXX-XXXX-XXXX\`**.
+   - A chave aparece imediatamente na **Biblioteca do Comprador** (\`/library\`) com botão **📋 Copiar** e botão **🚀 Abrir SaaS / Acesso**.
+   - Em caso de reembolso aprovado, a chave é **revogada automaticamente**.
+
+2. **Gestão em Os Meus Produtos → 🔑 Licenças:**
+   - Abra \`/dashboard/products\` e clique em **🔑 Licenças** no cartão do seu produto.
+   - Pode emitir **chaves manuais** (VIP, White-Label, demonstração, validade em dias ou vitalícia), **suspender/reactivar/revogar** e usar **🔄 Libertar Domínios** em 1 clique quando um cliente mudar de domínio ou dispositivo.
+
+3. **Validação em Tempo Real no teu SaaS (API Pública CORS):**
+   - O painel **🔑 Licenças** já fornece o snippet pronto a copiar apontando para \`POST /api/v1/licenses/verify\` (que se adapta automaticamente ao domínio actual da HOT-M).`,
+    actionLinks: [
+      { label: '🔑 Gerir Licenças em Meus Produtos', href: '/dashboard/products' },
+      { label: '➕ Publicar Novo SaaS', href: '/dashboard/products/new' },
+      { label: '🎓 Ver Chaves na Biblioteca', href: '/library' },
+    ],
+    suggestedFollowUps: [
+      'Como funciona a Central de Automações (12 Motores)?',
+      'Como cadastrar e publicar um produto no Hotplace?',
+      'Como configurar Webhooks no meu SaaS?',
+    ],
+  },
+
+  // 23. CENTRAL DE AUTOMAÇÕES HOT-M (12 MOTORES)
+  {
+    id: 'automations-hub-12-engines',
+    category: 'CONVERSION',
+    title: 'Central de Automações HOT-M — Os 12 Motores em Piloto Automático',
+    keywords: [
+      'automacoes',
+      'automações',
+      'automatizar',
+      'central de automacoes',
+      'piloto automatico',
+      'flash deals',
+      'kit de lancamento',
+      'telegram',
+      'resumo semanal',
+      'niveis afiliados',
+      'cron',
+    ],
+    intentPatterns: [
+      /automa[cç][oõ]es/i,
+      /automatizar/i,
+      /central de automa/i,
+      /piloto autom[aá]tico/i,
+      /kit de lan[cç]amento/i,
+      /alerta.*telegram/i,
+      /flash deals? agendad/i,
+    ],
+    summary: 'Controle os 12 motores automáticos de vendas, SaaS, IA, afiliados, cursos e publicidade num único painel.',
+    answer: `A **⚡ Central de Automações HOT-M** (\`/dashboard/automations\`) reúne **12 motores automáticos** que trabalham por si:
+
+- **#1 Recuperação de Carrinho & Multicaixa** (notifica pedidos >30 min com cupão configurável)
+- **#2 Sequência Pós-Venda** (Dia 3 pedido de avaliação 5⭐ + Dia 7 Upsell automático)
+- **#3 Alertas de Licenças SaaS a Expirar** (aviso 7 dias antes + marcação \`EXPIRED\`)
+- **#4 Kit de Lançamento IA** (gera textos prontos para WhatsApp Status, Instagram, Facebook e Afiliados em 1 clique)
+- **#5 Resumo Semanal Executivo** (receita 7d em Kz, licenças activas e 3 acções recomendadas)
+- **#6 Triagem Automática de Suporte Nível 1** (responde tickets de acesso e chaves com dados reais)
+- **#7 Alerta Instantâneo de Venda («Plim»)** (in-app + Bot Telegram em tempo real a cada venda)
+- **#8 Promoções Relâmpago Agendadas (Flash Deals)** (activa e desactiva cupões automaticamente)
+- **#9 Comissões Progressivas de Afiliados** (Bronze → Prata → Ouro)
+- **#10 Incentivo 50% & Certificado 100% LMS**
+- **#11 Radar de Qualidade & Anti-Abuso**
+- **#12 Auto-Gestão HOT-M Ads** (pausa campanhas vencidas + ranking CTR)
+
+💡 **ON vs Executar Agora:** Quando uma automação está **ON**, corre sozinha todos os dias às **09:00 de Angola** (e \`#7\` dispara na hora exacta de cada venda). O botão **▶ Executar Agora** permite disparar imediatamente sem esperar.`,
+    actionLinks: [
+      { label: '⚡ Abrir Central de Automações (12)', href: '/dashboard/automations' },
+      { label: '📦 Ir para Meus Produtos', href: '/dashboard/products' },
+      { label: '🚀 Painel Geral', href: '/dashboard' },
+    ],
+    suggestedFollowUps: [
+      'Como funciona o Motor Nativo de Licenças SaaS?',
+      'Como configurar o Bot Telegram para alertas de venda?',
+      'Como agendar uma Promoção Relâmpago (Flash Deal)?',
+    ],
+  },
 ];
 
 /**

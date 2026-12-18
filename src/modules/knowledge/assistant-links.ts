@@ -71,6 +71,16 @@ const MODULE_RULES: Array<{ pattern: RegExp; href: string; label: string }> = [
     label: '🎓 Minha Biblioteca',
   },
   {
+    pattern: /central de automa[cç][oõ]es|automa[cç][oõ]es|piloto autom[aá]tico|executar todas agora|kit de lan[cç]amento|resumo semanal|alerta de venda|telegram/i,
+    href: '/dashboard/automations',
+    label: '⚡ Automações (12)',
+  },
+  {
+    pattern: /licen[cç]as?\s*saas|chave de licen[cç]a|motor de licen[cç]as|libertar dom[ií]nios|hotm-xxxx/i,
+    href: '/dashboard/products',
+    label: '🔑 Licenças SaaS',
+  },
+  {
     pattern: /recuperar vendas|recupera[cç][aã]o de vendas|carrinhos? abandonados?/i,
     href: '/dashboard/recovery',
     label: '💬 Recuperar Vendas',
@@ -149,6 +159,7 @@ const VALID_STATIC_ROUTES = new Set<string>([
   '/dashboard/agents',
   '/dashboard/ai-studio',
   '/dashboard/analytics',
+  '/dashboard/automations',
   '/dashboard/billing',
   '/dashboard/developer',
   '/dashboard/finance',
@@ -178,6 +189,8 @@ const HALLUCINATED_ROUTE_ALIASES: Array<{ pattern: RegExp; target: string }> = [
   { pattern: /^\/dashboard\/(agent-gateway|api|mcp|dev|desenvolvedor)/i, target: '/dashboard/developer' },
   { pattern: /^\/dashboard\/(ranking|xp|gamification)/i, target: '/dashboard/leaderboard' },
   { pattern: /^\/dashboard\/(tickets?|help|ajuda|suporte|disputes?|disputas?|refunds?|reembolsos?)/i, target: '/dashboard/support' },
+  { pattern: /^\/dashboard\/(automations?|automa[cç][oõ]es?|workflows?|cron|flash-?deals?)/i, target: '/dashboard/automations' },
+  { pattern: /^\/dashboard\/(licenses?|licen[cç]as?)/i, target: '/dashboard/products' },
   { pattern: /^\/dashboard\/(carts?|abandoned|carrinhos?|recupera[cç][aã]o)/i, target: '/dashboard/recovery' },
 ];
 

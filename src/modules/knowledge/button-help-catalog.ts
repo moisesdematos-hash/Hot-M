@@ -155,6 +155,36 @@ const BUTTON_HELP_RULES: ButtonHelpRule[] = [
     },
   },
   {
+    pattern: /licen[cç]as?\b|gerar chave hotm/i,
+    entry: {
+      title: '🔑 Motor Nativo de Licenças SaaS',
+      category: 'SaaS & Licenciamento',
+      summary: 'Gere chaves HOTM-XXXX-XXXX-XXXX emitidas automaticamente na venda e revogadas no reembolso.',
+      details:
+        'Permite emitir licenças manuais (VIP ou White-Label), suspender/revogar acessos, libertar domínios em 1 clique e copiar o snippet da API pública /api/v1/licenses/verify.',
+    },
+  },
+  {
+    pattern: /libertar dom[ií]nios/i,
+    entry: {
+      title: '🔄 Libertar Domínios / Dispositivos',
+      category: 'SaaS & Licenciamento',
+      summary: 'Repõe a contagem de activações desta chave para zero sem gerar uma chave nova.',
+      details:
+        'Útil quando um cliente troca de domínio ou computador e atingiu o limite de activações: clique uma vez para libertar as vagas e permitir nova activação imediata.',
+    },
+  },
+  {
+    pattern: /automa[cç][oõ]es|executar todas agora/i,
+    entry: {
+      title: '⚡ Central de Automações (12 Motores)',
+      category: 'Piloto Automático',
+      summary: 'Activa e executa as 12 automações de vendas, SaaS, IA, afiliados, cursos e anúncios.',
+      details:
+        'Quando em ON, as automações correm sozinhas todos os dias às 09:00 de Angola (e alertas de venda disparam em tempo real). Use "Executar Agora" sempre que quiser disparar imediatamente.',
+    },
+  },
+  {
     pattern: /pixels?|rastreamento/i,
     entry: {
       title: '📡 Pixels de Rastreamento',
