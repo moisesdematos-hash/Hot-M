@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
-import { createAdminSupabaseClient } from '@/core/database/supabase-admin';
+import { getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import { AiStudioService } from '@/modules/ai-studio/ai-studio-service';
 import { publishBlueprintSchema } from '@/modules/ai-studio/schemas';
@@ -25,16 +25,19 @@ export async function POST(request: Request) {
       );
     }
 
-    // Strict IDOR check: verify ownership or Admin/SuperAdmin before writing via admin client
-    const admin = createAdminSupabaseClient();
-    const { data: product, error: prodErr } = await admin
+    // Strict IDOR check: verify ownership or Admin/SuperAdmin before writing
+    const db = getAdminOrFallbackClient(supabase);
+    const { data: product, error: prodErr } = await db
       .from('products')
       .select('id, creator_id')
       .eq('id', parsed.data.productId)
       .maybeSingle();
 
     if (prodErr || !product) {
-      return NextResponse.json({ error: 'Produto não encontrado' }, { status: 404 });
+      return NextResponse.json(
+        { error: prodErr ? `Produto não encontrado (${prodErr.message})` : 'Produto não encontrado' },
+        { status: 404 }
+      );
     }
 
     const isAdmin = session.roles.some((r) => r === 'ADMIN' || r === 'SUPER_ADMIN');
@@ -46,7 +49,7 @@ export async function POST(request: Request) {
     }
 
     const aiStudio = new AiStudioService();
-    const result = await aiStudio.publishBlueprintToLms(admin, product.creator_id, parsed.data);
+    const result = await aiStudio.publishBlueprintToLms(db, product.creator_id, parsed.data);
 
     return NextResponse.json(
       {
