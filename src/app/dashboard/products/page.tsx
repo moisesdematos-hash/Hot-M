@@ -196,7 +196,11 @@ export default function CreatorProductsPage() {
       setProducts((prev) => prev.filter((item) => item.id !== productId));
       setPrepareNotice(data.message || `🗑️ "${productTitle}" apagado definitivamente.`);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Erro ao apagar produto');
+      const msg = err instanceof Error ? err.message : 'Erro ao apagar produto';
+      setError(msg);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     } finally {
       setBusyActionId(null);
     }

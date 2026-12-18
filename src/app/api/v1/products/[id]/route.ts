@@ -103,6 +103,28 @@ export async function DELETE(
       return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
     }
 
+    // Caminho canónico preferencial: RPC SECURITY DEFINER (elimina falhas de RLS em tabelas filhas)
+    const { data: rpcData, error: rpcErr } = await supabase.rpc('delete_product_safely', {
+      p_product_id: id,
+    });
+
+    if (!rpcErr && rpcData && typeof rpcData === 'object') {
+      const payload = rpcData as { deleted?: boolean; error?: string; code?: string; title?: string };
+      if (payload.deleted) {
+        return NextResponse.json({
+          success: true,
+          deletedId: id,
+          message: `Produto "${payload.title || 'selecionado'}" apagado definitivamente.`,
+        });
+      }
+      if (payload.error) {
+        return NextResponse.json(
+          { error: payload.error },
+          { status: payload.code === 'HAS_SALES' ? 409 : 400 }
+        );
+      }
+    }
+
     const admin = getAdminOrFallbackClient(supabase);
     const { data: product, error: prodErr } = await admin
       .from('products')
