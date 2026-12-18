@@ -51,7 +51,11 @@ import {
   type WhiteboardStyleId,
 } from '@/modules/whiteboard-studio/types';
 import { WHITEBOARD_STYLE_LIST } from '@/modules/whiteboard-studio/styles';
-import { VECTOR_ASSET_LIST } from '@/modules/whiteboard-studio/vector-library';
+import {
+  VECTOR_ASSET_LIST,
+  VECTOR_NICHE_META,
+  type VectorNiche,
+} from '@/modules/whiteboard-studio/vector-library';
 import { renderWhiteboardV2Frame } from '@/modules/whiteboard-studio/drawing-engine';
 import {
   getAvailableBrowserVoices,
@@ -197,6 +201,25 @@ export default function WhiteboardStudio2Workspace({
 
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [assetNicheFilter, setAssetNicheFilter] = useState<'ALL' | VectorNiche>('ALL');
+  const [assetSearch, setAssetSearch] = useState('');
+
+  const filteredVectorAssets = useMemo(() => {
+    const q = assetSearch
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    return VECTOR_ASSET_LIST.filter((asset) => {
+      if (assetNicheFilter !== 'ALL' && asset.niche !== assetNicheFilter) return false;
+      if (!q) return true;
+      const hay = `${asset.label} ${asset.key} ${(asset.keywords || []).join(' ')}`
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+      return hay.includes(q);
+    });
+  }, [assetNicheFilter, assetSearch]);
 
   const activeScene = useMemo(() => {
     if (!project || project.scenes.length === 0) return null;
@@ -1798,10 +1821,36 @@ export default function WhiteboardStudio2Workspace({
 
               <div>
                 <span className="text-[10px] font-black uppercase text-slate-500 block mb-1.5">
-                  Ilustrações Vetoriais &amp; Personagens (21)
+                  Ilustrações Vetoriais &amp; Personagens ({VECTOR_ASSET_LIST.length})
                 </span>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {VECTOR_ASSET_LIST.map((asset) => (
+                <div className="space-y-1.5 mb-2">
+                  <select
+                    value={assetNicheFilter}
+                    onChange={(e) => setAssetNicheFilter(e.target.value as 'ALL' | VectorNiche)}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-bold"
+                  >
+                    <option value="ALL">✨ Todos os Nichos ({VECTOR_ASSET_LIST.length})</option>
+                    {(Object.keys(VECTOR_NICHE_META) as VectorNiche[]).map((nicheKey) => {
+                      const count = VECTOR_ASSET_LIST.filter((a) => a.niche === nicheKey).length;
+                      if (count === 0) return null;
+                      const meta = VECTOR_NICHE_META[nicheKey];
+                      return (
+                        <option key={nicheKey} value={nicheKey}>
+                          {meta.emoji} {meta.label} ({count})
+                        </option>
+                      );
+                    })}
+                  </select>
+                  <input
+                    type="text"
+                    value={assetSearch}
+                    onChange={(e) => setAssetSearch(e.target.value)}
+                    placeholder="Pesquisar desenho (ex.: bolo, treino, funil, lei)..."
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px]"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 max-h-[260px] overflow-y-auto pr-0.5">
+                  {filteredVectorAssets.map((asset) => (
                     <button
                       key={asset.key}
                       type="button"
@@ -1809,10 +1858,16 @@ export default function WhiteboardStudio2Workspace({
                         handleAddVectorAsset(asset.key, asset.label, asset.category === 'character')
                       }
                       className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-orange-500 text-left text-[11px] font-semibold truncate"
+                      title={asset.label}
                     >
                       + {asset.label}
                     </button>
                   ))}
+                  {filteredVectorAssets.length === 0 && (
+                    <p className="col-span-2 text-center text-[11px] text-slate-400 py-3">
+                      Nenhuma ilustração encontrada para &ldquo;{assetSearch}&rdquo;.
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
