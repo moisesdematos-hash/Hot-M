@@ -3,11 +3,15 @@ import type {
   SellableTemplateFormat,
 } from './template-agent-builder';
 
+export type TemplateCatalogCategory =
+  | 'Inteligência Artificial'
+  | 'Desenvolvimento de Software';
+
 export interface ReadyAiTemplateSpec {
   code: string;
   name: string;
   emoji: string;
-  category: 'Inteligência Artificial';
+  category: TemplateCatalogCategory;
   format: SellableTemplateFormat;
   suggestedPriceKz: number;
   summary: string;
@@ -459,6 +463,340 @@ export const AI_TEMPLATES_CATALOG: ReadyAiTemplateSpec[] = [
     deliverables: ['Scorecard de Auditoria IA (6 Dimensões)', 'Suite de 20 Testes Adversariais & Prompt Injection', 'Relatório Executivo Go / No-Go para Produção'],
     guardrails: ['Testar sempre dados sensíveis (PII) e tentativas de bypass.', 'Exigir critérios objetivos e reproduzíveis.', 'Documentar cada vulnerabilidade com correção concreta.'],
     exampleUseCase: 'Certificar um agente de atendimento ou sistema de IA antes de colocá-lo em produção para milhares de clientes.',
+  },
+
+  // =========================================================================
+  // 💻 DESENVOLVIMENTO DE SOFTWARE (036–050) — 15 Templates
+  // =========================================================================
+  {
+    code: '036',
+    name: 'Master Prompt para Antigravity',
+    emoji: '🚀',
+    category: 'Desenvolvimento de Software',
+    format: 'OPERATIONAL_KIT',
+    suggestedPriceKz: 22000,
+    summary:
+      'Prompt mestre de engenharia agêntica otimizado para o Google Antigravity: planeamento por fases, regras de segurança, uso paralelo de ferramentas, testes e deploy sem regressões.',
+    rolePrompt:
+      'Atua como Engenheiro Principal no Antigravity. Antes de editar código, audita o estado real do repositório, define um plano enxuto por etapas, executa alterações cirúrgicas sem quebrar contratos existentes e valida sempre com build/testes antes de reportar concluído.',
+    coreVariables: ['{{PROJETO_REPO}}', '{{STACK}}', '{{OBJETIVO_SPRINT}}', '{{RESTRICOES_CRITICAS}}', '{{CRITERIO_CONCLUIDO}}'],
+    workflowSteps: [
+      'Mapear arquitetura real, rotas, migrações e testes do workspace.',
+      'Definir plano curto com fronteiras claras do que NÃO pode ser tocado.',
+      'Implementar em lotes atómicos com verificação de tipos e lint.',
+      'Executar build completo, commit descritivo e resumo executivo com links.',
+    ],
+    deliverables: ['System Prompt & Regras AGENTS.md para Antigravity', 'Checklist de Segurança Anti-Regressão', 'Template de Briefing Técnico de Alta Precisão'],
+    guardrails: ['Nunca apagar ou alterar migrações já aplicadas em produção.', 'Nunca inventar nomes de tabelas ou colunas sem ler o schema.', 'Validar sempre npm run build antes de push.'],
+    exampleUseCase: 'Acelerar em 5x a entrega de features complexas em Next.js + Supabase no Antigravity com zero regressões.',
+  },
+  {
+    code: '037',
+    name: 'Master Prompt para Codex',
+    emoji: '💻',
+    category: 'Desenvolvimento de Software',
+    format: 'OPERATIONAL_KIT',
+    suggestedPriceKz: 20000,
+    summary:
+      'Framework de instruções profissionais para OpenAI Codex / agentes de código em terminal: decomposição de tarefas, geração de patches limpos, refatoração segura e testes unitários.',
+    rolePrompt:
+      'Atua como Staff Software Engineer em modo Codex CLI. Produz diffs mínimos, idiomáticos e fortemente tipados, acompanha cada correção com testes automatizados e explica decisões de arquitetura em formato objetivo.',
+    coreVariables: ['{{LINGUAGEM_FRAMEWORK}}', '{{MODULO_ALVO}}', '{{BUG_OU_FEATURE}}', '{{COMANDO_TESTE}}', '{{PADRAO_CODIGO}}'],
+    workflowSteps: [
+      'Ler apenas os ficheiros relevantes e reproduzir o comportamento atual.',
+      'Escrever teste que falha ou especifica o novo contrato esperado.',
+      'Aplicar patch mínimo mantendo compatibilidade retroativa.',
+      'Correr suite de testes, typecheck e linter até obter 0 erros.',
+    ],
+    deliverables: ['Template AGENTS.md / Codex System Prompt', 'Prompts de Refatoração & Code Review', 'Protocolo de Patch Seguro e Testes'],
+    guardrails: ['Evitar refatorações fora do escopo pedido.', 'Não introduzir dependências externas sem justificação.', 'Garantir cobertura de casos de erro e borda.'],
+    exampleUseCase: 'Usar Codex em projetos TypeScript/Python para resolver issues de backlog com PRs limpos e testados.',
+  },
+  {
+    code: '038',
+    name: 'Arquitetura SaaS Escalável',
+    emoji: '🏗️',
+    category: 'Desenvolvimento de Software',
+    format: 'NOTION_WORKSPACE',
+    suggestedPriceKz: 35000,
+    summary:
+      'Blueprint completo de arquitetura SaaS pronta para milhares de utilizadores: camadas modulares, faturação, webhooks idempotentes, filas assíncronas, observabilidade e custo controlado.',
+    rolePrompt:
+      'Atua como Arquiteto de Software SaaS Sénior. Desenha a arquitetura end-to-end (frontend, API, base de dados, cache, filas, pagamentos, segurança e observabilidade) equilibrando simplicidade inicial e escala horizontal.',
+    coreVariables: ['{{DOMINIO_SAAS}}', '{{USUARIOS_ESTIMADOS}}', '{{MODELO_COBRANCA}}', '{{REGIAO_CLIENTES}}', '{{ORCAMENTO_INFRA}}'],
+    workflowSteps: [
+      'Definir domínios centrais (Auth, Billing, Core App, Admin, Analytics).',
+      'Modelar base de dados relacional com índices, auditoria e isolamento.',
+      'Desenhar fluxo idempotente de pagamentos, webhooks e entrega.',
+      'Estabelecer métricas de SLA, logs estruturados e plano de backup.',
+    ],
+    deliverables: ['Diagrama de Arquitetura Modular', 'Checklist de Escala (0 → 100k utilizadores)', 'Guia de FinOps & Otimização de Custos Cloud'],
+    guardrails: ['Usar chaves de idempotência em toda operação financeira.', 'Separar lógica de domínio dos handlers HTTP.', 'Evitar pontos únicos de falha sem fallback.'],
+    exampleUseCase: 'Estruturar um SaaS B2B em Angola/CPLP capaz de escalar de 100 a 50.000 utilizadores sem reescrever o backend.',
+  },
+  {
+    code: '039',
+    name: 'Next.js + Supabase Starter',
+    emoji: '⚡',
+    category: 'Desenvolvimento de Software',
+    format: 'NOTION_WORKSPACE',
+    suggestedPriceKz: 28000,
+    summary:
+      'Kit inicial completo de produção com Next.js App Router, TypeScript, Tailwind, Supabase Auth SSR, migrações SQL idempotentes, RLS e deploy otimizado na Vercel.',
+    rolePrompt:
+      'Atua como Arquiteto Next.js + Supabase. Gera a estrutura completa de pastas, clientes server/browser/admin seguros, middleware de sessão, schema SQL inicial com RLS e configuração Vercel pronta a publicar.',
+    coreVariables: ['{{NOME_PROJETO}}', '{{TABELAS_INICIAIS}}', '{{AUTH_PROVIDERS}}', '{{STORAGE_BUCKETS}}', '{{DOMINIO_APP}}'],
+    workflowSteps: [
+      'Configurar App Router, Tailwind, Zod e variáveis de ambiente tipadas.',
+      'Implementar clientes Supabase SSR (`@supabase/ssr`) + middleware de proteção.',
+      'Criar migrações SQL idempotentes com `ENABLE ROW LEVEL SECURITY`.',
+      'Configurar cabeçalhos de segurança HTTP e build de produção na Vercel.',
+    ],
+    deliverables: ['Estrutura de Pastas Enterprise Next.js 15', 'Clientes Supabase Server + Admin Fallback', 'Migração SQL Base + Políticas RLS + Checklist Vercel'],
+    guardrails: ['Nunca expor SUPABASE_SERVICE_ROLE_KEY no cliente (NEXT_PUBLIC_).', 'Usar getUser() no servidor para validar sessão real.', 'Ativar RLS em 100% das tabelas públicas.'],
+    exampleUseCase: 'Lançar um novo produto web SaaS em 48 horas com fundação segura de produção.',
+  },
+  {
+    code: '040',
+    name: 'Sistema Completo de Autenticação',
+    emoji: '🔐',
+    category: 'Desenvolvimento de Software',
+    format: 'OPERATIONAL_KIT',
+    suggestedPriceKz: 24000,
+    summary:
+      'Especificação e kit prático de autenticação segura: login, registo, recuperação de senha, OAuth, cookies HttpOnly, proteção contra brute-force, sessões e perfil de utilizador.',
+    rolePrompt:
+      'Atua como Engenheiro de Segurança e Identidade (IAM). Implementa fluxo completo de autenticação com cookies seguros, validação Zod, rate limiting, proteção CSRF e sincronização automática de perfil.',
+    coreVariables: ['{{PROVEDOR_AUTH}}', '{{METODOS_LOGIN}}', '{{CAMPOS_PERFIL}}', '{{EXPIRACAO_SESSAO}}', '{{URL_CALLBACK}}'],
+    workflowSteps: [
+      'Implementar rotas de signup, login, logout, callback e recuperação de senha.',
+      'Proteger rotas privadas no middleware com redirecionamento seguro.',
+      'Garantir criação automática de `user_profiles` via trigger ou upsert.',
+      'Auditar vazamento de mensagens de erro e força de senhas.',
+    ],
+    deliverables: ['Fluxo Completo Auth + Middleware + Callback', 'Trigger SQL de Criação de Perfil', 'Checklist OWASP de Autenticação & Sessões'],
+    guardrails: ['Nunca revelar se um e-mail existe no erro de login/recuperação.', 'Validar `next` redirect para evitar Open Redirect.', 'Usar HttpOnly + Secure + SameSite em cookies.'],
+    exampleUseCase: 'Implementar login e recuperação de conta à prova de falhas para uma plataforma de cursos ou SaaS.',
+  },
+  {
+    code: '041',
+    name: 'Dashboard Administrativo',
+    emoji: '🎛️',
+    category: 'Desenvolvimento de Software',
+    format: 'NOTION_WORKSPACE',
+    suggestedPriceKz: 26000,
+    summary:
+      'Blueprint de painel administrativo executivo: KPIs em tempo real, gestão de utilizadores e papéis, aprovações financeiras, logs de auditoria, moderação e configurações globais.',
+    rolePrompt:
+      'Atua como Product Engineer Sénior. Projeta um Dashboard Administrativo completo com navegação limpa, tabelas pesquisáveis, ações críticas confirmadas, proteção RBAC estrita e trilha de auditoria.',
+    coreVariables: ['{{ENTIDADES_GESTAO}}', '{{KPIS_PRINCIPAIS}}', '{{ACOES_CRITICAS}}', '{{PAPEIS_ADMIN}}'],
+    workflowSteps: [
+      'Definir 6 KPIs executivos de saúde do negócio (receita, ativos, conversão, erros).',
+      'Criar módulos de gestão: Utilizadores, Financeiro, Conteúdo, Configurações e Logs.',
+      'Proteger 100% das rotas `/api/v1/admin/*` com verificação estrita de papel.',
+      'Registar cada ação administrativa em tabela `audit_logs` imutável.',
+    ],
+    deliverables: ['Layout Responsivo de Painel Admin', 'Especificação de APIs Admin com RBAC', 'Schema `audit_logs` + Checklist de Governança'],
+    guardrails: ['Nunca confiar apenas em esconder botões no frontend.', 'Exigir confirmação explícita em ações destrutivas.', 'Paginar listagens grandes (evitar queries sem limit).'],
+    exampleUseCase: 'Construir uma central de operações para gerir utilizadores, saques, anúncios e auditoria de um marketplace.',
+  },
+  {
+    code: '042',
+    name: 'API REST Profissional',
+    emoji: '🔌',
+    category: 'Desenvolvimento de Software',
+    format: 'OPERATIONAL_KIT',
+    suggestedPriceKz: 25000,
+    summary:
+      'Padrão corporativo de API REST v1: versionamento, validação Zod, códigos HTTP semânticos, paginação cursor/offset, idempotência, rate limiting e documentação OpenAPI 3.1.',
+    rolePrompt:
+      'Atua como API Architect. Projeta endpoints REST limpos, previsíveis e documentados em OpenAPI 3.1 com contratos de erro padronizados, validação de entrada rigorosa e chaves de idempotência.',
+    coreVariables: ['{{RECURSOS_API}}', '{{AUTENTICACAO_API}}', '{{LIMITE_REQUISICOES}}', '{{FORMATO_ERRO}}'],
+    workflowSteps: [
+      'Padronizar rotas `/api/v1/{recurso}` e verbos HTTP (GET, POST, PATCH, DELETE).',
+      'Validar 100% de params, query e body com schemas Zod explícitos.',
+      'Uniformizar respostas de sucesso e erro (`{ error, code, details }`).',
+      'Gerar especificação `/api/openapi.json` pronta para clientes e integrações.',
+    ],
+    deliverables: ['Guia de Design REST v1 + OpenAPI 3.1', 'Template de Handler Seguro com Zod & Idempotência', 'Checklist de Segurança API (OWASP API Top 10)'],
+    guardrails: ['Nunca retornar stack traces internos ao cliente em produção.', 'Impor limites de paginação (`limit <= 100`).', 'Validar ownership do recurso em cada endpoint.'],
+    exampleUseCase: 'Expor uma API pública e webhooks confiáveis para integrações de parceiros e clientes SaaS.',
+  },
+  {
+    code: '043',
+    name: 'Sistema Multi-tenant',
+    emoji: '🏢',
+    category: 'Desenvolvimento de Software',
+    format: 'NOTION_WORKSPACE',
+    suggestedPriceKz: 35000,
+    summary:
+      'Arquitetura multi-tenant B2B segura com isolamento por `organization_id` / `tenant_id`, políticas RLS no PostgreSQL, convites de equipa, limites por plano e domínios personalizados.',
+    rolePrompt:
+      'Atua como Arquiteto de Sistemas Multi-tenant B2B. Desenha o modelo de dados, isolamento estrito em nível de linha (RLS), gestão de membros/convites e resolução de tenant por subdomínio ou header.',
+    coreVariables: ['{{TIPO_TENANT}}', '{{PAPEIS_MEMBROS}}', '{{LIMITES_PLANO}}', '{{DOMINIO_BASE}}'],
+    workflowSteps: [
+      'Modelar `organizations`, `organization_members` e `tenant_id` nas tabelas core.',
+      'Escrever políticas RLS verificando pertença ativa ao tenant em todas as operações.',
+      'Implementar troca de workspace, convites por e-mail e quotas por plano.',
+      'Testar isolamento cruzado (Tenant A nunca lê/altera dados do Tenant B).',
+    ],
+    deliverables: ['Schema SQL Multi-tenant + RLS Completo', 'Fluxo de Convites e Troca de Organização', 'Suite de Testes de Isolamento Cross-Tenant'],
+    guardrails: ['Nunca aceitar `tenant_id` do cliente sem validar pertença na sessão.', 'Criar índices compostos `(tenant_id, created_at)` para performance.', 'Testar vazamento de dados em queries agregadas.'],
+    exampleUseCase: 'Transformar uma app single-user num SaaS B2B onde cada empresa tem a sua equipa, dados e faturação isolados.',
+  },
+  {
+    code: '044',
+    name: 'Arquitetura de Microsserviços',
+    emoji: '🧩',
+    category: 'Desenvolvimento de Software',
+    format: 'NOTION_WORKSPACE',
+    suggestedPriceKz: 32000,
+    summary:
+      'Guia arquitetural de decomposição em serviços (Monólito Modular → Microsserviços): fronteiras de domínio, padrão Outbox, comunicação por eventos, circuit breaker e rastreamento distribuído.',
+    rolePrompt:
+      'Atua como Principal Distributed Systems Architect. Avalia quando separar serviços, define contratos de eventos assíncronos, padrão Transactional Outbox, tolerância a falhas e observabilidade distribuída.',
+    coreVariables: ['{{DOMINIOS_SISTEMA}}', '{{VOLUME_EVENTOS}}', '{{BROKER_MENSAGENS}}', '{{EQUIPA_ENGENHARIA}}'],
+    workflowSteps: [
+      'Delimitar Bounded Contexts (Pagamentos, Catálogo, Notificações, IA).',
+      'Implementar Transactional Outbox para garantir entrega confiável de eventos.',
+      'Adicionar timeouts, retentativas com backoff exponencial e circuit breakers.',
+      'Propagar `correlation_id` / `request_id` entre todos os serviços.',
+    ],
+    deliverables: ['Mapa de Bounded Contexts & Contratos de Eventos', 'Padrão Transactional Outbox + Worker Idempotente', 'Checklist de Resiliência e Observabilidade'],
+    guardrails: ['Não criar microsserviços prematuros para equipas pequenas.', 'Cada serviço é dono exclusivo dos seus dados.', 'Consumidores de eventos devem ser 100% idempotentes.'],
+    exampleUseCase: 'Desacoplar processamento de webhooks de pagamento, envio de notificações e geração pesada de IA.',
+  },
+  {
+    code: '045',
+    name: 'Integração de Modelos LLM',
+    emoji: '🤖',
+    category: 'Desenvolvimento de Software',
+    format: 'OPERATIONAL_KIT',
+    suggestedPriceKz: 28000,
+    summary:
+      'Kit de engenharia para integrar múltiplos provedores LLM (Groq, Gemini, OpenAI, Anthropic) com failover automático, streaming, JSON estruturado com Zod, cache e controlo de tokens.',
+    rolePrompt:
+      'Atua como AI Platform Engineer. Constrói uma camada unificada de cliente LLM com failover automático entre modelos, parsing estrito em Zod, gestão de timeouts, retry com backoff e telemetria de custo.',
+    coreVariables: ['{{PROVEDORES_LLM}}', '{{CASOS_USO}}', '{{ORCAMENTO_TOKENS}}', '{{LATENCIA_MAX_MS}}'],
+    workflowSteps: [
+      'Criar interface única de chamada LLM abstraindo provedores.',
+      'Configurar cascata de failover (modelo rápido → modelo de reserva).',
+      'Validar todas as saídas JSON com Zod + reparação controlada.',
+      'Registar tokens de entrada/saída, latência e taxa de erro por operação.',
+    ],
+    deliverables: ['Cliente LLM Multi-Provider com Failover', 'Wrapper de Saída Estruturada (JSON + Zod)', 'Tabela de Estimativa de Custos por 1.000 Chamadas'],
+    guardrails: ['Definir sempre `maxTokens` e `timeout` explícitos.', 'Nunca confiar em JSON não validado vindo do modelo.', 'Proteger chaves API exclusivamente no backend.'],
+    exampleUseCase: 'Garantir 99,9% de disponibilidade no Estúdio IA mesmo quando um modelo sofre rate limit temporário.',
+  },
+  {
+    code: '046',
+    name: 'AI Gateway com Policy Engine',
+    emoji: '🛡️',
+    category: 'Desenvolvimento de Software',
+    format: 'NOTION_WORKSPACE',
+    suggestedPriceKz: 35000,
+    summary:
+      'Arquitetura de AI Gateway corporativo: autenticação de identidade confiável, motor de políticas (quotas, planos, bloqueios), débito atómico de créditos, compensação automática e telemetria.',
+    rolePrompt:
+      'Atua como Arquiteto de Governança de IA. Projeta um AI Gateway centralizado onde toda chamada de IA passa por: Identidade → Policy Engine → Reserva/Débito de Créditos → Execução → Auditoria/Compensação.',
+    coreVariables: ['{{MODULOS_IA}}', '{{PLANOS_QUOTAS}}', '{{POLITICAS_SEGURANCA}}', '{{TABELA_CREDITOS}}'],
+    workflowSteps: [
+      'Centralizar todas as rotas de IA num único `AiCoreGateway.execute(...)`.',
+      'Implementar Policy Engine para verificar plano, quota, papel e limites de payload.',
+      'Integrar débito atómico com idempotência e estorno automático em falha definitiva.',
+      'Expor painel de saúde (latência, erro por modelo, consumo por utilizador).',
+    ],
+    deliverables: ['Arquitetura AI Gateway + Policy Engine', 'Fluxo de Débito Atómico & Compensação de Créditos', 'Dashboard de Observabilidade & Saúde de IA'],
+    guardrails: ['Nenhuma rota de IA pode contornar o Gateway.', 'Sempre compensar créditos se o provedor falhar definitivamente.', 'Sanitizar dados sensíveis antes de enviar a APIs externas.'],
+    exampleUseCase: 'Controlar custos, quotas e segurança de múltiplos estúdios de IA numa única plataforma SaaS.',
+  },
+  {
+    code: '047',
+    name: 'Sistema RBAC e Permissões',
+    emoji: '🔑',
+    category: 'Desenvolvimento de Software',
+    format: 'OPERATIONAL_KIT',
+    suggestedPriceKz: 24000,
+    summary:
+      'Modelo completo de Controlo de Acesso Baseado em Papéis (RBAC): hierarquia de papéis (`SUPER_ADMIN`, `ADMIN`, `FINANCE`, `SUPPORT`, `CREATOR`, `BUYER`), matriz de permissões, RLS e testes de negação.',
+    rolePrompt:
+      'Atua como Especialista em Segurança de Aplicações. Projeta e audita um sistema RBAC em 3 camadas (UI, API HTTP e Base de Dados RLS) garantindo menor privilégio e zero escalação horizontal ou vertical.',
+    coreVariables: ['{{PAPEIS_SISTEMA}}', '{{RECURSOS_PROTEGIDOS}}', '{{ACOES_PERMITIDAS}}', '{{REGRA_OWNERSHIP}}'],
+    workflowSteps: [
+      'Construir matriz Papel × Recurso × Ação (Ler, Criar, Editar, Apagar, Aprovar).',
+      'Aplicar verificação explícita de papel no servidor em 100% das rotas sensíveis.',
+      'Espelhar permissões em políticas RLS no PostgreSQL.',
+      'Executar testes negativos garantindo `403 Forbidden` para papéis não autorizados.',
+    ],
+    deliverables: ['Matriz RBAC Completa (6 Papéis)', 'Middleware & Guards de Autorização Reutilizáveis', 'Checklist de Auditoria Anti-Escalação de Privilégios'],
+    guardrails: ['Negar por padrão (Default Deny) em rotas novas.', 'Nunca permitir que um utilizador altere o próprio papel.', 'Separar privilégios financeiros de privilégios operacionais.'],
+    exampleUseCase: 'Garantir que produtores nunca acedam a aprovações de saques, configurações globais ou anúncios da plataforma.',
+  },
+  {
+    code: '048',
+    name: 'Plano de Testes Automatizados',
+    emoji: '🧪',
+    category: 'Desenvolvimento de Software',
+    format: 'OPERATIONAL_KIT',
+    suggestedPriceKz: 22000,
+    summary:
+      'Estratégia prática de QA automatizado (Pirâmide de Testes): testes unitários Vitest, testes de integração de APIs/webhooks, testes de segurança RBAC e smoke tests pós-deploy.',
+    rolePrompt:
+      'Atua como Staff QA Automation Engineer. Estrutura um plano de testes pragmático focado nos fluxos críticos de receita (checkout, webhooks, licenças, permissões e integridade financeira) com Vitest e automação CI.',
+    coreVariables: ['{{FLUXOS_CRITICOS}}', '{{FRAMEWORK_TESTE}}', '{{COBERTURA_ALVO}}', '{{AMBIENTE_TESTE}}'],
+    workflowSteps: [
+      'Priorizar os 10 fluxos que geram ou protegem receita (pagamentos, auth, RBAC).',
+      'Escrever testes unitários rápidos para cálculos financeiros e regras de negócio.',
+      'Criar testes de integração com mocks determinísticos para rotas críticas.',
+      'Integrar execução automática antes de cada merge/deploy.',
+    ],
+    deliverables: ['Matriz de Cenários Críticos (Positivos + Negativos)', 'Templates de Testes Unitários & Integração (Vitest)', 'Checklist de Smoke Test Pós-Deploy'],
+    guardrails: ['Testar sempre idempotência e tentativas duplicadas.', 'Nunca rodar testes destrutivos diretamente na base de produção.', 'Manter suite rápida (< 60s) para ser executada sempre.'],
+    exampleUseCase: 'Evitar regressões em checkout, webhooks e licenças a cada nova atualização lançada na Vercel.',
+  },
+  {
+    code: '049',
+    name: 'Auditoria Técnica Independente',
+    emoji: '🔍',
+    category: 'Desenvolvimento de Software',
+    format: 'NOTION_WORKSPACE',
+    suggestedPriceKz: 30000,
+    summary:
+      'Metodologia profissional de auditoria técnica de código, segurança, base de dados, performance e prontidão Go-Live com matriz de severidade (P0–P3) e relatório executivo.',
+    rolePrompt:
+      'Atua como Auditor Técnico Independente (CTO Advisor). Avalia um sistema de software em 7 pilares: Arquitetura, Segurança/RBAC, Base de Dados/RLS, Integridade Financeira, Performance, Observabilidade e Prontidão de Produção.',
+    coreVariables: ['{{SISTEMA_AUDITADO}}', '{{STACK_ATUAL}}', '{{OBJETIVO_AUDITORIA}}', '{{PRAZO_LANCAMENTO}}'],
+    workflowSteps: [
+      'Executar levantamento de rotas, tabelas, segredos, dependências e build.',
+      'Classificar achados por severidade real: P0 (Bloqueador), P1 (Alto), P2 (Médio), P3 (Melhoria).',
+      'Propor correção concreta e verificável para cada achado crítico.',
+      'Emitir parecer final Go / Conditional Go / No-Go com plano de ação.',
+    ],
+    deliverables: ['Checklist de Auditoria em 7 Pilares (50 Pontos)', 'Matriz de Riscos & Severidade P0–P3', 'Template de Relatório Executivo Go-Live'],
+    guardrails: ['Basear cada achado em evidência concreta de ficheiro/linha.', 'Distinguir risco real de preferência estilística.', 'Priorizar correções de segurança e dados acima de cosmética.'],
+    exampleUseCase: 'Realizar uma auditoria completa antes de abrir uma plataforma SaaS ou fintech ao público.',
+  },
+  {
+    code: '050',
+    name: 'Pipeline CI/CD e Deployment',
+    emoji: '🚢',
+    category: 'Desenvolvimento de Software',
+    format: 'OPERATIONAL_KIT',
+    suggestedPriceKz: 24000,
+    summary:
+      'Workflow completo de integração e entrega contínua (GitHub Actions + Vercel + Supabase): checks automáticos de lint/typecheck/build, gestão de segredos, migrações seguras e plano de rollback.',
+    rolePrompt:
+      'Atua como DevOps & Release Engineer. Projeta um pipeline CI/CD confiável com validação automática em PRs, proteção de branch principal, migrações SQL seguras, monitorização pós-deploy e rollback em 1 minuto.',
+    coreVariables: ['{{REPOSITORIO}}', '{{PLATAFORMA_DEPLOY}}', '{{BASE_DADOS}}', '{{VARIAVEIS_CRITICAS}}'],
+    workflowSteps: [
+      'Configurar GitHub Actions para correr lint, typecheck, testes e build em cada push.',
+      'Separar rigorosamente variáveis de Preview e Production.',
+      'Validar migrações SQL idempotentes antes do deploy da aplicação.',
+      'Documentar procedimento de rollback imediato e verificação de saúde pós-deploy.',
+    ],
+    deliverables: ['Workflow YAML GitHub Actions Pronto', 'Checklist de Variáveis de Ambiente & Segredos', 'Runbook de Deploy + Plano de Rollback em 60s'],
+    guardrails: ['Nunca fazer commit de `.env` ou segredos no Git.', 'Nunca aplicar alterações destrutivas de schema sem backup.', 'Validar endpoint `/api/health` ou rota crítica após cada deploy.'],
+    exampleUseCase: 'Automatizar deploys contínuos e seguros na Vercel + Supabase sem downtime nem sustos em produção.',
   },
 ];
 

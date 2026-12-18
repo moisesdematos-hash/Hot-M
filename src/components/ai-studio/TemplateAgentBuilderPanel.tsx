@@ -10,6 +10,7 @@ import {
   AI_TEMPLATES_CATALOG,
   buildReadyAiTemplateAsset,
   type ReadyAiTemplateSpec,
+  type TemplateCatalogCategory,
 } from '@/modules/ai-studio/ai-templates-catalog';
 
 interface TemplateAgentBuilderPanelProps {
@@ -35,6 +36,7 @@ export default function TemplateAgentBuilderPanel({
   const [success, setSuccess] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [catalogSearch, setCatalogSearch] = useState('');
+  const [catalogCategory, setCatalogCategory] = useState<'ALL' | TemplateCatalogCategory>('ALL');
   const [showCatalog, setShowCatalog] = useState(true);
 
   const filteredCatalog = useMemo(() => {
@@ -43,15 +45,16 @@ export default function TemplateAgentBuilderPanel({
       .toLowerCase()
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '');
-    if (!q) return AI_TEMPLATES_CATALOG;
     return AI_TEMPLATES_CATALOG.filter((item) => {
-      const hay = `${item.code} ${item.name} ${item.summary}`
+      if (catalogCategory !== 'ALL' && item.category !== catalogCategory) return false;
+      if (!q) return true;
+      const hay = `${item.code} ${item.name} ${item.category} ${item.summary}`
         .toLowerCase()
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '');
       return hay.includes(q);
     });
-  }, [catalogSearch]);
+  }, [catalogSearch, catalogCategory]);
 
   function handleLoadReadyTemplate(spec: ReadyAiTemplateSpec) {
     const built = buildReadyAiTemplateAsset(spec);
@@ -166,10 +169,10 @@ export default function TemplateAgentBuilderPanel({
               📚 CATÁLOGO OFICIAL HOT-M • 0 CRÉDITOS • PRONTOS PARA VENDER
             </span>
             <h2 className="text-lg font-black text-slate-900 dark:text-white mt-0.5">
-              🤖 Inteligência Artificial — 20 Templates Profissionais (001–020)
+              📚 Biblioteca Oficial HOT-M — {AI_TEMPLATES_CATALOG.length} Templates Profissionais
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              Escolha qualquer template abaixo para carregar imediatamente (Master Prompt + Fluxo + Checklist) e publicar direto na entrega deste produto.
+              Escolha qualquer template abaixo (Inteligência Artificial 001–020 ou Desenvolvimento de Software 036–050) para carregar em 1 clique e publicar na entrega do produto.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -177,7 +180,7 @@ export default function TemplateAgentBuilderPanel({
               type="text"
               value={catalogSearch}
               onChange={(e) => setCatalogSearch(e.target.value)}
-              placeholder="Pesquisar 001–020 ou nome..."
+              placeholder="Pesquisar código ou nome..."
               className="w-48 sm:w-56 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
             />
             <button
@@ -185,10 +188,41 @@ export default function TemplateAgentBuilderPanel({
               onClick={() => setShowCatalog((v) => !v)}
               className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold hover:border-orange-500 transition"
             >
-              {showCatalog ? 'Ocultar ▲' : 'Mostrar (20) ▼'}
+              {showCatalog ? 'Ocultar ▲' : `Mostrar (${AI_TEMPLATES_CATALOG.length}) ▼`}
             </button>
           </div>
         </div>
+
+        {showCatalog && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: 'ALL' as const, label: `✨ Todos (${AI_TEMPLATES_CATALOG.length})` },
+                {
+                  id: 'Inteligência Artificial' as const,
+                  label: `🤖 Inteligência Artificial (${AI_TEMPLATES_CATALOG.filter((t) => t.category === 'Inteligência Artificial').length})`,
+                },
+                {
+                  id: 'Desenvolvimento de Software' as const,
+                  label: `💻 Desenvolvimento de Software (${AI_TEMPLATES_CATALOG.filter((t) => t.category === 'Desenvolvimento de Software').length})`,
+                },
+              ]
+            ).map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setCatalogCategory(cat.id)}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold transition ${
+                  catalogCategory === cat.id
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-emerald-500'
+                }`}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
+        )}
 
         {showCatalog && (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 max-h-[440px] overflow-y-auto pr-1">
