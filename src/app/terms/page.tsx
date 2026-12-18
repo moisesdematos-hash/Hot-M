@@ -54,6 +54,25 @@ export default function TermsPage() {
             <p className="text-xs text-slate-500 mt-2">
               Em conformidade com a Lei n.º 2/14 (Comércio Electrónico), Lei n.º 15/14 (Direitos de Autor), Lei n.º 22/11 (Protecção de Dados) e Lei n.º 5/20 (Prevenção e Combate ao Branqueamento de Capitais).
             </p>
+            <nav aria-label="Índice das Políticas HOT-M" className="mt-4 flex flex-wrap gap-1.5 text-[11px] font-bold">
+              {[
+                { href: '#hospedagem-externa', label: '6. YouTube & Drive' },
+                { href: '#uso-ia', label: '7. Uso Justo de IA' },
+                { href: '#afiliados', label: '8. Conduta de Afiliados' },
+                { href: '#saas-licencas', label: '9. SaaS & Licenças' },
+                { href: '#taxas-saques', label: '10. Taxas & Saques' },
+                { href: '#publicidade-ads', label: '11. HOT-M Ads' },
+                { href: '#avaliacoes-ranking', label: '12. Avaliações & Ranking' },
+              ].map((item) => (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  className="px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-orange-100 hover:text-orange-700 dark:hover:bg-orange-950 dark:hover:text-orange-300 transition"
+                >
+                  {item.label}
+                </a>
+              ))}
+            </nav>
           </div>
 
           <section className="space-y-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
@@ -151,9 +170,102 @@ export default function TermsPage() {
             </ul>
           </section>
 
+          <section id="uso-ia" className="space-y-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300 scroll-mt-24">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              7. Política de Uso Justo de Inteligência Artificial (Estúdio IA &amp; Super Agentes)
+            </h2>
+            <ul className="list-disc pl-5 space-y-1.5">
+              <li>
+                <strong>Titularidade e Responsabilidade:</strong> O Produtor detém os direitos comerciais sobre os conteúdos que criar com o Estúdio IA, Whiteboard Studio e Super Agentes da HOT-M, assumindo integral responsabilidade legal pela revisão, veracidade e conformidade antes da publicação.
+              </li>
+              <li>
+                <strong>Usos Proibidos:</strong> É estritamente proibido utilizar as ferramentas de IA para gerar spam em massa, clonagem de voz/imagem (deepfakes) sem consentimento expresso, desinformação financeira, fraude documental ou cópia literal de obras protegidas por direitos de autor.
+              </li>
+            </ul>
+          </section>
+
+          <section id="afiliados" className="space-y-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300 scroll-mt-24">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              8. Código de Conduta do Programa de Afiliados
+            </h2>
+            <ul className="list-disc pl-5 space-y-1.5">
+              <li>
+                <strong>Proibição de Auto-Compra:</strong> É proibida a compra de produtos através do próprio link de afiliado (<code>/r/[codigo]</code>) com o objectivo de obter desconto ou comissão indevida, sujeita ao cancelamento automático da comissão.
+              </li>
+              <li>
+                <strong>Publicidade Ética &amp; Anti-Spam:</strong> São proibidos o envio de spam não solicitado em grupos de WhatsApp/Telegram, promessas falsas de «lucro garantido» e anúncios pagos em motores de busca utilizando a marca registada do produtor sem autorização prévia (<em>Brand Bidding</em>).
+              </li>
+              <li>
+                <strong>Comissões Progressivas:</strong> Os níveis de comissão (Bronze, Prata, Ouro) são atribuídos exclusivamente com base em vendas reais liquidadas e não reembolsadas.
+              </li>
+            </ul>
+          </section>
+
+          <section id="saas-licencas" className="space-y-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300 scroll-mt-24">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              9. Política de SaaS, Licenças (HOTM-XXXX) e Assinaturas Recorrentes
+            </h2>
+            <ul className="list-disc pl-5 space-y-1.5">
+              <li>
+                <strong>Transparência da Oferta:</strong> Produtores de SaaS e Software devem informar claramente a duração da licença (vitalícia, mensal ou anual), o limite de dispositivos/domínios incluídos e o canal oficial de suporte (com prazo máximo recomendado de resposta de <strong>48 horas úteis</strong>).
+              </li>
+              <li>
+                <strong>Cancelamento Sem Multas Ocultas:</strong> Compradores de assinaturas recorrentes têm direito a cancelar a renovação automática a qualquer momento na sua Biblioteca (<code>/library</code>), mantendo o acesso até ao fim do período já pago.
+              </li>
+              <li>
+                <strong>Protecção Anti-Pirataria:</strong> As chaves <code>HOTM-XXXX-XXXX-XXXX</code> são pessoais e intransmissíveis. Em caso de reembolso aprovado, a licença é revogada automaticamente.
+              </li>
+            </ul>
+          </section>
+
+          <section id="taxas-saques" className="space-y-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300 scroll-mt-24">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              10. Política Transparente de Taxas, Retenção (7 Dias) e Saques
+            </h2>
+            <ul className="list-disc pl-5 space-y-1.5">
+              <li>
+                <strong>Retenção Cautelar de 7 Dias:</strong> Para cobrir a garantia legal do consumidor, os créditos de vendas permanecem em retenção durante <strong>7 (sete) dias corridos</strong> após a confirmação do pagamento, ficando automaticamente disponíveis para saque após esse prazo.
+              </li>
+              <li>
+                <strong>Modalidades de Saque:</strong> Os Produtores e Afiliados com KYC aprovado e IBAN angolano (<code>AO06</code>) em nome próprio podem escolher entre <strong>Saque Padrão</strong> ou <strong>Saque Express 24h</strong> (sujeito à taxa express transparente apresentada antes da confirmação).
+              </li>
+              <li>
+                <strong>Compensação de Reembolsos:</strong> Em caso de reembolso aprovado após o produtor já ter levantado o saldo, o valor correspondente é registado como saldo devedor no Ledger contabilístico e compensado automaticamente nas vendas futuras.
+              </li>
+            </ul>
+          </section>
+
+          <section id="publicidade-ads" className="space-y-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300 scroll-mt-24">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              11. Política de Publicidade (HOT-M Ads &amp; Impulsionamento)
+            </h2>
+            <ul className="list-disc pl-5 space-y-1.5">
+              <li>
+                <strong>Anúncios Proibidos:</strong> É estritamente proibida a veiculação nos espaços patrocinados (Hotplace, Biblioteca e Painel) de esquemas de pirâmide financeira, casas de apostas não licenciadas em Angola, promessas médicas/terapêuticas milagrosas, conteúdo adulto, armas ou publicidade enganosa.
+              </li>
+              <li>
+                <strong>Moderação &amp; Pausa Preventiva:</strong> A HOT-M reserva-se o direito de recusar ou pausar imediatamente qualquer campanha que viole estas regras ou gere denúncias fundadas dos utilizadores.
+              </li>
+            </ul>
+          </section>
+
+          <section id="avaliacoes-ranking" className="space-y-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300 scroll-mt-24">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              12. Política de Avaliações Verificadas e Integridade do Ranking Hotplace
+            </h2>
+            <ul className="list-disc pl-5 space-y-1.5">
+              <li>
+                <strong>Apenas Compradores Reais:</strong> Somente utilizadores com compra confirmada podem publicar avaliações e notas (1 a 5 estrelas) nos produtos do Hotplace.
+              </li>
+              <li>
+                <strong>Anti-Manipulação de Temperatura:</strong> É proibida a simulação de compras, troca combinada de avaliações falsas ou uso de bots para inflacionar artificialmente a temperatura (<code>°</code>) e a posição no ranking, sujeita à suspensão do produto e desqualificação da conta.
+              </li>
+            </ul>
+          </section>
+
           <section className="space-y-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-              7. Identificação Corporativa, Foro e Contactos Oficiais
+              13. Identificação Corporativa, Foro e Contactos Oficiais
             </h2>
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-4 space-y-1 text-xs">
               <p>

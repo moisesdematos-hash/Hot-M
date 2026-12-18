@@ -1083,6 +1083,52 @@ Ao clicar em **Comprar** em qualquer produto do Hotplace, o comprador escolhe o 
       'Como agendar uma Promoção Relâmpago (Flash Deal)?',
     ],
   },
+
+  // 24. POLÍTICAS OFICIAIS & REGRAS DA PLATAFORMA HOT-M
+  {
+    id: 'hotm-official-policies-2026',
+    category: 'GENERAL',
+    title: 'Regras e Políticas Oficiais da HOT-M (YouTube, Google Drive, IA, Afiliados, SaaS e Ads)',
+    keywords: [
+      'regras',
+      'politicas',
+      'políticas',
+      'termos',
+      'youtube',
+      'google drive',
+      'hospedagem',
+      'auto-compra',
+      'brand bidding',
+      'retencao 7 dias',
+      'avaliacoes',
+      'uso justo ia',
+    ],
+    intentPatterns: [
+      /regras da hot-?m/i,
+      /pol[ií]ticas? (de|da) (hot-?m|hospedagem|youtube|drive|afiliados|ia|ads|saas)/i,
+      /posso (usar|colocar|vender).*(youtube|google drive|ia)/i,
+      /termos de uso/i,
+    ],
+    summary: 'Consulte as regras oficiais de hospedagem externa, uso justo de IA, conduta de afiliados, licenças SaaS, saques, anúncios e avaliações.',
+    answer: `Todas as políticas oficiais da **HOT-M** estão publicadas em \`/terms\`:
+
+1. **YouTube & Google Drive (\`/terms#hospedagem-externa\`):** Videoaulas devem estar em modo **«Não Listado» (Unlisted)** no YouTube ou Vimeo Privado. Ficheiros até **15 MB** (50 MB PRO) podem ir para o Cofre HOT-M; acima disso use Google Drive/Dropbox em modo *«Qualquer pessoa com o link pode ver»*. Links quebrados devem ser repostos em até **24h**.
+2. **Uso Justo de IA (\`/terms#uso-ia\`):** O produtor é titular do que gera com IA e responsável pela revisão; proibidos spam, deepfakes sem consentimento ou plágio.
+3. **Conduta de Afiliados (\`/terms#afiliados\`):** Proibida auto-compra pelo próprio link \`/r/\`, spam e *Brand Bidding* não autorizado.
+4. **SaaS & Licenças (\`/terms#saas-licencas\`):** Informar validade/dispositivos, suporte em até 48h úteis e cancelamento livre de assinaturas em \`/library\`.
+5. **Taxas, Retenção 7 Dias & Saques (\`/terms#taxas-saques\`):** Retenção legal de 7 dias, KYC + IBAN \`AO06\` no nome do titular, Saque Padrão ou Express 24h (3%).
+6. **HOT-M Ads & Avaliações (\`/terms#publicidade-ads\` e \`/terms#avaliacoes-ranking\`):** Apenas compradores reais avaliam; proibidos anúncios enganosos ou manipulação de temperatura.`,
+    actionLinks: [
+      { label: '📜 Ler Termos e Políticas Completas', href: '/terms' },
+      { label: '🛡️ Política de Reembolso (7 Dias)', href: '/refund-policy' },
+      { label: '🎧 Suporte & Compliance', href: '/dashboard/support' },
+    ],
+    suggestedFollowUps: [
+      'Como funciona o Motor Nativo de Licenças SaaS?',
+      'Como solicitar saque para minha conta bancária?',
+      'Como anunciar a minha marca na HOT-M (HOT-M Ads)?',
+    ],
+  },
 ];
 
 /**
