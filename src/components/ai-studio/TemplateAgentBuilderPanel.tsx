@@ -1,11 +1,16 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import type {
   GeneratedSellableAgent,
   GeneratedSellableTemplate,
   SellableTemplateFormat,
 } from '@/modules/ai-studio/template-agent-builder';
+import {
+  AI_TEMPLATES_CATALOG,
+  buildReadyAiTemplateAsset,
+  type ReadyAiTemplateSpec,
+} from '@/modules/ai-studio/ai-templates-catalog';
 
 interface TemplateAgentBuilderPanelProps {
   productId: string;
@@ -29,6 +34,48 @@ export default function TemplateAgentBuilderPanel({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [catalogSearch, setCatalogSearch] = useState('');
+  const [showCatalog, setShowCatalog] = useState(true);
+
+  const filteredCatalog = useMemo(() => {
+    const q = catalogSearch
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    if (!q) return AI_TEMPLATES_CATALOG;
+    return AI_TEMPLATES_CATALOG.filter((item) => {
+      const hay = `${item.code} ${item.name} ${item.summary}`
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+      return hay.includes(q);
+    });
+  }, [catalogSearch]);
+
+  function handleLoadReadyTemplate(spec: ReadyAiTemplateSpec) {
+    const built = buildReadyAiTemplateAsset(spec);
+    setKind('TEMPLATE');
+    setTitle(`${spec.code} — ${spec.name}`);
+    setNiche(spec.category);
+    setFormat(spec.format);
+    setAsset(built);
+    setError(null);
+    setSuccess(
+      `✅ Template [${spec.code}] "${spec.name}" carregado (0 créditos)! Pode baixar (.md), copiar ou publicar direto na entrega do produto abaixo.`
+    );
+  }
+
+  function handlePrefillForAi(spec: ReadyAiTemplateSpec) {
+    setKind('TEMPLATE');
+    setTitle(`${spec.code} — ${spec.name}`);
+    setNiche(spec.category);
+    setFormat(spec.format);
+    setError(null);
+    setSuccess(
+      `✨ Formulário preenchido com [${spec.code}] "${spec.name}". Ajuste o público/formato se quiser e clique em Gerar com IA.`
+    );
+  }
 
   async function handleGenerate(e: React.FormEvent) {
     e.preventDefault();
@@ -111,6 +158,84 @@ export default function TemplateAgentBuilderPanel({
 
   return (
     <div className="space-y-6">
+      {/* Biblioteca Pronta: 20 Templates de Inteligência Artificial (001–020) */}
+      <section className="p-5 rounded-2xl border-2 border-emerald-500/30 bg-gradient-to-br from-emerald-50/50 via-white to-indigo-50/40 dark:from-emerald-950/20 dark:via-slate-900 dark:to-indigo-950/20 space-y-4 shadow-sm">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <span className="text-[10px] font-black uppercase tracking-widest text-emerald-700 dark:text-emerald-400">
+              📚 CATÁLOGO OFICIAL HOT-M • 0 CRÉDITOS • PRONTOS PARA VENDER
+            </span>
+            <h2 className="text-lg font-black text-slate-900 dark:text-white mt-0.5">
+              🤖 Inteligência Artificial — 20 Templates Profissionais (001–020)
+            </h2>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              Escolha qualquer template abaixo para carregar imediatamente (Master Prompt + Fluxo + Checklist) e publicar direto na entrega deste produto.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <input
+              type="text"
+              value={catalogSearch}
+              onChange={(e) => setCatalogSearch(e.target.value)}
+              placeholder="Pesquisar 001–020 ou nome..."
+              className="w-48 sm:w-56 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
+            />
+            <button
+              type="button"
+              onClick={() => setShowCatalog((v) => !v)}
+              className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold hover:border-orange-500 transition"
+            >
+              {showCatalog ? 'Ocultar ▲' : 'Mostrar (20) ▼'}
+            </button>
+          </div>
+        </div>
+
+        {showCatalog && (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 max-h-[440px] overflow-y-auto pr-1">
+            {filteredCatalog.map((spec) => (
+              <div
+                key={spec.code}
+                className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col justify-between gap-2.5 hover:border-emerald-500 transition"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300">
+                      #{spec.code}
+                    </span>
+                    <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+                      {spec.suggestedPriceKz.toLocaleString('pt-AO')} Kz
+                    </span>
+                  </div>
+                  <h3 className="font-black text-xs text-slate-900 dark:text-white leading-snug">
+                    {spec.emoji} {spec.name}
+                  </h3>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
+                    {spec.summary}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => handleLoadReadyTemplate(spec)}
+                    className="flex-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black transition"
+                  >
+                    ⚡ Carregar Pronto
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handlePrefillForAi(spec)}
+                    title="Preencher formulário para personalizar com IA"
+                    className="px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-indigo-500 text-[11px] font-bold transition"
+                  >
+                    ✨ IA
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
       <form
         onSubmit={handleGenerate}
         className="p-6 rounded-2xl border-2 border-indigo-500/30 bg-white dark:bg-slate-900 space-y-5 shadow-sm"
