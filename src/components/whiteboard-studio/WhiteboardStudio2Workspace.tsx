@@ -1727,6 +1727,38 @@ export default function WhiteboardStudio2Workspace({
                   <Plus className="w-3 h-3" /> Cena
                 </button>
               </div>
+              <div className="flex items-center justify-between gap-1.5">
+                <button
+                  type="button"
+                  disabled={activeSceneIdx <= 0}
+                  onClick={() => {
+                    const prevIdx = Math.max(0, activeSceneIdx - 1);
+                    const target = project.scenes[prevIdx];
+                    stopPlayback();
+                    setActiveSceneIdx(prevIdx);
+                    setSelectedElementId(null);
+                    if (target) setSceneTimeSec(target.durationSeconds);
+                  }}
+                  className="flex-1 py-1.5 px-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-orange-500 text-[11px] font-bold disabled:opacity-40"
+                >
+                  ← Cena Anterior
+                </button>
+                <button
+                  type="button"
+                  disabled={activeSceneIdx >= project.scenes.length - 1}
+                  onClick={() => {
+                    const nextIdx = Math.min(project.scenes.length - 1, activeSceneIdx + 1);
+                    const target = project.scenes[nextIdx];
+                    stopPlayback();
+                    setActiveSceneIdx(nextIdx);
+                    setSelectedElementId(null);
+                    if (target) setSceneTimeSec(target.durationSeconds);
+                  }}
+                  className="flex-1 py-1.5 px-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-orange-500 text-[11px] font-bold disabled:opacity-40"
+                >
+                  Cena Seguinte →
+                </button>
+              </div>
               <div className="space-y-1.5 max-h-[420px] overflow-y-auto pr-1">
                 {project.scenes.map((sc, idx) => (
                   <div

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
-import { createAdminSupabaseClient } from '@/core/database/supabase-admin';
+import { getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import {
   TemplateAgentBuilderService,
@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     const safeSlug = (product.slug || 'pacote').replace(/[^a-zA-Z0-9_-]/g, '_');
     const assetPath = `packages/${productId}/${safeSlug}_${Date.now()}.html`;
 
-    const admin = createAdminSupabaseClient();
+    const admin = getAdminOrFallbackClient(supabase);
     await admin.storage.createBucket('digital_assets', { public: false }).catch(() => {});
 
     let { error: uploadError } = await admin.storage

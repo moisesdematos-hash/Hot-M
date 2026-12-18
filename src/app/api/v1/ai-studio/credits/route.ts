@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
-import { createAdminSupabaseClient } from '@/core/database/supabase-admin';
+import { getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import {
   AI_OPERATION_COSTS,
@@ -15,7 +15,7 @@ export async function GET() {
     const session = await authService.getCurrentSession();
     if (!session) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
 
-    const admin = createAdminSupabaseClient();
+    const admin = getAdminOrFallbackClient(supabase);
     const wallet = await AiCreditsService.getWallet(admin, session.id, session.roles);
 
     let transactions: Array<{

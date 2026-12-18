@@ -591,6 +591,46 @@ export default function ProductAiStudioPage({
         })}
       </div>
 
+      {/* Barra rápida Módulo Anterior / Próximo Módulo */}
+      {(() => {
+        const order: Array<{
+          id: 'WHITEBOARD' | 'HYBRID' | 'AVATAR' | 'EBOOK' | 'TEMPLATES_AGENTS';
+          label: string;
+        }> = [
+          { id: 'WHITEBOARD', label: 'Whiteboard Studio 2.0' },
+          { id: 'HYBRID', label: 'Hybrid Studio' },
+          { id: 'AVATAR', label: 'Avatar Studio' },
+          { id: 'EBOOK', label: 'Estúdio Editorial (eBook)' },
+          { id: 'TEMPLATES_AGENTS', label: 'Templates & Agentes' },
+        ];
+        const idx = order.findIndex((o) => o.id === activeStudioTab);
+        const prev = idx > 0 ? order[idx - 1] : null;
+        const next = idx >= 0 && idx < order.length - 1 ? order[idx + 1] : null;
+        return (
+          <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs">
+            <button
+              type="button"
+              disabled={!prev}
+              onClick={() => prev && setActiveStudioTab(prev.id)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:border-orange-500 font-bold disabled:opacity-40 transition"
+            >
+              ← {prev ? `Anterior: ${prev.label}` : 'Início dos Módulos'}
+            </button>
+            <span className="text-[11px] font-bold text-slate-500 hidden sm:inline">
+              Módulo {idx + 1} de {order.length}
+            </span>
+            <button
+              type="button"
+              disabled={!next}
+              onClick={() => next && setActiveStudioTab(next.id)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white font-bold disabled:opacity-40 transition"
+            >
+              {next ? `Seguinte: ${next.label}` : 'Último Módulo'} →
+            </button>
+          </div>
+        );
+      })()}
+
       {/* Modalidade Whiteboard Studio 2.0 */}
       {activeStudioTab === 'WHITEBOARD' && (
         <WhiteboardStudio2Workspace

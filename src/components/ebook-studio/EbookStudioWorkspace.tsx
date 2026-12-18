@@ -129,6 +129,7 @@ export default function EbookStudioWorkspace({
 
   // Async operations feedback
   const [isGenerating, setIsGenerating] = useState(false);
+  const [regeneratingSectionId, setRegeneratingSectionId] = useState<string | null>(null);
   const [progressMessage, setProgressMessage] = useState<string | null>(null);
   const [isSavingManual, setIsSavingManual] = useState(false);
   const [isPublishingAsset, setIsPublishingAsset] = useState(false);
@@ -583,7 +584,7 @@ export default function EbookStudioWorkspace({
       await loadSavedProjects();
 
       if (failedChapters.length > 0) {
-        setError(`Capítulos ${failedChapters.join(', ')} tiveram limite temporário da IA. Pode editá-los ou regenerar.`);
+        setError(`Capítulos ${failedChapters.join(', ')} tiveram limite temporário da IA. Clique em "🔄 Regenerar" no capítulo ou em "Regenerar Pendentes".`);
       } else {
         setSuccess(
           `✅ Conteúdo completo redigido e guardado! Avance para a Etapa 5 (Estilo Editorial) para escolher o visual.`
@@ -593,6 +594,125 @@ export default function EbookStudioWorkspace({
       setProgressMessage(null);
       setIsGenerating(false);
     }
+  }
+
+  async function handleRegenerateSingleChapter(sectionId: string) {
+    if (!doc || isGenerating || regeneratingSectionId) return;
+    const chapters = doc.sections.filter((s) => s.enabled && s.type === 'CHAPTER');
+    const targetIdx = chapters.findIndex((c) => c.id === sectionId);
+    const target = doc.sections.find((s) => s.id === sectionId);
+    if (!target) return;
+
+    const chNumber = target.number || (targetIdx >= 0 ? targetIdx + 1 : 1);
+    const totalChapters = Math.max(1, chapters.length);
+    const previousSummary = chapters
+      .slice(0, Math.max(0, targetIdx))
+      .map((c, idx) => `Cap. ${c.number || idx + 1} (${c.title}): ${(c.keyTakeaways || []).join('; ')}`)
+      .join('\n');
+
+    setRegeneratingSectionId(sectionId);
+    setError(null);
+    setSuccess(null);
+
+    const makeKey = () =>
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? `regen_chap_${chNumber}_${crypto.randomUUID()}`
+        : `regen_chap_${chNumber}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+
+    let idempotencyKey = makeKey();
+    let chData: { content?: string; keyTakeaways?: string[] } | null = null;
+    let lastErr = '';
+
+    try {
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        setProgressMessage(
+          `🔄 A regenerar "${target.title}"${attempt > 1 ? ` (tentativa ${attempt}/2)` : ''}...`
+        );
+        try {
+          const res = await fetch('/api/v1/ai-studio/ebook/chapter', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Idempotency-Key': idempotencyKey,
+            },
+            body: JSON.stringify({
+              bookTitle: doc.title,
+              topic: doc.topic || doc.title,
+              targetAudience: doc.targetAudience || briefAudience,
+              chapterNumber: chNumber,
+              totalChapters,
+              chapterTitle: target.title,
+              chapterFocus: target.focus || target.title,
+              minWordsPerChapter: Math.max(1500, briefMinWords),
+              language: doc.language,
+              tone: doc.tone,
+              marketPreset,
+              previousChaptersSummary: previousSummary,
+              producerKnowledge: producerNotes.trim() || undefined,
+            }),
+          });
+          const parsed = await res.json().catch(() => ({}));
+          if (parsed?.creditsCompensated === true) {
+            idempotencyKey = makeKey();
+          }
+          if (res.ok && parsed?.content) {
+            chData = parsed;
+            break;
+          }
+          lastErr = parsed?.error || `HTTP ${res.status}`;
+          if (res.status === 402) break;
+          if (attempt < 2) {
+            await new Promise((resolve) => setTimeout(resolve, 6000));
+          }
+        } catch (e: unknown) {
+          lastErr = e instanceof Error ? e.message : 'Erro de rede';
+        }
+      }
+
+      if (!chData?.content) {
+        setError(`Não foi possível regenerar "${target.title}" agora (${lastErr}). Tente novamente em alguns segundos.`);
+        return;
+      }
+
+      const parsedBlocks = markdownToEditorialBlocks(chData.content);
+      const preservedMedia = target.blocks.filter((b) => b.type === 'image' || b.type === 'chart');
+      const updatedDoc: EditorialDocumentV2 = {
+        ...doc,
+        sections: doc.sections.map((s) =>
+          s.id === sectionId
+            ? {
+                ...s,
+                blocks: [...preservedMedia, ...parsedBlocks],
+                keyTakeaways:
+                  Array.isArray(chData?.keyTakeaways) && chData.keyTakeaways.length > 0
+                    ? chData.keyTakeaways
+                    : s.keyTakeaways,
+              }
+            : s
+        ),
+        updatedAt: new Date().toISOString(),
+      };
+
+      loadDocument(updatedDoc);
+      const newId = await persistDocument(updatedDoc, savedProjectId);
+      if (newId) setSavedProjectId(newId);
+      markSaved(`Capítulo "${target.title}" regenerado`);
+      await loadSavedProjects();
+      setSuccess(`✅ Capítulo "${target.title}" regenerado e guardado com sucesso!`);
+    } finally {
+      setProgressMessage(null);
+      setRegeneratingSectionId(null);
+    }
+  }
+
+  function handleClearSectionBlocks(sectionId: string) {
+    if (!doc) return;
+    updateDoc((prev) => ({
+      ...prev,
+      sections: prev.sections.map((s) => (s.id === sectionId ? { ...s, blocks: [] } : s)),
+      updatedAt: new Date().toISOString(),
+    }));
+    setSuccess('🧹 Conteúdo da secção limpo. Pode escrever do zero ou clicar em "🔄 Regenerar".');
   }
 
   async function handleSaveManual() {
@@ -1464,16 +1584,40 @@ export default function EbookStudioWorkspace({
                           {sec.blocks.length} blocos • {wc.toLocaleString('pt-AO')} palavras
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveSectionId(sec.id);
-                          setStep(6);
-                        }}
-                        className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-orange-100 text-xs font-bold shrink-0"
-                      >
-                        Editar
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {sec.type === 'CHAPTER' && (
+                          <button
+                            type="button"
+                            disabled={isGenerating || Boolean(regeneratingSectionId)}
+                            onClick={() => handleRegenerateSingleChapter(sec.id)}
+                            title="Regenerar este capítulo com IA"
+                            className="px-2.5 py-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/40 border border-orange-300 dark:border-orange-800 hover:bg-orange-100 text-orange-700 dark:text-orange-300 text-xs font-bold disabled:opacity-50"
+                          >
+                            {regeneratingSectionId === sec.id ? '⏳ A gerar...' : '🔄 Regenerar'}
+                          </button>
+                        )}
+                        {sec.blocks.length > 0 && (
+                          <button
+                            type="button"
+                            disabled={isGenerating || Boolean(regeneratingSectionId)}
+                            onClick={() => handleClearSectionBlocks(sec.id)}
+                            title="Limpar todo o conteúdo desta secção"
+                            className="px-2.5 py-1.5 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 hover:bg-red-100 text-red-600 text-xs font-bold disabled:opacity-50"
+                          >
+                            🧹 Limpar
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveSectionId(sec.id);
+                            setStep(6);
+                          }}
+                          className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-orange-100 text-xs font-bold"
+                        >
+                          Editar
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
@@ -1657,18 +1801,73 @@ export default function EbookStudioWorkspace({
 
         {/* ETAPA 6 — EDITOR VISUAL PROFISSIONAL (FASE 3) */}
         {step === 6 && doc && (
-          <EditorialVisualEditor
-            doc={doc}
-            activeSectionId={activeSection?.id || null}
-            studioDark={studioDark}
-            onSelectSection={(id) => setActiveSectionId(id)}
-            onUpdateDoc={updateDoc}
-            onCreateSnapshot={(label) => {
-              markSaved(label);
-              setSuccess(`📌 Versão "${label}" registada no histórico.`);
-            }}
-            onOpenPreview={() => setStep(7)}
-          />
+          <div className="space-y-3">
+            {activeSection && (() => {
+              const enabledSections = doc.sections.filter((s) => s.enabled);
+              const curIdx = enabledSections.findIndex((s) => s.id === activeSection.id);
+              const prevSec = curIdx > 0 ? enabledSections[curIdx - 1] : null;
+              const nextSec = curIdx >= 0 && curIdx < enabledSections.length - 1 ? enabledSections[curIdx + 1] : null;
+              return (
+                <div className={`p-3 rounded-2xl border flex flex-wrap items-center justify-between gap-2 ${cardClass}`}>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      disabled={!prevSec}
+                      onClick={() => prevSec && setActiveSectionId(prevSec.id)}
+                      className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold hover:border-orange-500 disabled:opacity-40"
+                    >
+                      ← Anterior
+                    </button>
+                    <span className="text-xs font-black text-slate-700 dark:text-slate-200 px-1">
+                      {activeSection.title} ({curIdx + 1}/{enabledSections.length})
+                    </span>
+                    <button
+                      type="button"
+                      disabled={!nextSec}
+                      onClick={() => nextSec && setActiveSectionId(nextSec.id)}
+                      className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold hover:border-orange-500 disabled:opacity-40"
+                    >
+                      Seguinte →
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {activeSection.type === 'CHAPTER' && (
+                      <button
+                        type="button"
+                        disabled={isGenerating || Boolean(regeneratingSectionId)}
+                        onClick={() => handleRegenerateSingleChapter(activeSection.id)}
+                        className="px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold disabled:opacity-50"
+                      >
+                        {regeneratingSectionId === activeSection.id
+                          ? '⏳ A regenerar capítulo...'
+                          : '🔄 Regenerar este Capítulo com IA'}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={isGenerating || Boolean(regeneratingSectionId) || activeSection.blocks.length === 0}
+                      onClick={() => handleClearSectionBlocks(activeSection.id)}
+                      className="px-3 py-1.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 hover:bg-red-100 text-red-600 text-xs font-bold disabled:opacity-40"
+                    >
+                      🧹 Limpar Capítulo
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
+            <EditorialVisualEditor
+              doc={doc}
+              activeSectionId={activeSection?.id || null}
+              studioDark={studioDark}
+              onSelectSection={(id) => setActiveSectionId(id)}
+              onUpdateDoc={updateDoc}
+              onCreateSnapshot={(label) => {
+                markSaved(label);
+                setSuccess(`📌 Versão "${label}" registada no histórico.`);
+              }}
+              onOpenPreview={() => setStep(7)}
+            />
+          </div>
         )}
 
         {/* ETAPA 7 — PRÉ-VISUALIZAÇÃO EM TEMPO REAL */}
@@ -2071,6 +2270,29 @@ export default function EbookStudioWorkspace({
             </div>
           </div>
         )}
+
+        {/* Navegação universal entre etapas (Etapa Anterior / Próxima Etapa) */}
+        <div className={`max-w-5xl mx-auto mt-6 p-3.5 rounded-2xl border flex items-center justify-between gap-3 print:hidden ${cardClass}`}>
+          <button
+            type="button"
+            disabled={step <= 1}
+            onClick={() => setStep((prev) => (prev > 1 ? ((prev - 1) as StudioStep) : prev))}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:border-orange-500 text-xs font-bold disabled:opacity-40 transition"
+          >
+            ← Etapa Anterior
+          </button>
+          <span className="text-xs font-bold text-slate-500">
+            Etapa {step} de {STUDIO_STEPS.length} • {STUDIO_STEPS.find((s) => s.id === step)?.short}
+          </span>
+          <button
+            type="button"
+            disabled={step >= 8 || (!doc && step >= 2)}
+            onClick={() => setStep((prev) => (prev < 8 ? ((prev + 1) as StudioStep) : prev))}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold disabled:opacity-40 transition"
+          >
+            Próxima Etapa →
+          </button>
+        </div>
       </main>
     </div>
   );

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
-import { createAdminSupabaseClient } from '@/core/database/supabase-admin';
+import { getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import { renderPublishedEbookHtml } from '@/modules/ai-studio/ebook-visuals';
 import { EditorialDocumentV2Schema } from '@/modules/ebook-studio/types';
@@ -131,7 +131,7 @@ export async function POST(request: Request) {
       assetPath = `ebooks/${productId}/${safeSlug}_${Date.now()}.html`;
     }
 
-    const adminClient = createAdminSupabaseClient();
+    const adminClient = getAdminOrFallbackClient(supabase);
     await adminClient.storage
       .createBucket('digital_assets', { public: false })
       .catch(() => {});
