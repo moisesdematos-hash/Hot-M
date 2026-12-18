@@ -50,9 +50,15 @@ export async function POST(
       });
 
       if (readiness.status !== 'PRONTO') {
+        const missingList = [
+          ...readiness.blockers.map((b) => b.label),
+          ...readiness.pendingRequirements.map((p) => p.label),
+        ];
+        const missingSummary =
+          missingList.length > 0 ? ` Faltam: ${missingList.join('; ')}.` : '';
         return NextResponse.json(
           {
-            error: `PUBLICACAO_BLOQUEADA: O produto encontra-se no estado ${readiness.status} e não cumpre todos os requisitos comerciais obrigatórios.`,
+            error: `PUBLICACAO_BLOQUEADA: O produto ainda não cumpre os requisitos obrigatórios.${missingSummary}`,
             readiness,
           },
           { status: 422 }

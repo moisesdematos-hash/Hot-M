@@ -115,7 +115,7 @@ export class CommercialReadinessService {
       recommendations.push('Complete o título e a descrição comercial do produto.');
     }
 
-    // 3. Capa ou Vídeo Preview
+    // 3. Capa ou Vídeo Preview (recomendado — não bloqueia a publicação, pois o Hotplace usa capa padrão elegante)
     if (typeof product.cover_image_url === 'string' && product.cover_image_url.trim().length > 5) {
       satisfied.push({
         code: 'COVER_MEDIA_OK',
@@ -124,13 +124,7 @@ export class CommercialReadinessService {
         severity: 'OK',
       });
     } else {
-      pending.push({
-        code: 'COVER_MEDIA_MISSING',
-        label: 'Capa ou vídeo preview em falta',
-        detail: 'Adicione uma imagem de capa ou vídeo preview de 8s.',
-        severity: 'PENDING',
-      });
-      recommendations.push('Carregue uma capa ou associe um vídeo preview da Biblioteca Partilhada.');
+      recommendations.push('Recomendado: carregue uma capa ou vídeo preview de 8s para aumentar os cliques no Hotplace.');
     }
 
     // 4. Oferta Ativa & Preço Real (ZERO fallback artificial de 25.000 Kz)
@@ -236,8 +230,12 @@ export class CommercialReadinessService {
     }
 
     // 5. Entregável ou Modalidade de Acesso Válida
+    const isFlexibleAccessType = ['SAAS', 'WEBSITE', 'SUBSCRIPTION', 'AI_AGENT'].includes(
+      String(product.product_type || '')
+    );
     let hasDeliverable =
-      typeof product.asset_file_url === 'string' && product.asset_file_url.trim().length > 0;
+      (typeof product.asset_file_url === 'string' && product.asset_file_url.trim().length > 0) ||
+      isFlexibleAccessType;
 
     if (!hasDeliverable && product.product_type === 'COURSE') {
       const { data: courses } = await this.client

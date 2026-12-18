@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
+import { getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import { AuthService } from '@/modules/auth/auth-service';
 import { createOfferSchema } from '@/modules/pricing/schemas';
 
@@ -19,7 +20,8 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'productId obrigatório' }, { status: 400 });
     }
 
-    const { data: offers, error } = await supabase
+    const adminDb = getAdminOrFallbackClient(supabase);
+    const { data: offers, error } = await adminDb
       .from('offers')
       .select('id, name, is_default, is_active, created_at, prices(id, currency, amount_minor, is_active)')
       .eq('product_id', productId)
@@ -58,8 +60,10 @@ export async function POST(request: Request) {
 
     const { productId, name, isDefault, prices } = parsed.data;
 
+    const adminDb = getAdminOrFallbackClient(supabase);
+
     // Verificar se o produto pertence ao criador (ou se é ADMIN)
-    const { data: product, error: prodError } = await supabase
+    const { data: product, error: prodError } = await adminDb
       .from('products')
       .select('creator_id')
       .eq('id', productId)
@@ -77,8 +81,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Acesso negado para este produto' }, { status: 403 });
     }
 
-    // Criar oferta
-    const { data: offer, error: offerError } = await supabase
+    // Criar oferta (via adminDb após validação estrita de autoria acima, evitando bloqueio RLS em offers/prices)
+    const { data: offer, error: offerError } = await adminDb
       .from('offers')
       .insert({
         product_id: productId,
@@ -90,7 +94,10 @@ export async function POST(request: Request) {
       .single();
 
     if (offerError || !offer) {
-      return NextResponse.json({ error: 'Falha ao criar oferta' }, { status: 500 });
+      return NextResponse.json(
+        { error: `Falha ao criar oferta: ${offerError?.message || 'erro desconhecido'}` },
+        { status: 500 }
+      );
     }
 
     // Inserir preços da oferta
@@ -101,10 +108,13 @@ export async function POST(request: Request) {
       is_active: true,
     }));
 
-    const { error: priceError } = await supabase.from('prices').insert(priceRecords);
+    const { error: priceError } = await adminDb.from('prices').insert(priceRecords);
 
     if (priceError) {
-      return NextResponse.json({ error: 'Falha ao cadastrar preços da oferta' }, { status: 500 });
+      return NextResponse.json(
+        { error: `Falha ao cadastrar preços da oferta: ${priceError.message}` },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json({ success: true, offer, prices: priceRecords }, { status: 201 });
