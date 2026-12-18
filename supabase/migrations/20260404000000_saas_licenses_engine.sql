@@ -49,7 +49,9 @@ CREATE POLICY "Buyers can view own saas licenses"
   USING (buyer_id = auth.uid());
 
 DROP POLICY IF EXISTS "Creators can view own product saas licenses" ON public.saas_licenses;
-CREATE POLICY "Creators can view own product saas licenses"
+DROP POLICY IF EXISTS "Creators manage own product saas licenses" ON public.saas_licenses;
+CREATE POLICY "Creators manage own product saas licenses"
   ON public.saas_licenses
-  FOR SELECT
-  USING (creator_id = auth.uid());
+  FOR ALL
+  USING (creator_id = auth.uid())
+  WITH CHECK (creator_id = auth.uid());
