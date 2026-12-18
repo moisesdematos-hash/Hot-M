@@ -365,6 +365,13 @@ export default function CreatorCourseEditorPage({
       </header>
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-6">
+        <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed">
+          <strong>📌 Política de Vídeos &amp; Materiais Externos:</strong> Hospede as videoaulas no <strong>YouTube em modo «Não Listado» (Unlisted)</strong> ou <strong>Vimeo Privado</strong> (nunca vídeos públicos gratuitos) e configure PDFs no <strong>Google Drive</strong> como <em>«Qualquer pessoa com o link pode ver»</em>. Mantenha todos os links activos ({' '}
+          <Link href="/terms#hospedagem-externa" target="_blank" className="underline font-bold">
+            Termos de Hospedagem HOT-M
+          </Link>
+          ).
+        </div>
         {/* Notifications */}
         {error && (
           <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center justify-between">

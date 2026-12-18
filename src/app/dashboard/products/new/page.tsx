@@ -331,6 +331,13 @@ export default function NewProductPage() {
                 ? 'Após o pagamento confirmado, o comprador recebe acesso imediato a este link/arquivo e pode configurar planos recorrentes em Assinaturas & Webhooks.'
                 : 'O envio direto guarda o arquivo no bucket privado digital_assets (links temporários de 15 min) ou você pode colar um link externo (Google Drive, Dropbox, Notion).'}
             </p>
+            <div className="p-2.5 rounded-lg bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60 text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed">
+              <strong>📌 Política de Links Externos (YouTube / Google Drive):</strong> Use ficheiros até <strong>15 MB</strong> no Cofre HOT-M (50 MB PRO). Para ficheiros maiores no <strong>Google Drive/Dropbox</strong>, configure como <em>«Qualquer pessoa com o link pode ver»</em>. Mantenha o link sempre activo ({' '}
+              <Link href="/terms#hospedagem-externa" target="_blank" className="underline font-bold">
+                ver regras completas
+              </Link>
+              ).
+            </div>
           </div>
         )}
 

@@ -128,9 +128,32 @@ export default function TermsPage() {
             </p>
           </section>
 
+          <section id="hospedagem-externa" className="space-y-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300 scroll-mt-24">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              6. Política de Hospedagem, Vídeos YouTube, Google Drive e Links Externos
+            </h2>
+            <p>
+              Para garantir rapidez de acesso em Angola e na CPLP, custos sustentáveis e protecção contra pirataria, os Produtores comprometem-se a cumprir as seguintes regras de entrega de conteúdos:
+            </p>
+            <ul className="list-disc pl-5 space-y-2">
+              <li>
+                <strong>Vídeos de Cursos (YouTube / Vimeo):</strong> Aulas em vídeo devem ser hospedadas preferencialmente no <strong>YouTube em modo «Não Listado» (Unlisted)</strong> ou no <strong>Vimeo Privado</strong> com permissão de incorporação. É estritamente proibido comercializar links de vídeos públicos gratuitos como conteúdo pago exclusivo.
+              </li>
+              <li>
+                <strong>E-books, PDFs e Ficheiros (Cofre HOT-M vs. Google Drive / Dropbox):</strong> Ficheiros digitais leves até <strong>15 MB</strong> (ou até <strong>50 MB</strong> em planos PRO/Studio) podem ser guardados directamente no <strong>Cofre Privado HOT-M</strong> (links temporários anti-pirataria de 15 minutos). Ficheiros maiores ou pastas completas devem ser entregues via <strong>Google Drive, Dropbox ou Notion</strong> configurados obrigatoriamente como <em>«Qualquer pessoa com o link pode visualizar/transferir»</em> (nunca em modo restrito/privado).
+              </li>
+              <li>
+                <strong>Disponibilidade &amp; Anti-Link Quebrado:</strong> O Produtor é responsável por manter todos os links externos (YouTube, Google Drive, SaaS ou aplicativos) activos durante todo o período de acesso prometido. Em caso de link quebrado, removido ou sem permissão, o Produtor tem <strong>24 horas</strong> para repor o acesso; não o fazendo, o produto poderá ser pausado preventivamente e o comprador terá direito a reembolso debitado do saldo do Produtor.
+              </li>
+              <li>
+                <strong>Direitos Autorais sobre Links Externos:</strong> É proibida a venda ou redistribuição de links para cursos, e-books ou softwares de terceiros sem licença expressa do titular dos direitos (Lei n.º 15/14).
+              </li>
+            </ul>
+          </section>
+
           <section className="space-y-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-              6. Identificação Corporativa, Foro e Contactos Oficiais
+              7. Identificação Corporativa, Foro e Contactos Oficiais
             </h2>
             <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-4 space-y-1 text-xs">
               <p>
