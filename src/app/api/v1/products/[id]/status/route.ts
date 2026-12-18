@@ -31,18 +31,13 @@ export async function POST(
       );
     }
 
-    const isModerator = session.roles.some((r) =>
-      ['ADMIN', 'SUPER_ADMIN', 'COMPLIANCE'].includes(r)
-    );
-    const productService = new ProductService(
-      isModerator ? getAdminOrFallbackClient(supabase) : supabase
-    );
+    const adminDb = getAdminOrFallbackClient(supabase);
+    const productService = new ProductService(adminDb);
     const requestId = crypto.randomUUID();
 
     let updated;
     if (parsed.data.status === 'PUBLISHED') {
       // Revalidação obrigatória de prontidão comercial antes da publicação no Hotplace
-      const adminDb = getAdminOrFallbackClient(supabase);
       const readinessService = new CommercialReadinessService(adminDb);
       const readiness = await readinessService.evaluate(id, {
         userId: session.id,

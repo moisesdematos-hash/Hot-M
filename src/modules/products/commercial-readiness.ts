@@ -76,16 +76,16 @@ export class CommercialReadinessService {
     const blockers: CommercialRequirementItem[] = [];
     const recommendations: string[] = [];
 
-    // 1. Estado do Produto (Bloqueio se SUSPENDED ou ARCHIVED)
+    // 1. Estado do Produto (Bloqueio apenas se ARCHIVED; SUSPENDED pode ser republicado!)
     const statusStr = String(product.status || 'DRAFT');
-    if (statusStr === 'SUSPENDED' || statusStr === 'ARCHIVED') {
+    if (statusStr === 'ARCHIVED') {
       blockers.push({
         code: 'PRODUCT_STATUS_BLOCKED',
-        label: 'Estado do produto bloqueado',
+        label: 'Estado do produto arquivado',
         detail: `O produto encontra-se no estado ${statusStr} e não pode ser comercializado.`,
         severity: 'BLOCKER',
       });
-      recommendations.push('Reative o produto para Rascunho/Revisão antes de solicitar publicação.');
+      recommendations.push('Produtos arquivados não podem ser republicados.');
     } else {
       satisfied.push({
         code: 'PRODUCT_STATUS_OK',

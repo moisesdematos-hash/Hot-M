@@ -107,6 +107,9 @@ export default function CreatorProductsPage() {
       router.refresh();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erro ao publicar produto');
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     } finally {
       setBusyActionId(null);
     }

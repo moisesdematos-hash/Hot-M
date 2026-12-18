@@ -16,7 +16,7 @@ export const createOfferSchema = z.object({
   prices: z.array(
     z.object({
       currency: currencySchema,
-      amountMinor: z.number().int().positive('Preço deve ser positivo em minor units'),
+      amountMinor: z.number().int().min(0, 'Preço deve ser maior ou igual a 0 em minor units'),
     })
   ).min(1, 'Ao menos um preço por moeda deve ser informado'),
 });
