@@ -7,8 +7,8 @@ import { RemarketingService } from '@/modules/marketing/remarketing-service';
 async function handleWorker(request: Request) {
   try {
     const authHeader = request.headers.get('authorization');
-    const cronSecret = process.env.CRON_SECRET || 'hot-m-cron-secret-local';
-    const isCronAuthorized = authHeader === `Bearer ${cronSecret}`;
+    const cronSecret = process.env.CRON_SECRET?.trim() || '';
+    const isCronAuthorized = Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`);
 
     const supabase = await createServerSupabaseClient();
 
@@ -21,13 +21,8 @@ async function handleWorker(request: Request) {
         return NextResponse.json({ error: 'Não autorizado' }, { status: 401 });
       }
 
-      const { data: profile } = await supabase
-        .from('user_profiles')
-        .select('role')
-        .eq('id', session.id)
-        .maybeSingle();
-
-      if (!profile || (profile.role !== 'ADMIN' && profile.role !== 'SUPER_ADMIN')) {
+      const isAdmin = session.roles.some((r) => r === 'ADMIN' || r === 'SUPER_ADMIN');
+      if (!isAdmin) {
         return NextResponse.json(
           { error: 'FORBIDDEN: Apenas administradores ou scheduler autorizado podem executar o outbox worker' },
           { status: 403 }

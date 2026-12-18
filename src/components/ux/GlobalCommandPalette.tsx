@@ -42,6 +42,7 @@ export function GlobalCommandPalette() {
   const [query, setQuery] = useState('');
   const [productCommands, setProductCommands] = useState<CommandItem[]>([]);
   const [loadedProducts, setLoadedProducts] = useState(false);
+  const [canViewAdmin, setCanViewAdmin] = useState(false);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -65,7 +66,16 @@ export function GlobalCommandPalette() {
   useEffect(() => {
     if (!open || loadedProducts) return;
     setLoadedProducts(true);
-    fetch('/api/v1/products')
+    fetch('/api/v1/auth/session')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const roles: string[] = Array.isArray(data?.user?.roles) ? data.user.roles : [];
+        setCanViewAdmin(
+          roles.some((r) => r === 'ADMIN' || r === 'SUPER_ADMIN' || r === 'FINANCE')
+        );
+      })
+      .catch(() => {});
+    fetch('/api/v1/products?mine=1')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.products && Array.isArray(data.products)) {
@@ -85,7 +95,10 @@ export function GlobalCommandPalette() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const all = [...STATIC_COMMANDS, ...productCommands];
+    const visibleStatic = canViewAdmin
+      ? STATIC_COMMANDS
+      : STATIC_COMMANDS.filter((item) => item.category !== 'Admin');
+    const all = [...visibleStatic, ...productCommands];
     if (!q) return all.slice(0, 14);
     return all
       .filter(
@@ -96,7 +109,7 @@ export function GlobalCommandPalette() {
           item.category.toLowerCase().includes(q)
       )
       .slice(0, 14);
-  }, [query, productCommands]);
+  }, [query, productCommands, canViewAdmin]);
 
   if (!open) return null;
 

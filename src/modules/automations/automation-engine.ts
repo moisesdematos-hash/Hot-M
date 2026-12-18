@@ -1045,7 +1045,10 @@ export class AutomationEngine {
     }
   }
 
-  async runAllEnabled(creatorId: string): Promise<AutomationRunResult[]> {
+  async runAllEnabled(
+    creatorId: string,
+    options?: { isAdmin?: boolean }
+  ): Promise<AutomationRunResult[]> {
     const rules = await this.getRules(creatorId);
     const results: AutomationRunResult[] = [];
 
@@ -1058,7 +1061,9 @@ export class AutomationEngine {
     if (rules.affiliate_tiers_enabled) results.push(await this.syncAffiliateTiers(creatorId));
     if (rules.lms_auto_certificate_enabled) results.push(await this.runLmsProgressAutomations(creatorId));
     if (rules.anti_abuse_radar_enabled) results.push(await this.runQualityAndAbuseRadar(creatorId));
-    if (rules.ads_auto_manage_enabled) results.push(await this.syncAdsCampaigns(creatorId));
+    if (options?.isAdmin && rules.ads_auto_manage_enabled) {
+      results.push(await this.syncAdsCampaigns(creatorId));
+    }
 
     return results;
   }

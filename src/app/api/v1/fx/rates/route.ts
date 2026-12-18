@@ -35,6 +35,16 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: 'Não autenticado' }, { status: 401 });
     }
 
+    const isAdminOrFinance = session.roles.some(
+      (r) => r === 'ADMIN' || r === 'SUPER_ADMIN' || r === 'FINANCE'
+    );
+    if (!isAdminOrFinance) {
+      return NextResponse.json(
+        { error: 'Acesso negado: apenas Administradores ou Finanças podem alterar taxas de câmbio.' },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json();
     const { from, to, rate } = body;
 

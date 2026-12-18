@@ -148,14 +148,23 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: true, flashDeal: deal }, { status: 201 });
     }
 
+    const isAdmin = session.roles.some((r) => r === 'ADMIN' || r === 'SUPER_ADMIN');
+
     if (body.action === 'RUN_ALL') {
-      const results = await engine.runAllEnabled(session.id);
+      const results = await engine.runAllEnabled(session.id, { isAdmin });
       return NextResponse.json({ success: true, results });
     }
 
     const key = String(body.automationKey || '') as AutomationKey;
     if (!VALID_KEYS.has(key)) {
       return NextResponse.json({ error: 'automationKey inválido.' }, { status: 400 });
+    }
+
+    if (key === 'ADS_AUTO_MANAGE' && !isAdmin) {
+      return NextResponse.json(
+        { error: 'Acesso negado: a gestão global de campanhas HOT-M Ads é exclusiva para Administradores.' },
+        { status: 403 }
+      );
     }
 
     const result = await engine.runOne(session.id, key, {
