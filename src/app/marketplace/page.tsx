@@ -365,6 +365,7 @@ export default function HotplaceMarketplacePage() {
                 className="flex-1 sm:flex-none bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2 font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-orange-500"
               >
                 <option value="ALL">Todos os Formatos</option>
+                <option value="NEW">🆕 Novos Lançamentos (7 dias)</option>
                 <option value="BUNDLE">📦 Combos / Pacotes</option>
                 <option value="FREE">🎁 Grátis (0 Kz)</option>
                 <option value="AI_AGENT">🤖 Agentes IA &amp; Skills</option>

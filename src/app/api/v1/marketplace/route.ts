@@ -20,6 +20,7 @@ export interface MarketplaceProduct {
   isFree?: boolean;
   isTemplate?: boolean;
   isAiAgent?: boolean;
+  isNewLaunch?: boolean;
   coverImageUrl: string;
   creatorName: string;
   creatorAvatar?: string;
@@ -398,9 +399,11 @@ export async function GET(request: Request) {
           if (p.description && p.description.length >= 60) blueprint += 20;
           if (activeOffer) blueprint += 20;
 
-          // Boost automático de lançamento para produtos publicados nas últimas 72h (evita ficarem enterrados na página 2/3)
+          // Boost automático de lançamento para produtos novos (72h = +45°, 4-7 dias = +25°)
           const ageMs = p.created_at ? Date.now() - new Date(p.created_at).getTime() : Number.POSITIVE_INFINITY;
-          const isFreshLaunch = Number.isFinite(ageMs) && ageMs >= 0 && ageMs <= 72 * 60 * 60 * 1000;
+          const isFresh72h = Number.isFinite(ageMs) && ageMs >= 0 && ageMs <= 72 * 60 * 60 * 1000;
+          const isNewLaunch = Number.isFinite(ageMs) && ageMs >= 0 && ageMs <= 7 * 24 * 60 * 60 * 1000;
+          const launchBoost = isFresh72h ? 45 : isNewLaunch ? 25 : 0;
 
           // Hotmart-style Temperature (0° to 150°)
           const computedTemp = Math.min(
@@ -412,7 +415,7 @@ export async function GET(request: Request) {
                 Math.round(avgRating * 4) +
                 (aff ? 10 : 0) +
                 (isSponsored ? 30 : 0) +
-                (isFreshLaunch ? 45 : 0)
+                launchBoost
             )
           );
 
@@ -445,6 +448,7 @@ export async function GET(request: Request) {
             isFree,
             isTemplate,
             isAiAgent,
+            isNewLaunch,
             coverImageUrl: p.cover_image_url || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800&auto=format&fit=crop&q=80',
             creatorName: profile?.full_name || 'Produtor HOT-M',
             temperature: computedTemp,
@@ -468,7 +472,11 @@ export async function GET(request: Request) {
               : isTemplate
               ? '🧩 TEMPLATE PRONTO'
               : isSaas
-              ? '🚀 SAAS ASSINATURA'
+              ? isNewLaunch
+                ? '🆕 NOVO SAAS'
+                : '🚀 SAAS ASSINATURA'
+              : isNewLaunch
+              ? '🆕 NOVO LANÇAMENTO'
               : salesCount >= 5
               ? `🔥 MAIS QUENTE (${computedTemp}°)`
               : '✨ OFICIAL HOT-M',
@@ -529,6 +537,8 @@ export async function GET(request: Request) {
         allProducts = allProducts.filter((p) => Boolean(p.isTemplate));
       } else if (productType === 'AI_AGENT') {
         allProducts = allProducts.filter((p) => Boolean(p.isAiAgent));
+      } else if (productType === 'NEW') {
+        allProducts = allProducts.filter((p) => Boolean(p.isNewLaunch));
       } else {
         allProducts = allProducts.filter((p) => p.productType === productType);
       }

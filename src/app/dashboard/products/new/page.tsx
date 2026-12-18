@@ -16,8 +16,41 @@ export default function NewProductPage() {
   const [coverImageUrl, setCoverImageUrl] = useState('');
   const [assetFileUrl, setAssetFileUrl] = useState('');
   const [priceAoa, setPriceAoa] = useState('');
+  const [enableAutoAffiliate, setEnableAutoAffiliate] = useState(true);
+  const [isImprovingCopy, setIsImprovingCopy] = useState(false);
+  const [aiNotice, setAiNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+
+  const handleImproveCopyWithAi = async () => {
+    if (!title.trim()) {
+      setError('Escreva primeiro o nome do produto para a IA melhorar o título e a descrição.');
+      return;
+    }
+    setIsImprovingCopy(true);
+    setError(null);
+    setAiNotice(null);
+    try {
+      const res = await fetch('/api/v1/ai-studio/improve-copy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: title.trim(),
+          description: description.trim(),
+          productType,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Não foi possível melhorar a copy agora.');
+      if (data.title) setTitle(data.title);
+      if (data.description) setDescription(data.description);
+      setAiNotice('✨ Copy optimizada pela IA gratuitamente! Agora pode publicar com boost de lançamento.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao melhorar copy com IA.');
+    } finally {
+      setIsImprovingCopy(false);
+    }
+  };
 
   const createProduct = async (action: 'DRAFT' | 'AI_STUDIO' | 'PUBLISH') => {
     setError(null);
@@ -79,6 +112,24 @@ export default function NewProductPage() {
               'Produto guardado como Rascunho (DRAFT). Complete os requisitos (preço e ficheiro/aulas) em Meus Produtos para publicar.'
           );
         }
+
+        // Benefício de lançamento: activar Programa de Afiliados (30%) automaticamente se seleccionado
+        if (enableAutoAffiliate) {
+          try {
+            await fetch('/api/v1/affiliates/programs', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                productId: createdId,
+                commissionPercentage: 30,
+                isActive: true,
+              }),
+            });
+          } catch {
+            // Não bloquear a publicação se afiliados falharem
+          }
+        }
+
         router.push('/dashboard/products');
         router.refresh();
         return;
@@ -120,9 +171,27 @@ export default function NewProductPage() {
         </p>
       </div>
 
+      {/* Pacote de Benefícios Automáticos para Produtos Novos */}
+      <div className="p-4 rounded-2xl border border-emerald-200 dark:border-emerald-900/60 bg-gradient-to-r from-emerald-50/80 via-orange-50/50 to-amber-50/70 dark:from-emerald-950/30 dark:via-slate-900 dark:to-amber-950/20 space-y-2.5">
+        <div className="text-xs font-black text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">
+          🎁 Benefícios Automáticos de Lançamento HOT-M (Grátis para Produtos Novos)
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+          <div>🚀 <strong>Boost 7 Dias no Hotplace:</strong> +45° nas primeiras 72h e +25° até ao 7.º dia.</div>
+          <div>🆕 <strong>Selo &ldquo;Novo Lançamento&rdquo;:</strong> destaque visual na vitrine e no filtro Novos.</div>
+          <div>✨ <strong>Copy IA Grátis:</strong> melhore título e descrição em 1 clique abaixo.</div>
+          <div>🤝 <strong>Afiliados 1-Clique:</strong> centenas de vendedores podem divulgar o seu produto já hoje.</div>
+        </div>
+      </div>
+
       {error && (
         <div className="p-4 rounded-lg bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 text-sm border border-red-200 dark:border-red-900">
           {error}
+        </div>
+      )}
+      {aiNotice && (
+        <div className="p-3.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 text-xs font-bold border border-indigo-200 dark:border-indigo-900">
+          {aiNotice}
         </div>
       )}
 
@@ -162,9 +231,19 @@ export default function NewProductPage() {
         </div>
 
         <div>
-          <label className="block text-sm font-medium mb-1" htmlFor="description">
-            Descrição do Produto
-          </label>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <label className="block text-sm font-medium" htmlFor="description">
+              Descrição do Produto
+            </label>
+            <button
+              type="button"
+              disabled={isImprovingCopy || !title.trim()}
+              onClick={() => void handleImproveCopyWithAi()}
+              className="px-3 py-1 rounded-lg bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-[11px] font-black shadow-xs disabled:opacity-50 transition"
+            >
+              {isImprovingCopy ? '✨ A melhorar...' : '✨ Melhorar Título & Descrição com IA'}
+            </button>
+          </div>
           <textarea
             id="description"
             rows={4}
@@ -257,6 +336,23 @@ export default function NewProductPage() {
           />
           {priceAoa.trim() !== '' && <NetProfitCalculator priceAoa={Number(priceAoa) || 0} />}
         </div>
+
+        <label className="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 cursor-pointer text-xs">
+          <input
+            type="checkbox"
+            checked={enableAutoAffiliate}
+            onChange={(e) => setEnableAutoAffiliate(e.target.checked)}
+            className="mt-0.5 rounded accent-orange-600"
+          />
+          <span>
+            <strong className="text-slate-900 dark:text-white">
+              🤝 Activar Programa de Afiliados (30% comissão) automaticamente ao publicar
+            </strong>
+            <span className="block text-[11px] text-slate-500 mt-0.5">
+              Coloca o seu produto no Mercado de Afiliação para acelerar as primeiras vendas. Pode alterar a percentagem depois.
+            </span>
+          </span>
+        </label>
 
         <div className="pt-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
           <button
