@@ -23,6 +23,9 @@ export const WhiteboardStyleIdEnum = z.enum([
 export type WhiteboardStyleId = z.infer<typeof WhiteboardStyleIdEnum>;
 
 export const HandStyleEnum = z.enum([
+  'REALISTIC_HAND',
+  'AI_HOLOGRAM_LASER',
+  'GOLD_QUILL',
   'CLASSIC_HAND',
   'ILLUSTRATED_HAND',
   'TECH_PEN',

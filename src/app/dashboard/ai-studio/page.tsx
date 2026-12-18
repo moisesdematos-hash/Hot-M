@@ -107,7 +107,7 @@ function AiStudioHubContent() {
     }
   };
 
-  async function handlePublishLinkedProduct(productId: string, projectTitleLabel: string) {
+  async function handlePublishLinkedProduct(productId: string, projectTitleLabel: string, projectId?: string) {
     setPublishingProductId(productId);
     setError(null);
     setFeedback(null);
@@ -119,10 +119,23 @@ function AiStudioHubContent() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (res.status === 404 && projectId) {
+          // Produto comercial vinculado foi eliminado — recria automaticamente o produto comercial para o utilizador editar/publicar
+          const promoRes = await fetch(`/api/v1/ai-studio/projects/${projectId}/promote-to-product`, {
+            method: 'POST',
+          });
+          const promoData = await promoRes.json().catch(() => ({}));
+          if (promoRes.ok && promoData.product?.id) {
+            setFeedback(`✨ Produto comercial recriado para "${projectTitleLabel}"! A abrir Edição para definir o preço e publicar...`);
+            router.push(`/dashboard/products/${promoData.product.id}/edit`);
+            return;
+          }
+        }
         throw new Error(data.error || 'Não foi possível publicar o produto. Verifique preço e entregável.');
       }
-      setFeedback(`🚀 "${projectTitleLabel}" publicado com sucesso no Hotplace!`);
-      await loadData();
+      setFeedback(`🚀 "${projectTitleLabel}" publicado com sucesso! A abrir no Hotplace...`);
+      router.push('/marketplace');
+      router.refresh();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erro ao publicar produto.');
     } finally {
@@ -468,7 +481,7 @@ function AiStudioHubContent() {
                         <button
                           type="button"
                           disabled={publishingProductId === proj.productId}
-                          onClick={() => void handlePublishLinkedProduct(proj.productId!, proj.title)}
+                          onClick={() => void handlePublishLinkedProduct(proj.productId!, proj.title, proj.id)}
                           className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition disabled:opacity-50"
                         >
                           {publishingProductId === proj.productId ? 'A publicar...' : '🚀 Publicar'}
@@ -546,7 +559,7 @@ function AiStudioHubContent() {
                         <button
                           type="button"
                           disabled={publishingProductId === proj.productId}
-                          onClick={() => void handlePublishLinkedProduct(proj.productId!, proj.title)}
+                          onClick={() => void handlePublishLinkedProduct(proj.productId!, proj.title, proj.id)}
                           className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition disabled:opacity-50"
                         >
                           {publishingProductId === proj.productId ? 'A publicar...' : '🚀 Publicar'}

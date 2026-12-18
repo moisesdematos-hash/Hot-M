@@ -1743,6 +1743,9 @@ export default function WhiteboardStudio2Workspace({
                   }
                   className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-bold"
                 >
+                  <option value="REALISTIC_HAND">✋ Mão Realista 3D (Fotográfica)</option>
+                  <option value="AI_HOLOGRAM_LASER">⚡ Feixe Laser Holográfico IA (Faíscas)</option>
+                  <option value="GOLD_QUILL">🖋️ Pena Caligráfica Dourada 24K</option>
                   <option value="CLASSIC_HAND">Mão Clássica com Marcador</option>
                   <option value="ILLUSTRATED_HAND">Mão Ilustrada</option>
                   <option value="TECH_PEN">Caneta Técnica</option>

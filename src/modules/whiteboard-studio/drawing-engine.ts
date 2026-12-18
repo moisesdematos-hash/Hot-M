@@ -132,6 +132,245 @@ export function drawVirtualHand(
   const clampedTilt = Math.max(-0.28, Math.min(0.28, pose.angle * 0.16));
   ctx.rotate(clampedTilt);
 
+  if (handStyle === 'AI_HOLOGRAM_LASER') {
+    // ⚡ Opção Futurista Exclusiva HOT-M: Feixe Holográfico / Laser IA com Faíscas em Tempo Real
+    const pulse = 0.85 + 0.15 * Math.sin(Date.now() * 0.02);
+
+    // Halo de energia no ponto exacto do traço (0,0)
+    const tipGlow = ctx.createRadialGradient(0, 0, 1, 0, 0, 26 * pulse);
+    tipGlow.addColorStop(0, 'rgba(255, 255, 255, 0.98)');
+    tipGlow.addColorStop(0.28, 'rgba(56, 189, 248, 0.85)');
+    tipGlow.addColorStop(0.65, 'rgba(249, 115, 22, 0.35)');
+    tipGlow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = tipGlow;
+    ctx.beginPath();
+    ctx.arc(0, 0, 26 * pulse, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Faíscas cinéticas a saltar da ponta do traço
+    if (pose.isDrawing) {
+      const t = Date.now() * 0.015;
+      for (let i = 0; i < 6; i += 1) {
+        const a = t + (i * Math.PI * 2) / 6;
+        const dist = 7 + ((i * 5 + Math.floor(t * 6)) % 15);
+        const sx = Math.cos(a) * dist;
+        const sy = Math.sin(a) * dist;
+        ctx.fillStyle = i % 2 === 0 ? '#38bdf8' : '#fb923c';
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // Feixe de plasma + emissor holográfico flutuante
+    ctx.rotate(-0.68);
+    const beamGrad = ctx.createLinearGradient(0, 0, 72, 0);
+    beamGrad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+    beamGrad.addColorStop(0.35, 'rgba(56, 189, 248, 0.8)');
+    beamGrad.addColorStop(1, 'rgba(99, 102, 241, 0.15)');
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(72, -10);
+    ctx.lineTo(72, 10);
+    ctx.closePath();
+    ctx.fill();
+
+    // Corpo do emissor holográfico metálico
+    const bodyGrad = ctx.createLinearGradient(68, -14, 154, 14);
+    bodyGrad.addColorStop(0, '#0f172a');
+    bodyGrad.addColorStop(0.5, '#1e293b');
+    bodyGrad.addColorStop(1, '#020617');
+    ctx.fillStyle = bodyGrad;
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(68, -12, 86, 24, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    // Anel luminoso IA
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(76, -10, 6, 20);
+    ctx.fillStyle = '#f97316';
+    ctx.fillRect(132, -8, 10, 16);
+
+    ctx.restore();
+    return;
+  }
+
+  if (handStyle === 'GOLD_QUILL') {
+    // 🖋️ Pena Caligráfica Dourada 24K (Tinta Real)
+    ctx.rotate(-0.66);
+    // Sombra suave da pena
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.14)';
+    ctx.beginPath();
+    ctx.ellipse(76, 18, 62, 10, 0.08, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Bico metálico dourado (ponta exacta em 0,0)
+    const nibGrad = ctx.createLinearGradient(0, -8, 34, 8);
+    nibGrad.addColorStop(0, '#fef08a');
+    nibGrad.addColorStop(0.45, '#d97706');
+    nibGrad.addColorStop(1, '#78350f');
+    ctx.fillStyle = nibGrad;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(26, -7);
+    ctx.lineTo(32, 0);
+    ctx.lineTo(26, 7);
+    ctx.closePath();
+    ctx.fill();
+
+    // Fenda do bico + gota de tinta
+    ctx.strokeStyle = markerColor;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(2, 0);
+    ctx.lineTo(18, 0);
+    ctx.stroke();
+
+    // Corpo luxuoso em ébano & ouro
+    const barrelGrad = ctx.createLinearGradient(30, -10, 155, 10);
+    barrelGrad.addColorStop(0, '#1c1917');
+    barrelGrad.addColorStop(0.5, '#44403c');
+    barrelGrad.addColorStop(1, '#0c0a09');
+    ctx.fillStyle = barrelGrad;
+    ctx.beginPath();
+    ctx.roundRect(30, -9, 128, 18, 9);
+    ctx.fill();
+
+    // Friso dourado
+    ctx.fillStyle = '#f59e0b';
+    ctx.fillRect(36, -9, 8, 18);
+    ctx.fillRect(130, -9, 10, 18);
+
+    ctx.restore();
+    return;
+  }
+
+  if (handStyle === 'REALISTIC_HAND') {
+    // ✋ Mão Realista 3D (Sombreado anatómico fotográfico, unhas, sombra de contacto e marcador ergonómico)
+    // Sombra realista suave sobre o quadro branco
+    const shadowGrad = ctx.createRadialGradient(64, 52, 8, 64, 52, 76);
+    shadowGrad.addColorStop(0, 'rgba(15, 23, 42, 0.22)');
+    shadowGrad.addColorStop(0.65, 'rgba(15, 23, 42, 0.08)');
+    shadowGrad.addColorStop(1, 'rgba(15, 23, 42, 0)');
+    ctx.fillStyle = shadowGrad;
+    ctx.beginPath();
+    ctx.ellipse(66, 54, 72, 28, 0.22, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Marcador ergonómico profissional com reflexo especular (ponta exacta em 0,0)
+    ctx.save();
+    ctx.rotate(-0.56);
+    ctx.fillStyle = markerColor;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(15, -5.5);
+    ctx.lineTo(15, 5.5);
+    ctx.closePath();
+    ctx.fill();
+
+    const markerGrad = ctx.createLinearGradient(15, -10, 15, 10);
+    markerGrad.addColorStop(0, '#334155');
+    markerGrad.addColorStop(0.3, '#0f172a');
+    markerGrad.addColorStop(0.7, '#1e293b');
+    markerGrad.addColorStop(1, '#020617');
+    ctx.fillStyle = markerGrad;
+    ctx.beginPath();
+    ctx.roundRect(15, -8.5, 132, 17, 5);
+    ctx.fill();
+
+    // Reflexo branco no marcador + tampa colorida
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillRect(22, -6, 92, 2.8);
+    ctx.fillStyle = markerColor;
+    ctx.beginPath();
+    ctx.roundRect(118, -8.5, 29, 17, 4);
+    ctx.fill();
+    ctx.restore();
+
+    // Palma e dorso da mão com gradiente realista de pele natural
+    const palmGrad = ctx.createRadialGradient(78, 22, 10, 88, 52, 92);
+    palmGrad.addColorStop(0, '#c6865c');
+    palmGrad.addColorStop(0.48, '#a66742');
+    palmGrad.addColorStop(0.85, '#7c482b');
+    palmGrad.addColorStop(1, '#5e341e');
+    ctx.fillStyle = palmGrad;
+    ctx.beginPath();
+    ctx.moveTo(30, 8);
+    ctx.bezierCurveTo(68, -16, 118, -2, 140, 26);
+    ctx.lineTo(182, 92);
+    ctx.lineTo(106, 128);
+    ctx.bezierCurveTo(60, 104, 34, 72, 24, 42);
+    ctx.closePath();
+    ctx.fill();
+
+    // Dedos médio e anelar dobrados sob o marcador (com volume 3D)
+    const lowerFingerGrad = ctx.createLinearGradient(36, 30, 84, 58);
+    lowerFingerGrad.addColorStop(0, '#9c5f3b');
+    lowerFingerGrad.addColorStop(1, '#6b3c22');
+    ctx.fillStyle = lowerFingerGrad;
+    ctx.beginPath();
+    ctx.roundRect(38, 34, 48, 18, 9);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.roundRect(46, 50, 42, 16, 8);
+    ctx.fill();
+
+    // Polegar a segurar o marcador com luz natural
+    const thumbGrad = ctx.createLinearGradient(18, 12, 68, 34);
+    thumbGrad.addColorStop(0, '#c98b62');
+    thumbGrad.addColorStop(0.6, '#9f613d');
+    thumbGrad.addColorStop(1, '#734125');
+    ctx.fillStyle = thumbGrad;
+    ctx.beginPath();
+    ctx.roundRect(18, 14, 52, 20, 10);
+    ctx.fill();
+
+    // Dedo indicador em primeiro plano com curva anatómica e unha subtil
+    const indexGrad = ctx.createLinearGradient(12, -10, 74, 14);
+    indexGrad.addColorStop(0, '#d2966e');
+    indexGrad.addColorStop(0.55, '#ad6e48');
+    indexGrad.addColorStop(1, '#7e492b');
+    ctx.fillStyle = indexGrad;
+    ctx.beginPath();
+    ctx.roundRect(13, -9, 60, 20, 10);
+    ctx.fill();
+
+    // Unha realista subtil no indicador
+    ctx.fillStyle = 'rgba(245, 224, 210, 0.55)';
+    ctx.beginPath();
+    ctx.roundRect(15, -6, 12, 11, 4);
+    ctx.fill();
+
+    // Punho de camisa branca + blazer escuro executivo
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(116, 76);
+    ctx.lineTo(176, 52);
+    ctx.lineTo(186, 70);
+    ctx.lineTo(124, 96);
+    ctx.closePath();
+    ctx.fill();
+
+    const sleeveGrad = ctx.createLinearGradient(124, 72, 214, 144);
+    sleeveGrad.addColorStop(0, '#1e293b');
+    sleeveGrad.addColorStop(1, '#0f172a');
+    ctx.fillStyle = sleeveGrad;
+    ctx.beginPath();
+    ctx.moveTo(124, 90);
+    ctx.lineTo(184, 64);
+    ctx.lineTo(220, 126);
+    ctx.lineTo(140, 158);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.restore();
+    return;
+  }
+
   if (handStyle === 'TECH_PEN') {
     // Sleek drafting technical pen
     ctx.rotate(-0.62);
