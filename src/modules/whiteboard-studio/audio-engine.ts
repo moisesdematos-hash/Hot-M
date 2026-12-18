@@ -7,6 +7,7 @@ import type {
 } from './types';
 import { syncProjectTimeline } from './adapter';
 import { autoSyncSceneElementsTiming } from './editor-operations';
+import { prepareTextForNaturalSpeech } from './speech-sanitizer';
 
 /**
  * WHITEBOARD STUDIO 2.0 — FASE 5
@@ -649,7 +650,10 @@ export class WhiteboardLiveAudioEngine {
     if (!scene.narration.trim()) return;
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
 
-    const u = new SpeechSynthesisUtterance(scene.narration);
+    const cleanNarration = prepareTextForNaturalSpeech(scene.narration, 2400);
+    if (!cleanNarration) return;
+
+    const u = new SpeechSynthesisUtterance(cleanNarration);
     const voices = window.speechSynthesis.getVoices();
     const matched = resolveVoiceForLocale(
       voices.map((v) => ({ name: v.name, lang: v.lang, localService: v.localService })),

@@ -6,6 +6,7 @@ import {
   NEURAL_VOICE_PRESETS,
   savePreferredHotmVoiceId,
 } from '@/modules/whiteboard-studio/audio-engine';
+import { prepareTextForNaturalSpeech } from '@/modules/whiteboard-studio/speech-sanitizer';
 
 const LUSOPHONE_VOICES = NEURAL_VOICE_PRESETS.filter(
   (v) => v.group === 'ANGOLA' || v.group === 'PORTUGAL' || v.group === 'BRASIL'
@@ -82,12 +83,18 @@ export default function LessonInteractivePlayer({
     setIsLoadingAudio(true);
 
     try {
-      // 1. Voz Neural HD de Estúdio (Angola / Portugal / Brasil — 24kHz 96kbps MP3)
+      // 1. Voz Neural HD de Estúdio (Angola / Portugal / Brasil — texto limpo sem símbolos nem palavras cortadas)
+      const cleanText = prepareTextForNaturalSpeech(rawText, 2400);
+      if (!cleanText) {
+        setIsLoadingAudio(false);
+        return;
+      }
+
       const res = await fetch('/api/v1/ai-studio/whiteboard/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          text: rawText.slice(0, 2400),
+          text: cleanText,
           locale: preset.locale,
           neuralVoiceId: preset.id,
           rate: speechRate,
@@ -111,7 +118,9 @@ export default function LessonInteractivePlayer({
 
     setIsLoadingAudio(false);
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    const utterance = new SpeechSynthesisUtterance(rawText);
+    const cleanFallbackText = prepareTextForNaturalSpeech(rawText, 2400);
+    if (!cleanFallbackText) return;
+    const utterance = new SpeechSynthesisUtterance(cleanFallbackText);
     utterance.lang = preset.locale === 'pt-BR' ? 'pt-BR' : 'pt-PT';
     utterance.rate = speechRate;
     utterance.onend = () => setIsSpeaking(false);

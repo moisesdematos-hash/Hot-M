@@ -4,6 +4,7 @@ import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
 import { AuthService } from '@/modules/auth/auth-service';
 import { VoiceLocaleEnum, type VoiceLocale } from '@/modules/whiteboard-studio/types';
+import { prepareTextForNaturalSpeech } from '@/modules/whiteboard-studio/speech-sanitizer';
 
 export const runtime = 'nodejs';
 
@@ -73,6 +74,11 @@ export async function POST(req: NextRequest) {
     }
 
     const { text, locale, neuralVoiceId, rate, pitch } = parsed.data;
+    const cleanSpeechText = prepareTextForNaturalSpeech(text, 2450);
+    if (!cleanSpeechText || cleanSpeechText.length < 2) {
+      return NextResponse.json({ error: 'Texto vazio após limpeza de símbolos.' }, { status: 400 });
+    }
+
     const presetConfig = neuralVoiceId ? PRESET_TO_NEURAL_VOICE[neuralVoiceId] : undefined;
     const chosenVoice = presetConfig?.voice || DEFAULT_NEURAL_VOICE_BY_LOCALE[locale];
     const effectiveRate = Math.min(1.4, Math.max(0.7, rate + (presetConfig?.rateOffset || 0)));
@@ -85,7 +91,7 @@ export async function POST(req: NextRequest) {
 
     try {
       await tts.setMetadata(chosenVoice, OUTPUT_FORMAT.AUDIO_24KHZ_96KBITRATE_MONO_MP3);
-      const { audioStream } = tts.toStream(text.trim(), {
+      const { audioStream } = tts.toStream(cleanSpeechText, {
         rate: formatRatePercent(effectiveRate),
         pitch: formatPitchHz(effectivePitch),
       });
