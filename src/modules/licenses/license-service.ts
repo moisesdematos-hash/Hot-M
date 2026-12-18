@@ -127,7 +127,7 @@ export class LicenseService {
     }
 
     const { data: buyer } = await this.client
-      .from('users')
+      .from('user_profiles')
       .select('email')
       .eq('id', params.buyerId)
       .maybeSingle();
@@ -195,7 +195,7 @@ export class LicenseService {
 
     if (cleanEmail) {
       const { data: userRow } = await this.client
-        .from('users')
+        .from('user_profiles')
         .select('id')
         .eq('email', cleanEmail)
         .maybeSingle();
