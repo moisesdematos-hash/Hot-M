@@ -21,11 +21,21 @@ export async function GET(request: Request) {
     }
 
     const adminDb = getAdminOrFallbackClient(supabase);
-    const { data: offers, error } = await adminDb
+    let { data: offers, error } = await adminDb
       .from('offers')
       .select('id, name, is_default, is_active, created_at, prices(id, currency, amount_minor, is_active)')
       .eq('product_id', productId)
       .order('created_at', { ascending: false });
+
+    if (error) {
+      const fallbackRes = await supabase
+        .from('offers')
+        .select('id, name, is_default, is_active, created_at, prices(id, currency, amount_minor, is_active)')
+        .eq('product_id', productId)
+        .order('created_at', { ascending: false });
+      offers = fallbackRes.data;
+      error = fallbackRes.error;
+    }
 
     if (error) {
       return NextResponse.json({ error: 'Erro ao listar ofertas' }, { status: 500 });
@@ -61,16 +71,39 @@ export async function POST(request: Request) {
     const { productId, name, isDefault, prices } = parsed.data;
 
     const adminDb = getAdminOrFallbackClient(supabase);
+    let db = adminDb;
 
-    // Verificar se o produto pertence ao criador (ou se é ADMIN)
-    const { data: product, error: prodError } = await adminDb
+    // Verificar se o produto pertence ao criador (ou se é ADMIN), com fallback seguro para o cliente autenticado
+    // caso SUPABASE_SERVICE_ROLE_KEY na Vercel esteja inválido ou desactualizado.
+    let { data: product, error: prodError } = await db
       .from('products')
       .select('creator_id')
       .eq('id', productId)
       .maybeSingle();
 
     if (prodError || !product) {
-      return NextResponse.json({ error: 'Produto não encontrado' }, { status: 404 });
+      const userCheck = await supabase
+        .from('products')
+        .select('creator_id')
+        .eq('id', productId)
+        .maybeSingle();
+
+      if (!userCheck.error && userCheck.data) {
+        product = userCheck.data;
+        prodError = null;
+        db = supabase;
+      }
+    }
+
+    if (prodError || !product) {
+      return NextResponse.json(
+        {
+          error: prodError
+            ? `Produto não encontrado (${prodError.message})`
+            : 'Produto não encontrado',
+        },
+        { status: 404 }
+      );
     }
 
     if (
@@ -81,8 +114,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Acesso negado para este produto' }, { status: 403 });
     }
 
-    // Criar oferta (via adminDb após validação estrita de autoria acima, evitando bloqueio RLS em offers/prices)
-    const { data: offer, error: offerError } = await adminDb
+    // Criar oferta usando o cliente validado (adminDb ou cliente autenticado com RLS de criador)
+    const { data: offer, error: offerError } = await db
       .from('offers')
       .insert({
         product_id: productId,
@@ -108,7 +141,7 @@ export async function POST(request: Request) {
       is_active: true,
     }));
 
-    const { error: priceError } = await adminDb.from('prices').insert(priceRecords);
+    const { error: priceError } = await db.from('prices').insert(priceRecords);
 
     if (priceError) {
       return NextResponse.json(

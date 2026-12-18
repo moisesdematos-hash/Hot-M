@@ -31,14 +31,24 @@ export async function POST(
       );
     }
 
-    const adminDb = getAdminOrFallbackClient(supabase);
-    const productService = new ProductService(adminDb);
+    const candidateAdminDb = getAdminOrFallbackClient(supabase);
+    let db = candidateAdminDb;
+    const probe = await candidateAdminDb
+      .from('products')
+      .select('id')
+      .eq('id', id)
+      .maybeSingle();
+    if (probe.error || !probe.data) {
+      db = supabase;
+    }
+
+    const productService = new ProductService(db);
     const requestId = crypto.randomUUID();
 
     let updated;
     if (parsed.data.status === 'PUBLISHED') {
       // Revalidação obrigatória de prontidão comercial antes da publicação no Hotplace
-      const readinessService = new CommercialReadinessService(adminDb);
+      const readinessService = new CommercialReadinessService(db);
       const readiness = await readinessService.evaluate(id, {
         userId: session.id,
         roles: session.roles,
@@ -81,16 +91,20 @@ export async function POST(
         requestId,
       });
 
-      await adminDb.from('audit_logs').insert({
-        actor_id: session.id,
-        actor_role: session.roles[0] || 'CREATOR',
-        action: 'product:published_explicit',
-        entity: 'products',
-        entity_id: id,
-        before_state: { status: previousStatus },
-        after_state: { status: 'PUBLISHED', readinessValidatedAt: readiness.validatedAt },
-        request_id: requestId,
-      });
+      try {
+        await db.from('audit_logs').insert({
+          actor_id: session.id,
+          actor_role: session.roles[0] || 'CREATOR',
+          action: 'product:published_explicit',
+          entity: 'products',
+          entity_id: id,
+          before_state: { status: previousStatus },
+          after_state: { status: 'PUBLISHED', readinessValidatedAt: readiness.validatedAt },
+          request_id: requestId,
+        });
+      } catch {
+        // Non-blocking audit insert if fallback user client lacks audit_logs insert RLS
+      }
     } else {
       updated = await productService.transitionStatus({
         actorId: session.id,

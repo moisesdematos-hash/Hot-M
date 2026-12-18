@@ -13,8 +13,17 @@ export async function GET(
   try {
     const { id } = await context.params;
     const supabase = await createServerSupabaseClient();
-    const adminDb = getAdminOrFallbackClient(supabase);
-    const productService = new ProductService(adminDb);
+    const candidateAdminDb = getAdminOrFallbackClient(supabase);
+    let db = candidateAdminDb;
+    const probe = await candidateAdminDb
+      .from('products')
+      .select('id')
+      .eq('id', id)
+      .maybeSingle();
+    if (probe.error || !probe.data) {
+      db = supabase;
+    }
+    const productService = new ProductService(db);
 
     const product = await productService.getProductById(id);
     if (!product) {
@@ -52,8 +61,17 @@ export async function PUT(
       );
     }
 
-    const adminDb = getAdminOrFallbackClient(supabase);
-    const productService = new ProductService(adminDb);
+    const candidateAdminDb = getAdminOrFallbackClient(supabase);
+    let db = candidateAdminDb;
+    const probe = await candidateAdminDb
+      .from('products')
+      .select('id')
+      .eq('id', id)
+      .maybeSingle();
+    if (probe.error || !probe.data) {
+      db = supabase;
+    }
+    const productService = new ProductService(db);
     const requestId = crypto.randomUUID();
 
     const updated = await productService.updateProduct({

@@ -248,7 +248,7 @@ export async function GET(request: Request) {
     );
 
     try {
-      const { data, error } = await readDb
+      let { data, error } = await readDb
         .from('products')
         .select(`
           id,
@@ -272,6 +272,35 @@ export async function GET(request: Request) {
         `)
         .eq('status', 'PUBLISHED')
         .order('created_at', { ascending: false });
+
+      if (error || !data) {
+        const fb = await supabase
+          .from('products')
+          .select(`
+            id,
+            title,
+            slug,
+            description,
+            product_type,
+            status,
+            cover_image_url,
+            created_at,
+            creator_id,
+            offers(
+              id,
+              is_default,
+              is_active,
+              prices(amount_minor, currency)
+            ),
+            user_profiles(
+              full_name
+            )
+          `)
+          .eq('status', 'PUBLISHED')
+          .order('created_at', { ascending: false });
+        data = fb.data;
+        error = fb.error;
+      }
 
       if (!error && data) {
         const productIds = data.map((p) => p.id);

@@ -20,11 +20,21 @@ export async function GET() {
     if (productIds.length > 0) {
       try {
         const adminDb = getAdminOrFallbackClient(supabase);
-        const { data: offers } = await adminDb
+        const primaryOffers = await adminDb
           .from('offers')
           .select('id, product_id, is_active, prices(id, amount_minor, is_active)')
           .in('product_id', productIds)
           .eq('is_active', true);
+
+        let offers = primaryOffers.data;
+        if (primaryOffers.error || !offers) {
+          const fallbackOffers = await supabase
+            .from('offers')
+            .select('id, product_id, is_active, prices(id, amount_minor, is_active)')
+            .in('product_id', productIds)
+            .eq('is_active', true);
+          offers = fallbackOffers.data;
+        }
 
         for (const o of offers ?? []) {
           const priceList = (o.prices as unknown as Array<{ amount_minor?: unknown; is_active?: boolean }> | null) ?? [];
