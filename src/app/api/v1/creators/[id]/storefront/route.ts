@@ -38,11 +38,11 @@ export async function GET(
         product_type,
         cover_image_url,
         created_at,
-        product_offers (
+        offers (
           id,
           is_default,
           is_active,
-          offer_prices (currency, amount_minor, is_active)
+          prices (currency, amount_minor)
         )
       `
       )
@@ -52,13 +52,13 @@ export async function GET(
       .limit(50);
 
     const formattedProducts = (products || []).map((p: Record<string, unknown>) => {
-      const offers = (p.product_offers as Array<{
+      const offers = (p.offers as Array<{
         is_default?: boolean;
         is_active?: boolean;
-        offer_prices?: Array<{ currency: string; amount_minor: number; is_active: boolean }>;
+        prices?: Array<{ currency: string; amount_minor: number }>;
       }>) || [];
       const activeOffer = offers.find((o) => o.is_default && o.is_active) || offers.find((o) => o.is_active) || offers[0];
-      const aoaPrice = activeOffer?.offer_prices?.find((pr) => pr.currency === 'AOA' && pr.is_active);
+      const aoaPrice = activeOffer?.prices?.find((pr) => pr.currency === 'AOA');
       return {
         id: String(p.id),
         title: String(p.title || 'Produto'),

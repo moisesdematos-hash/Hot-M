@@ -60,13 +60,13 @@ export async function POST(
 
     // Clonar ofertas e preços associados (best-effort)
     const { data: sourceOffers } = await db
-      .from('product_offers')
-      .select('id, name, is_default, is_active, offer_prices (currency, amount_minor, is_active)')
+      .from('offers')
+      .select('id, name, is_default, is_active, prices (currency, amount_minor)')
       .eq('product_id', id);
 
     for (const offer of sourceOffers || []) {
       const { data: newOffer } = await db
-        .from('product_offers')
+        .from('offers')
         .insert({
           product_id: cloned.id,
           name: offer.name,
@@ -76,14 +76,13 @@ export async function POST(
         .select('id')
         .single();
 
-      const offerPrices = (offer as { offer_prices?: Array<{ currency: string; amount_minor: number; is_active: boolean }> }).offer_prices || [];
+      const offerPrices = (offer as { prices?: Array<{ currency: string; amount_minor: number }> }).prices || [];
       if (newOffer?.id && offerPrices.length > 0) {
-        await db.from('offer_prices').insert(
+        await db.from('prices').insert(
           offerPrices.map((pr) => ({
             offer_id: newOffer.id,
             currency: pr.currency,
             amount_minor: pr.amount_minor,
-            is_active: pr.is_active,
           }))
         );
       }

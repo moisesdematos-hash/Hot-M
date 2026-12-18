@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '@/core/database/supabase-server';
+import { getAdminOrFallbackClient } from '@/core/database/supabase-admin';
 import {
   MAX_FIRST_PAGE_SPONSORED_SLOTS,
   selectFairFirstPageSponsoredIds,
@@ -214,7 +215,7 @@ const PUBLIC_CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-  'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=120',
+  'Cache-Control': 'no-store, max-age=0',
 };
 
 export async function OPTIONS() {
@@ -232,10 +233,11 @@ export async function GET(request: Request) {
     const limitParam = Number(searchParams.get('limit') || 0);
 
     const supabase = await createServerSupabaseClient();
+    const readDb = getAdminOrFallbackClient(supabase);
 
     // Buscar produtos reais cadastrados no Supabase com ofertas ativas
     let dbProducts: MarketplaceProduct[] = [];
-    const sponsorshipService = new SponsorshipService(supabase);
+    const sponsorshipService = new SponsorshipService(readDb);
     const activeSponsoredTiers = await sponsorshipService
       .listActiveSponsoredProductTiers()
       .catch(() => new Map<string, { planType: string; isPermanent: boolean; priority: number }>());
@@ -245,7 +247,7 @@ export async function GET(request: Request) {
     );
 
     try {
-      const { data, error } = await supabase
+      const { data, error } = await readDb
         .from('products')
         .select(`
           id,
@@ -281,15 +283,15 @@ export async function GET(request: Request) {
           const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
           const [itemsRes, reviewsRes, affRes] = await Promise.all([
-            supabase
+            readDb
               .from('order_items')
               .select('product_id, quantity, orders!inner(status, created_at)')
               .in('product_id', productIds),
-            supabase
+            readDb
               .from('product_reviews')
               .select('product_id, rating')
               .in('product_id', productIds),
-            supabase
+            readDb
               .from('affiliate_programs')
               .select('id, product_id, commission_percentage, is_active')
               .in('product_id', productIds)
@@ -368,6 +370,7 @@ export async function GET(request: Request) {
           const isSaas =
             p.product_type === 'SAAS' ||
             p.product_type === 'WEBSITE' ||
+            p.product_type === 'SUBSCRIPTION' ||
             p.title.toLowerCase().includes('saas') ||
             p.slug.toLowerCase().includes('saas');
           const isTemplate =
@@ -395,6 +398,10 @@ export async function GET(request: Request) {
           if (p.description && p.description.length >= 60) blueprint += 20;
           if (activeOffer) blueprint += 20;
 
+          // Boost automático de lançamento para produtos publicados nas últimas 72h (evita ficarem enterrados na página 2/3)
+          const ageMs = p.created_at ? Date.now() - new Date(p.created_at).getTime() : Number.POSITIVE_INFINITY;
+          const isFreshLaunch = Number.isFinite(ageMs) && ageMs >= 0 && ageMs <= 72 * 60 * 60 * 1000;
+
           // Hotmart-style Temperature (0° to 150°)
           const computedTemp = Math.min(
             150,
@@ -404,7 +411,8 @@ export async function GET(request: Request) {
                 salesCount * 3 +
                 Math.round(avgRating * 4) +
                 (aff ? 10 : 0) +
-                (isSponsored ? 30 : 0)
+                (isSponsored ? 30 : 0) +
+                (isFreshLaunch ? 45 : 0)
             )
           );
 
