@@ -2396,6 +2396,98 @@ export default function WhiteboardStudio2Workspace({
 
         {/* CENTER AREA: INTERACTIVE WHITEBOARD CANVAS */}
         <section className="lg:col-span-8 xl:col-span-9 space-y-3">
+          {/* 🎬 Barra Rápida PRO (sempre visível acima do quadro) */}
+          <div className={`p-2.5 rounded-2xl border flex flex-wrap items-center gap-2 text-[11px] ${panelClass}`}>
+            <span className="px-2 py-1 rounded-lg bg-gradient-to-r from-orange-600 to-amber-500 text-white font-black text-[10px] uppercase tracking-wide">
+              ✨ PRO
+            </span>
+            <select
+              value={project.style.handStyle}
+              onChange={(e) =>
+                mutateProject((p) => ({
+                  ...p,
+                  style: { ...p.style, handStyle: e.target.value as HandStyle },
+                }))
+              }
+              title="Estilo da Mão / Laser"
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-[11px] font-bold"
+            >
+              <option value="REALISTIC_HAND">✋ Mão Realista 3D</option>
+              <option value="AI_HOLOGRAM_LASER">⚡ Laser Holográfico IA</option>
+              <option value="GOLD_QUILL">🖋️ Pena Dourada 24K</option>
+              <option value="CLASSIC_HAND">🖊️ Mão Clássica</option>
+              <option value="ILLUSTRATED_HAND">🎨 Mão Ilustrada</option>
+              <option value="TECH_PEN">📐 Caneta Técnica</option>
+              <option value="NONE">✨ Sem Mão</option>
+            </select>
+
+            <select
+              value={project.style.boardSurface || 'WHITEBOARD'}
+              onChange={(e) =>
+                mutateProject((p) => ({
+                  ...p,
+                  style: { ...p.style, boardSurface: e.target.value as BoardSurface },
+                }))
+              }
+              title="Superfície do Quadro"
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-[11px] font-bold"
+            >
+              <option value="WHITEBOARD">⬜ Quadro Branco</option>
+              <option value="CHALKBOARD">🟩 Quadro Negro Giz</option>
+              <option value="GLASSBOARD">🌌 Vidro Neon</option>
+              <option value="KRAFT_PAPER">📜 Papel Kraft</option>
+            </select>
+
+            <select
+              value={project.style.subtitleStyle || 'VIRAL_REELS'}
+              onChange={(e) =>
+                mutateProject((p) => ({
+                  ...p,
+                  style: { ...p.style, subtitleStyle: e.target.value as SubtitleStyle },
+                }))
+              }
+              title="Estilo das Legendas"
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-[11px] font-bold"
+            >
+              <option value="VIRAL_REELS">🔥 Legendas Reels</option>
+              <option value="EDUCATIONAL">🎓 Legendas Educativas</option>
+              <option value="CLASSIC">✨ Legendas Clássicas</option>
+              <option value="NONE">🚫 Sem Legendas</option>
+            </select>
+
+            <button
+              type="button"
+              onClick={() =>
+                mutateProject((p) => ({
+                  ...p,
+                  style: { ...p.style, cinematicCamera: p.style.cinematicCamera === false },
+                }))
+              }
+              className={`px-2.5 py-1 rounded-lg font-black border transition ${
+                project.style.cinematicCamera !== false
+                  ? 'bg-emerald-600 text-white border-emerald-500'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+              }`}
+              title="Activar/Desactivar Câmara Cinemática Pan & Zoom"
+            >
+              🎥 Câmara {project.style.cinematicCamera !== false ? 'ON' : 'OFF'}
+            </button>
+
+            <input
+              type="text"
+              maxLength={40}
+              value={project.style.watermarkText || ''}
+              onChange={(e) =>
+                mutateProject((p) => ({
+                  ...p,
+                  style: { ...p.style, watermarkText: e.target.value },
+                }))
+              }
+              placeholder="🖼️ Marca d'água..."
+              className="flex-1 min-w-[120px] rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-[11px]"
+            />
+          </div>
+
           <div className="rounded-2xl overflow-hidden border border-slate-300 dark:border-slate-700 bg-white shadow-inner relative">
             <canvas
               ref={canvasRef}
