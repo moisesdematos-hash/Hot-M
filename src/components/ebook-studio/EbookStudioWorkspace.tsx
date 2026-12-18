@@ -1231,7 +1231,18 @@ export default function EbookStudioWorkspace({
                     <input
                       type="text"
                       value={briefTitle}
-                      onChange={(e) => setBriefTitle(e.target.value)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setBriefTitle(val);
+                        if (val.trim() === '') {
+                          setBriefTopic('');
+                          setBriefObjective('');
+                          setBriefAudience('');
+                          setProducerNotes('');
+                          setIdeation(null);
+                          setImportedFileName(null);
+                        }
+                      }}
                       placeholder="Ex: Guia Completo de Finanças Pessoais em Angola"
                       className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3.5 py-2.5 text-sm"
                     />
@@ -2271,8 +2282,8 @@ export default function EbookStudioWorkspace({
           </div>
         )}
 
-        {/* Navegação universal entre etapas (Etapa Anterior / Próxima Etapa) */}
-        <div className={`max-w-5xl mx-auto mt-6 p-3.5 rounded-2xl border flex items-center justify-between gap-3 print:hidden ${cardClass}`}>
+        {/* Navegação universal entre etapas (Etapa Anterior / Salvar / Próxima Etapa) */}
+        <div className={`max-w-5xl mx-auto mt-6 p-3.5 rounded-2xl border flex flex-wrap items-center justify-between gap-3 print:hidden ${cardClass}`}>
           <button
             type="button"
             disabled={step <= 1}
@@ -2281,9 +2292,22 @@ export default function EbookStudioWorkspace({
           >
             ← Etapa Anterior
           </button>
-          <span className="text-xs font-bold text-slate-500">
-            Etapa {step} de {STUDIO_STEPS.length} • {STUDIO_STEPS.find((s) => s.id === step)?.short}
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="text-xs font-bold text-slate-500">
+              Etapa {step} de {STUDIO_STEPS.length} • {STUDIO_STEPS.find((s) => s.id === step)?.short}
+            </span>
+            {doc && (
+              <button
+                type="button"
+                disabled={isSavingManual}
+                onClick={handleSaveManual}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-xs disabled:opacity-50 transition"
+              >
+                <Save className="w-3.5 h-3.5" />
+                {isSavingManual ? 'A salvar...' : '💾 Salvar eBook'}
+              </button>
+            )}
+          </div>
           <button
             type="button"
             disabled={step >= 8 || (!doc && step >= 2)}

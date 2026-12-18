@@ -524,7 +524,15 @@ export default function EditProductPage() {
             type="text"
             required
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setTitle(val);
+              if (val.trim() === '') {
+                setDescription('');
+                setCoverImageUrl('');
+                setAssetFileUrl('');
+              }
+            }}
             className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-4 py-2.5 text-sm"
           />
         </div>

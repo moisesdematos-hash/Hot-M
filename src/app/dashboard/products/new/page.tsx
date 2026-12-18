@@ -219,7 +219,17 @@ export default function NewProductPage() {
             type="text"
             required
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              setTitle(val);
+              if (val.trim() === '') {
+                setDescription('');
+                setCoverImageUrl('');
+                setAssetFileUrl('');
+                setPriceAoa('');
+                setAiNotice(null);
+              }
+            }}
             className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
             placeholder="Ex: Guia Completo de Finanças em Angola"
           />

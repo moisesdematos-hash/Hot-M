@@ -1297,7 +1297,14 @@ export default function WhiteboardStudio2Workspace({
                   <input
                     type="text"
                     value={promptTitle}
-                    onChange={(e) => setPromptTitle(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setPromptTitle(val);
+                      if (val.trim() === '') {
+                        setPromptTopic('');
+                        setSourceText('');
+                      }
+                    }}
                     placeholder="Ex: Como Funciona a Distribuição de Energia Elétrica"
                     className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3.5 py-2.5 text-sm"
                   />
@@ -1502,7 +1509,7 @@ export default function WhiteboardStudio2Workspace({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
           >
             <Save className="w-3.5 h-3.5" />
-            {saveStatus === 'SAVING' ? 'A guardar...' : saveStatus === 'UNSAVED' ? 'Guardar*' : 'Guardado'}
+            {saveStatus === 'SAVING' ? 'A salvar...' : saveStatus === 'UNSAVED' ? 'Salvar*' : 'Salvo ✓'}
           </button>
 
           <button

@@ -734,7 +734,14 @@ export default function ProductAiStudioPage({
               type="text"
               required
               value={topic}
-              onChange={(e) => setTopic(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setTopic(val);
+                if (val.trim() === '') {
+                  setTargetAudience('');
+                  setBlueprint(null);
+                }
+              }}
               placeholder="Ex: Automação de Vendas com IA e Multicaixa Express"
               className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
