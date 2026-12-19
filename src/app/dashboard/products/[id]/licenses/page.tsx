@@ -31,6 +31,11 @@ export default function ProductLicensesPage({
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [copiedSnippet, setCopiedSnippet] = useState(false);
+  const [copiedAiSnippet, setCopiedAiSnippet] = useState(false);
+  const [aiBillingMode, setAiBillingMode] = useState<'HYBRID' | 'PRODUCER' | 'BUYER' | 'BYOK'>('HYBRID');
+  const [aiMonthlyQuota, setAiMonthlyQuota] = useState('100');
+  const [aiTestLoading, setAiTestLoading] = useState(false);
+  const [aiTestReply, setAiTestReply] = useState<string | null>(null);
   const [apiOrigin, setApiOrigin] = useState('https://hot-m.vercel.app');
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -430,6 +435,144 @@ const data = await res.json();
           {verifySnippet}
         </pre>
       </div>
+
+      {/* HOT-M AI Cloud Híbrido — IA Nativa para o SaaS/App do Produtor */}
+      {(() => {
+        const quotaNum = Math.max(1, Number(aiMonthlyQuota) || 100);
+        const firstActiveKey =
+          licenses.find((l) => l.status === 'ACTIVE')?.licenseKey || 'HOTM-XXXX-XXXX-XXXX';
+        const aiCloudSnippet = `// HOT-M AI Cloud Híbrido — Sem precisar de chave OpenAI/Groq no teu SaaS!
+const res = await fetch('${apiOrigin}/api/v1/ai-cloud/chat', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    licenseKey: userLicenseKey, // ex.: "${firstActiveKey}"
+    billingMode: '${aiBillingMode}', // HYBRID | PRODUCER | BUYER | BYOK
+    monthlyQuota: ${quotaNum}, // chamadas/mês pagas pelo produtor antes de passar ao comprador
+    systemPrompt: 'És o assistente inteligente de ${productTitle || 'meu produto'}.',
+    prompt: userMessage,
+  }),
+});
+const data = await res.json();
+if (data.success) {
+  console.log('Resposta IA:', data.content);
+  console.log('Cobrança:', data.billing); // { billedTo, usedThisMonth, remainingQuota }
+}`;
+
+        async function handleTestAiCloud() {
+          const activeLic = licenses.find((l) => l.status === 'ACTIVE');
+          if (!activeLic) {
+            setError('Gere primeiro pelo menos 1 chave ACTIVE acima para testar o HOT-M AI Cloud.');
+            return;
+          }
+          setAiTestLoading(true);
+          setAiTestReply(null);
+          setError(null);
+          try {
+            const res = await fetch('/api/v1/ai-cloud/chat', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                licenseKey: activeLic.licenseKey,
+                billingMode: aiBillingMode === 'BYOK' ? 'HYBRID' : aiBillingMode,
+                monthlyQuota: quotaNum,
+                prompt: `Diz em 1 frase curta que o HOT-M AI Cloud está ligado ao produto "${productTitle || 'SaaS'}".`,
+              }),
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Falha ao testar HOT-M AI Cloud');
+            setAiTestReply(
+              `✅ [${data.model}] ${data.content} (Cobrança: ${data.billing?.billedTo} • Uso mês: ${data.billing?.usedThisMonth}/${data.billing?.monthlyQuota})`
+            );
+          } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : 'Erro no teste HOT-M AI Cloud');
+          } finally {
+            setAiTestLoading(false);
+          }
+        }
+
+        return (
+          <div className="p-6 rounded-2xl border-2 border-emerald-500/40 bg-gradient-to-br from-slate-950 via-slate-900 to-emerald-950/50 text-slate-100 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400">
+                  🤖 HOT-M AI CLOUD HÍBRIDO • ZERO CHAVES EXTERNAS • COBRANÇA EM KWANZAS
+                </span>
+                <h2 className="font-black text-base text-white mt-0.5">
+                  ⚡ Fornecer IA da HOT-M direto no teu Produto / SaaS
+                </h2>
+                <p className="text-xs text-slate-300">
+                  Não precisas de cartão em dólares nem conta OpenAI/Groq. A própria chave <code className="text-emerald-300">HOTM-XXXX</code> autentica a IA e bloqueia automaticamente se houver reembolso!
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={aiTestLoading}
+                  onClick={() => void handleTestAiCloud()}
+                  className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black disabled:opacity-50"
+                >
+                  {aiTestLoading ? '⏳ A testar...' : '🧪 Testar IA Agora'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(aiCloudSnippet);
+                    setCopiedAiSnippet(true);
+                    setTimeout(() => setCopiedAiSnippet(false), 2000);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold"
+                >
+                  {copiedAiSnippet ? '✅ Copiado!' : '📋 Copiar Código IA'}
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                  Modo de Cobrança Híbrido
+                </label>
+                <select
+                  value={aiBillingMode}
+                  onChange={(e) =>
+                    setAiBillingMode(e.target.value as 'HYBRID' | 'PRODUCER' | 'BUYER' | 'BYOK')
+                  }
+                  className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-white"
+                >
+                  <option value="HYBRID">⚖️ Híbrido (Quota do Produtor → depois Comprador)</option>
+                  <option value="PRODUCER">⚡ Incluído (100% Créditos do Produtor)</option>
+                  <option value="BUYER">💳 Comprador (100% Créditos do Cliente)</option>
+                  <option value="BYOK">🔐 BYOK (Chave própria do cliente VIP)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                  Quota Mensal Incluída por Licença (chamadas/mês)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={100000}
+                  value={aiMonthlyQuota}
+                  onChange={(e) => setAiMonthlyQuota(e.target.value)}
+                  className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-white"
+                />
+              </div>
+            </div>
+
+            {aiTestReply && (
+              <div className="p-3 rounded-xl bg-emerald-950/70 border border-emerald-500/40 text-xs text-emerald-200 font-semibold">
+                {aiTestReply}
+              </div>
+            )}
+
+            <pre className="p-4 rounded-xl bg-black/60 text-emerald-300 text-xs font-mono overflow-x-auto leading-relaxed">
+              {aiCloudSnippet}
+            </pre>
+          </div>
+        );
+      })()}
     </div>
   );
 }
