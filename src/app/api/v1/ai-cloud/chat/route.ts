@@ -31,12 +31,26 @@ const aiCloudRequestSchema = z.object({
   maxTokens: z.number().int().min(64).max(4096).optional().default(1024),
   jsonMode: z.boolean().optional().default(false),
   billingMode: z.enum(['HYBRID', 'PRODUCER', 'BUYER', 'BYOK']).optional().default('HYBRID'),
+  tier: z.enum(['eco', 'pro']).optional().default('eco'),
   monthlyQuota: z.number().int().min(1).max(100000).optional().default(100),
   byokApiKey: z.string().trim().min(10).max(200).optional(),
 });
 
 // Rate limit leve em memória: máx 20 chamadas por minuto por licença
 const rateWindowMap = new Map<string, { count: number; resetAt: number }>();
+
+// Cache leve em memória (5 min, máx. 200 entradas) para prompts idênticos (custo 0 de API!)
+const responseCache = new Map<string, { content: string; model: string; provider: string; expiresAt: number }>();
+
+function getCacheKey(
+  licenseKey: string,
+  tier: string,
+  jsonMode: boolean,
+  messages: Array<{ role: string; content: string }>
+): string {
+  const sig = messages.map((m) => `${m.role}:${m.content}`).join('|').slice(0, 1200);
+  return `${licenseKey}::${tier}::${jsonMode ? '1' : '0'}::${sig}`;
+}
 
 function checkLicenseRateLimit(licenseKey: string): boolean {
   const now = Date.now();
@@ -262,12 +276,39 @@ export async function POST(request: Request) {
       );
     }
 
-    // 4. Executar IA via motor multi-modelo HOT-M (failover automático Groq)
+    // 3.5 Verificar cache rápido em memória (respostas idênticas nos últimos 5 min = custo 0!)
+    const tier = parsed.data.tier;
+    const cacheKey = getCacheKey(rawKey, tier, parsed.data.jsonMode, messages);
+    const cachedHit = responseCache.get(cacheKey);
+    if (cachedHit && cachedHit.expiresAt > Date.now()) {
+      return NextResponse.json(
+        {
+          success: true,
+          content: cachedHit.content,
+          model: cachedHit.model,
+          provider: cachedHit.provider,
+          cached: true,
+          billing: {
+            mode: billingMode,
+            tier,
+            billedTo: 'CACHE_FREE',
+            usedThisMonth,
+            monthlyQuota,
+            remainingQuota: Math.max(0, monthlyQuota - usedThisMonth),
+          },
+        },
+        { headers: CORS_HEADERS }
+      );
+    }
+
+    // 4. Executar IA via motor multi-modelo HOT-M (eco = 8b-instant 10x mais barato; pro = 70b)
+    const preferredModel = tier === 'pro' ? 'llama-3.3-70b-versatile' : 'llama-3.1-8b-instant';
     const aiRes = await callGroqChatWithFailover({
       messages,
       temperature: parsed.data.temperature,
       maxTokens: parsed.data.maxTokens,
       jsonMode: parsed.data.jsonMode,
+      preferredModel,
     });
 
     if (!aiRes?.content) {
@@ -276,6 +317,18 @@ export async function POST(request: Request) {
         { status: 503, headers: CORS_HEADERS }
       );
     }
+
+    // Guarda em cache (TTL 5 min) para economizar tokens em chamadas repetidas
+    if (responseCache.size >= 200) {
+      const oldestKey = responseCache.keys().next().value;
+      if (oldestKey) responseCache.delete(oldestKey);
+    }
+    responseCache.set(cacheKey, {
+      content: aiRes.content,
+      model: aiRes.modelUsed,
+      provider: aiRes.providerUsed || 'GROQ',
+      expiresAt: Date.now() + 5 * 60_000,
+    });
 
     // 5. Debitar 1 crédito (se não for ilimitado) e atualizar contador mensal na licença
     if (!wallet.isUnlimited) {

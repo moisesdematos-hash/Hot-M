@@ -348,7 +348,7 @@ async function callBackupCloudProviders(
       provider: 'GEMINI',
       key: process.env.GEMINI_API_KEY,
       endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
-      model: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+      model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
     },
     {
       provider: 'OPENROUTER',
@@ -360,7 +360,7 @@ async function callBackupCloudProviders(
       provider: 'OPENAI',
       key: process.env.OPENAI_API_KEY,
       endpoint: 'https://api.openai.com/v1/chat/completions',
-      model: process.env.OPENAI_MODEL || 'gpt-5-mini',
+      model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
     },
   ];
 
