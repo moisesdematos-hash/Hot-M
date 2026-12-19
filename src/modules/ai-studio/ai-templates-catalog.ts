@@ -2,10 +2,13 @@ import type {
   GeneratedSellableTemplate,
   SellableTemplateFormat,
 } from './template-agent-builder';
+import { EBOOKS_AND_WEBDESIGN_TEMPLATES } from './ai-templates-catalog-ebooks-web';
 
 export type TemplateCatalogCategory =
   | 'Inteligência Artificial'
-  | 'Desenvolvimento de Software';
+  | 'Desenvolvimento de Software'
+  | 'E-books'
+  | 'Web Design';
 
 export interface ReadyAiTemplateSpec {
   code: string;
@@ -798,6 +801,7 @@ export const AI_TEMPLATES_CATALOG: ReadyAiTemplateSpec[] = [
     guardrails: ['Nunca fazer commit de `.env` ou segredos no Git.', 'Nunca aplicar alterações destrutivas de schema sem backup.', 'Validar endpoint `/api/health` ou rota crítica após cada deploy.'],
     exampleUseCase: 'Automatizar deploys contínuos e seguros na Vercel + Supabase sem downtime nem sustos em produção.',
   },
+  ...EBOOKS_AND_WEBDESIGN_TEMPLATES,
 ];
 
 function slugifyCode(code: string, name: string): string {

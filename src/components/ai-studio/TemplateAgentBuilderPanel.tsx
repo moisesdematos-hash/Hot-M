@@ -172,7 +172,7 @@ export default function TemplateAgentBuilderPanel({
               📚 Biblioteca Oficial HOT-M — {AI_TEMPLATES_CATALOG.length} Templates Profissionais
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              Escolha qualquer template abaixo (Inteligência Artificial 001–020 ou Desenvolvimento de Software 036–050) para carregar em 1 clique e publicar na entrega do produto.
+              Escolha qualquer template abaixo (IA 001–020, Dev 036–050, E-books 051–065 ou Web Design 086–100) para carregar em 1 clique e publicar na entrega do produto.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -205,6 +205,14 @@ export default function TemplateAgentBuilderPanel({
                 {
                   id: 'Desenvolvimento de Software' as const,
                   label: `💻 Desenvolvimento de Software (${AI_TEMPLATES_CATALOG.filter((t) => t.category === 'Desenvolvimento de Software').length})`,
+                },
+                {
+                  id: 'E-books' as const,
+                  label: `📘 E-books (${AI_TEMPLATES_CATALOG.filter((t) => t.category === 'E-books').length})`,
+                },
+                {
+                  id: 'Web Design' as const,
+                  label: `🎨 Web Design (${AI_TEMPLATES_CATALOG.filter((t) => t.category === 'Web Design').length})`,
                 },
               ]
             ).map((cat) => (
