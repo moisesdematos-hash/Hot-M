@@ -35,6 +35,7 @@ export default function DashboardMainHubPage() {
   const [unreadNotifications, setUnreadNotifications] = useState<number>(0);
   const [onboardingDismissed, setOnboardingDismissed] = useState<boolean>(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState<boolean>(false);
+  const [activeDashTab, setActiveDashTab] = useState<'OVERVIEW' | 'MODULES'>('OVERVIEW');
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -500,7 +501,34 @@ export default function DashboardMainHubPage() {
           </div>
         </div>
 
-        {/* Central Hub Navigation Grid */}
+        {/* Navegação Simplificada em 2 Abas */}
+        <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 max-w-md">
+          <button
+            type="button"
+            onClick={() => setActiveDashTab('OVERVIEW')}
+            className={`py-2 px-4 rounded-xl text-xs font-black transition ${
+              activeDashTab === 'OVERVIEW'
+                ? 'bg-orange-600 text-white shadow-md'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800'
+            }`}
+          >
+            📊 Visão Geral
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveDashTab('MODULES')}
+            className={`py-2 px-4 rounded-xl text-xs font-black transition ${
+              activeDashTab === 'MODULES'
+                ? 'bg-orange-600 text-white shadow-md'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800'
+            }`}
+          >
+            🧩 Todos os Módulos
+          </button>
+        </div>
+
+        {/* Central Hub Navigation Grid (Aba 2) */}
+        {activeDashTab === 'MODULES' && (
         <div>
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-xl font-bold tracking-tight">Módulos da Plataforma</h2>
@@ -687,7 +715,11 @@ export default function DashboardMainHubPage() {
             </Link>
           </div>
         </div>
+        )}
 
+        {/* Aba 1: Visão Geral — Placas HOT-M + Link da Bio + Guia Primeira Venda */}
+        {activeDashTab === 'OVERVIEW' && (
+        <div className="space-y-8">
         {/* #22 Placas & Metas de Facturação HOT-M + #19 Link da Bio */}
         <RevenueMilestonesCard
           grossRevenueAoa={Number(analytics?.grossRevenueMajor || 0)}
@@ -784,6 +816,8 @@ export default function DashboardMainHubPage() {
               );
             })()}
           </div>
+        )}
+        </div>
         )}
       </main>
 
