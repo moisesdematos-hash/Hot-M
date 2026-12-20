@@ -63,6 +63,7 @@ export default function EditProductPage() {
   const [isImprovingCopy, setIsImprovingCopy] = useState(false);
   const [isCreatingOffer, setIsCreatingOffer] = useState(false);
   const [isChangingStatus, setIsChangingStatus] = useState(false);
+  const [activeEditTab, setActiveEditTab] = useState<'BASIC' | 'PRICING' | 'BRAND'>('BASIC');
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -416,6 +417,31 @@ export default function EditProductPage() {
       {error && <div className="p-4 rounded-xl bg-red-50 text-red-700 text-sm">⚠️ {error}</div>}
       {success && <div className="p-4 rounded-xl bg-emerald-50 text-emerald-700 text-sm">{success}</div>}
 
+      {/* Navegação Simplificada em 3 Abas */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+        {[
+          { id: 'BASIC' as const, label: '📝 1. Básico & Entrega' },
+          { id: 'PRICING' as const, label: '💰 2. Preço & Publicação' },
+          { id: 'BRAND' as const, label: '👑 3. Brand DNA & Ferramentas' },
+        ].map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setActiveEditTab(t.id)}
+            className={`py-2.5 px-4 rounded-xl text-xs font-black transition ${
+              activeEditTab === t.id
+                ? 'bg-orange-600 text-white shadow-md'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* ABA 2: Preço & Publicação (Controlo + Checklist) */}
+      {activeEditTab === 'PRICING' && (
+      <>
       {/* Section 1: Publication Controls */}
       <div className="p-5 rounded-2xl border-2 border-orange-500/30 bg-orange-50/40 dark:bg-orange-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -505,6 +531,10 @@ export default function EditProductPage() {
       })()}
 
       {/* Section 2: Edit Product Details */}
+      </>
+      )}
+
+      {activeEditTab === 'BASIC' && (
       <form
         onSubmit={handleSaveDetails}
         className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-5 shadow-sm"
@@ -640,12 +670,6 @@ export default function EditProductPage() {
               buttonLabel="✨ Gerar Capa Profissional IA (2 cr.)"
               onGenerated={(url) => setCoverImageUrl(url)}
             />
-            <BrandDnaKitPanel
-              subject={title}
-              context={description}
-              productId={productId}
-              onApplyProductCover={(url) => setCoverImageUrl(url)}
-            />
             <input
               type="url"
               value={coverImageUrl}
@@ -653,12 +677,6 @@ export default function EditProductPage() {
               placeholder="Ou cole a URL da imagem ou vídeo MP4/WebM..."
               className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3.5 py-2 text-xs"
             />
-            <Link
-              href={`/dashboard/products/${productId}/ai-studio?tab=WHITEBOARD&preset=hotplace8s`}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white text-xs font-black shadow-sm transition"
-            >
-              🎬 Gerar Vídeo Capa 8s com IA (Whiteboard 2.0) →
-            </Link>
           </div>
 
           <div className="space-y-2">
@@ -707,8 +725,10 @@ export default function EditProductPage() {
           )}
         </div>
       </form>
+      )}
 
-      {/* Section 3: Pricing & Offers */}
+      {/* Section 3: Pricing & Offers (Aba 2) */}
+      {activeEditTab === 'PRICING' && (
       <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-5 shadow-sm">
         <div>
           <h2 className="text-lg font-black">2. Preços &amp; Ofertas (AOA / USD / EUR)</h2>
@@ -815,6 +835,105 @@ export default function EditProductPage() {
           </div>
         </form>
       </div>
+      )}
+
+      {/* ABA 3: Brand DNA 360° & Ferramentas Avançadas */}
+      {activeEditTab === 'BRAND' && (
+        <div className="space-y-5">
+          <BrandDnaKitPanel
+            subject={title}
+            context={description}
+            productId={productId}
+            onApplyProductCover={(url) => setCoverImageUrl(url)}
+          />
+
+          <div className="p-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4 shadow-sm">
+            <h2 className="text-base font-black">🛠️ Ferramentas Avançadas deste Produto</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 text-xs">
+              <Link
+                href={`/dashboard/products/${productId}/ai-studio`}
+                className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-orange-500 font-bold text-center transition"
+              >
+                ✨ Estúdio IA
+              </Link>
+              <Link
+                href={`/dashboard/products/${productId}/ai-studio?tab=WHITEBOARD&preset=hotplace8s`}
+                className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-orange-500 font-bold text-center transition"
+              >
+                🎬 Vídeo Capa 8s
+              </Link>
+              <Link
+                href={`/dashboard/products/${productId}/sales-page`}
+                className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-orange-500 font-bold text-center transition"
+              >
+                🌐 Página de Vendas
+              </Link>
+              {product.product_type === 'COURSE' && (
+                <Link
+                  href={`/dashboard/products/${productId}/course`}
+                  className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-orange-500 font-bold text-center transition"
+                >
+                  🎬 Aulas (Netflix)
+                </Link>
+              )}
+              <Link
+                href={`/dashboard/products/${productId}/funnel`}
+                className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-orange-500 font-bold text-center transition"
+              >
+                🎯 Funil &amp; Order Bump
+              </Link>
+              <Link
+                href={`/dashboard/products/${productId}/coupons`}
+                className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-orange-500 font-bold text-center transition"
+              >
+                🎟️ Cupons
+              </Link>
+              <Link
+                href={`/dashboard/products/${productId}/checkout-customizer`}
+                className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-orange-500 font-bold text-center transition"
+              >
+                🎨 Checkout Customizer
+              </Link>
+              <Link
+                href={`/dashboard/products/${productId}/licenses`}
+                className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-orange-500 font-bold text-center transition"
+              >
+                🔑 Licenças &amp; AI Cloud
+              </Link>
+              <Link
+                href={`/dashboard/products/${productId}/subscriptions`}
+                className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-orange-500 font-bold text-center transition"
+              >
+                🔄 Assinaturas
+              </Link>
+              <Link
+                href={`/dashboard/products/${productId}/pixels`}
+                className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-orange-500 font-bold text-center transition"
+              >
+                📊 Pixels
+              </Link>
+              <Link
+                href={`/dashboard/products/${productId}/webhooks`}
+                className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-orange-500 font-bold text-center transition"
+              >
+                🔌 Webhooks
+              </Link>
+              <Link
+                href={`/dashboard/products/${productId}/coproduction`}
+                className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-orange-500 font-bold text-center transition"
+              >
+                🤝 Co-produção
+              </Link>
+              <Link
+                href={`/dashboard/products/${productId}/sponsor`}
+                className="p-3 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/30 hover:border-amber-500 font-bold text-center transition"
+              >
+                🚀 Impulsionar 1.ª Pág.
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

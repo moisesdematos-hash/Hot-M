@@ -30,6 +30,7 @@ export default function CreatorProductsPage() {
   const [shareProduct, setShareProduct] = useState<{ title: string; slug: string } | null>(null);
   const [preparingId, setPreparingId] = useState<string | null>(null);
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
+  const [openMenuProductId, setOpenMenuProductId] = useState<string | null>(null);
   const [prepareNotice, setPrepareNotice] = useState<string | null>(null);
   const [batchProgress, setBatchProgress] = useState<{
     running: boolean;
@@ -598,103 +599,204 @@ export default function CreatorProductsPage() {
                   )}
 
                   <div className="grid grid-cols-3 gap-1.5">
-                    <button
-                      type="button"
-                      disabled={preparingId === p.id}
-                      onClick={() => handleAutoPrepare(p.id, safeTitle)}
-                      className="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition disabled:opacity-50"
-                      title="Gera Página de Vendas + E-book de entrega em 1 clique"
-                    >
-                      {preparingId === p.id ? '⚡...' : '⚡ Preparar'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setChartProduct({ id: p.id, title: safeTitle })}
-                      className="w-full py-2 rounded-xl bg-slate-900 dark:bg-cyan-600 hover:bg-slate-800 dark:hover:bg-cyan-500 text-white text-[11px] font-bold transition"
-                    >
-                      📈 Gráfico
-                    </button>
                     <Link
                       href={`/dashboard/products/${p.id}/edit`}
                       className="w-full py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-[11px] font-bold text-center transition"
                     >
                       ✏️ Editar
                     </Link>
-                  </div>
-
-                  {/* #4 Partilhar (WhatsApp + QR) & #10 Duplicar em 1 Clique */}
-                  <div className="grid grid-cols-2 gap-1.5">
+                    <Link
+                      href={`/dashboard/products/${p.id}/ai-studio`}
+                      className="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold text-center transition"
+                    >
+                      ✨ Estúdio IA
+                    </Link>
                     <button
                       type="button"
                       onClick={() => setShareProduct({ title: safeTitle, slug: safeSlug })}
-                      className="w-full py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold transition"
+                      className="w-full py-2 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold transition"
                     >
                       📲 Partilhar
                     </button>
-                    <button
-                      type="button"
-                      disabled={busyActionId === p.id}
-                      onClick={() => handleDuplicateProduct(p.id, safeTitle)}
-                      className="w-full py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-bold transition disabled:opacity-50"
-                    >
-                      📋 Duplicar
-                    </button>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {p.status === 'PUBLISHED' ? (
-                      <button
-                        type="button"
-                        disabled={busyActionId === p.id}
-                        onClick={() => handleRemoveFromStore(p.id, safeTitle)}
-                        className="w-full py-1.5 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-800 dark:text-amber-300 text-[11px] font-bold transition disabled:opacity-50"
-                      >
-                        {busyActionId === p.id ? '...' : '📦 Remover da Loja'}
-                      </button>
-                    ) : (
-                      <span className="w-full py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 text-center text-[11px] font-bold text-slate-400">
-                        {p.status === 'ARCHIVED' ? '📦 Arquivado' : '⏸️ Fora da Loja'}
-                      </span>
-                    )}
+                  {/* Menu organizado — todas as ferramentas sem poluição visual */}
+                  <div className="relative">
                     <button
                       type="button"
-                      disabled={busyActionId === p.id}
-                      onClick={() => handleDeleteProduct(p.id, safeTitle)}
-                      className="w-full py-1.5 rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-600 hover:text-white text-rose-700 dark:text-rose-300 text-[11px] font-bold transition disabled:opacity-50"
+                      onClick={() =>
+                        setOpenMenuProductId((prev) => (prev === p.id ? null : p.id))
+                      }
+                      aria-expanded={openMenuProductId === p.id}
+                      className="w-full py-1.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 hover:border-orange-500 text-slate-700 dark:text-slate-200 text-[11px] font-bold flex items-center justify-between transition"
                     >
-                      {busyActionId === p.id ? '...' : '🗑️ Apagar'}
+                      <span>⋯ Mais opções &amp; ferramentas</span>
+                      <span>{openMenuProductId === p.id ? '▲' : '▼'}</span>
                     </button>
-                  </div>
 
-                  <div className="flex items-center justify-between text-[11px] font-semibold gap-1.5 flex-wrap pt-1">
-                    <Link href={`/dashboard/products/${p.id}/ai-studio`} className="text-indigo-600 hover:underline">
-                      🤖 Estúdio IA
-                    </Link>
-                    <Link href={`/dashboard/products/${p.id}/sales-page`} className="text-pink-600 hover:underline">
-                      🌐 Vendas
-                    </Link>
-                    <Link href={`/dashboard/products/${p.id}/funnel`} className="text-amber-600 hover:underline">
-                      ⚡ Funil
-                    </Link>
-                    <Link href={`/dashboard/products/${p.id}/subscriptions`} className="text-teal-600 hover:underline">
-                      🔄 SaaS
-                    </Link>
-                    <Link href={`/dashboard/products/${p.id}/coupons`} className="text-emerald-600 hover:underline">
-                      🎟️ Cupons
-                    </Link>
-                    <Link href={`/dashboard/products/${p.id}/pixels`} className="text-orange-600 hover:underline">
-                      🎯 Pixels
-                    </Link>
-                    <Link href={`/dashboard/products/${p.id}/webhooks`} className="text-cyan-600 hover:underline">
-                      🔌 Webhooks
-                    </Link>
-                    <Link href={`/dashboard/products/${p.id}/licenses`} className="text-emerald-600 dark:text-emerald-400 hover:underline font-bold">
-                      🔑 Licenças
-                    </Link>
-                    {p.product_type === 'COURSE' && (
-                      <Link href={`/dashboard/products/${p.id}/course`} className="text-blue-600 hover:underline">
-                        📚 Aulas
-                      </Link>
+                    {openMenuProductId === p.id && (
+                      <>
+                        <div
+                          className="fixed inset-0 z-30"
+                          onClick={() => setOpenMenuProductId(null)}
+                          aria-hidden="true"
+                        />
+                        <div className="absolute left-0 right-0 bottom-full mb-1.5 z-40 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-2 space-y-2 text-[11px]">
+                          <div>
+                            <div className="px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                              Vendas &amp; Curso
+                            </div>
+                            <div className="grid grid-cols-2 gap-1 pt-0.5">
+                              <button
+                                type="button"
+                                disabled={preparingId === p.id}
+                                onClick={() => {
+                                  setOpenMenuProductId(null);
+                                  void handleAutoPrepare(p.id, safeTitle);
+                                }}
+                                className="text-left px-2 py-1.5 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-950/40 font-semibold text-indigo-700 dark:text-indigo-300"
+                              >
+                                ⚡ Preparar 1-Clique
+                              </button>
+                              <Link
+                                href={`/dashboard/products/${p.id}/sales-page`}
+                                onClick={() => setOpenMenuProductId(null)}
+                                className="px-2 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold"
+                              >
+                                🌐 Página Vendas
+                              </Link>
+                              {p.product_type === 'COURSE' && (
+                                <Link
+                                  href={`/dashboard/products/${p.id}/course`}
+                                  onClick={() => setOpenMenuProductId(null)}
+                                  className="px-2 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-blue-600 dark:text-blue-400"
+                                >
+                                  🎬 Aulas (Netflix)
+                                </Link>
+                              )}
+                              <Link
+                                href={`/dashboard/products/${p.id}/funnel`}
+                                onClick={() => setOpenMenuProductId(null)}
+                                className="px-2 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold"
+                              >
+                                🎯 Funil &amp; Bump
+                              </Link>
+                              <Link
+                                href={`/dashboard/products/${p.id}/coupons`}
+                                onClick={() => setOpenMenuProductId(null)}
+                                className="px-2 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold"
+                              >
+                                🎟️ Cupons
+                              </Link>
+                              <Link
+                                href={`/dashboard/products/${p.id}/checkout-customizer`}
+                                onClick={() => setOpenMenuProductId(null)}
+                                className="px-2 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold"
+                              >
+                                🎨 Checkout
+                              </Link>
+                              <Link
+                                href={`/dashboard/products/${p.id}/sponsor`}
+                                onClick={() => setOpenMenuProductId(null)}
+                                className="px-2 py-1.5 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/40 font-semibold text-amber-700 dark:text-amber-300"
+                              >
+                                🚀 Impulsionar 1.ª Pág.
+                              </Link>
+                            </div>
+                          </div>
+
+                          <div className="border-t border-slate-100 dark:border-slate-800 pt-1.5">
+                            <div className="px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                              SaaS &amp; Técnico
+                            </div>
+                            <div className="grid grid-cols-2 gap-1 pt-0.5">
+                              <Link
+                                href={`/dashboard/products/${p.id}/licenses`}
+                                onClick={() => setOpenMenuProductId(null)}
+                                className="px-2 py-1.5 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/40 font-bold text-emerald-700 dark:text-emerald-300"
+                              >
+                                🔑 Licenças &amp; AI Cloud
+                              </Link>
+                              <Link
+                                href={`/dashboard/products/${p.id}/subscriptions`}
+                                onClick={() => setOpenMenuProductId(null)}
+                                className="px-2 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold"
+                              >
+                                🔄 Assinaturas
+                              </Link>
+                              <Link
+                                href={`/dashboard/products/${p.id}/pixels`}
+                                onClick={() => setOpenMenuProductId(null)}
+                                className="px-2 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold"
+                              >
+                                🎯 Pixels
+                              </Link>
+                              <Link
+                                href={`/dashboard/products/${p.id}/webhooks`}
+                                onClick={() => setOpenMenuProductId(null)}
+                                className="px-2 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold"
+                              >
+                                🔌 Webhooks
+                              </Link>
+                              <Link
+                                href={`/dashboard/products/${p.id}/coproduction`}
+                                onClick={() => setOpenMenuProductId(null)}
+                                className="px-2 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold"
+                              >
+                                🤝 Co-produção
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenMenuProductId(null);
+                                  setChartProduct({ id: p.id, title: safeTitle });
+                                }}
+                                className="text-left px-2 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold"
+                              >
+                                📈 Gráfico Vendas
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="border-t border-slate-100 dark:border-slate-800 pt-1.5 flex items-center justify-between gap-1">
+                            <button
+                              type="button"
+                              disabled={busyActionId === p.id}
+                              onClick={() => {
+                                setOpenMenuProductId(null);
+                                void handleDuplicateProduct(p.id, safeTitle);
+                              }}
+                              className="px-2 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold"
+                            >
+                              📋 Duplicar
+                            </button>
+                            {p.status === 'PUBLISHED' && (
+                              <button
+                                type="button"
+                                disabled={busyActionId === p.id}
+                                onClick={() => {
+                                  setOpenMenuProductId(null);
+                                  void handleRemoveFromStore(p.id, safeTitle);
+                                }}
+                                className="px-2 py-1.5 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/40 font-semibold text-amber-700 dark:text-amber-300"
+                              >
+                                📦 Tirar da Loja
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              disabled={busyActionId === p.id}
+                              onClick={() => {
+                                setOpenMenuProductId(null);
+                                void handleDeleteProduct(p.id, safeTitle);
+                              }}
+                              className="px-2 py-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold text-rose-600 dark:text-rose-400"
+                            >
+                              🗑️ Apagar
+                            </button>
+                          </div>
+                        </div>
+                      </>
                     )}
                   </div>
                 </div>
