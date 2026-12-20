@@ -64,6 +64,7 @@ export default function CreatorCourseEditorPage({
   const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
   const [isGeneratingNetflixCovers, setIsGeneratingNetflixCovers] = useState(false);
   const [netflixCulture, setNetflixCulture] = useState<'ANGOLA_AFRICA' | 'CPLP' | 'GLOBAL'>('ANGOLA_AFRICA');
+  const [showCourseAiTools, setShowCourseAiTools] = useState(false);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [isAutoPopulating, setIsAutoPopulating] = useState(false);
@@ -401,42 +402,24 @@ export default function CreatorCourseEditorPage({
               Grade Curricular: {course?.title || 'Curso Digital'}
             </h1>
           </div>
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <select
-              value={netflixCulture}
-              onChange={(e) => setNetflixCulture(e.target.value as 'ANGOLA_AFRICA' | 'CPLP' | 'GLOBAL')}
-              className="px-2.5 py-2 text-xs font-bold text-slate-700 bg-white border border-slate-300 rounded-lg"
-              title="Identidade cultural das capas IA"
-            >
-              <option value="ANGOLA_AFRICA">🇦🇴 Angola &amp; África</option>
-              <option value="CPLP">🌍 CPLP</option>
-              <option value="GLOBAL">🌐 Global</option>
-            </select>
+          <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
-              disabled={isGeneratingNetflixCovers || totalLessons === 0}
-              onClick={() => void handleGenerateAllNetflixCovers()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-bold text-white bg-gradient-to-r from-rose-600 to-orange-600 hover:from-rose-500 hover:to-orange-500 rounded-lg shadow-sm disabled:opacity-50 transition"
+              onClick={() => setShowCourseAiTools((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-black text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition"
             >
-              <span>🎬</span>
-              <span>
-                {isGeneratingNetflixCovers
-                  ? 'Gerando Capas Netflix...'
-                  : `Capas Netflix IA (${totalLessons})`}
-              </span>
+              <span>✨ IA do Curso</span>
+              <span>{showCourseAiTools ? '▲' : '▼'}</span>
             </button>
             <button
-              type="button"
-              disabled={isAutoPopulating}
-              onClick={() => void handleAutoPopulateCourse()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-bold text-white bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 rounded-lg shadow-sm disabled:opacity-50 transition"
+              onClick={() => setIsAddingModule(true)}
+              className="inline-flex items-center px-3.5 py-2 text-xs font-bold text-white bg-blue-600 rounded-lg shadow-sm hover:bg-blue-700 transition-colors"
             >
-              <span>⚡</span>
-              <span>{isAutoPopulating ? 'Gerando 12 Aulas...' : 'Gerar Grade Completa com IA'}</span>
+              + Novo Módulo
             </button>
             <Link
               href={`/library/courses/${productId}`}
-              className="inline-flex items-center px-4 py-2 text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg shadow-sm hover:bg-slate-50 transition-colors"
+              className="inline-flex items-center px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg shadow-sm hover:bg-slate-50 transition-colors"
             >
               👁️ Ver como Aluno
             </Link>
@@ -444,22 +427,60 @@ export default function CreatorCourseEditorPage({
               type="button"
               disabled={isPublishingCourse}
               onClick={() => void handlePublishCourse()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-black text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg shadow-sm disabled:opacity-50 transition"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-black text-white bg-emerald-600 hover:bg-emerald-500 rounded-lg shadow-sm disabled:opacity-50 transition"
             >
               <span>🚀</span>
               <span>{isPublishingCourse ? 'A publicar...' : 'Publicar Curso'}</span>
-            </button>
-            <button
-              onClick={() => setIsAddingModule(true)}
-              className="inline-flex items-center px-4 py-2 text-sm font-semibold text-white bg-blue-600 rounded-lg shadow-sm hover:bg-blue-700 transition-colors"
-            >
-              + Novo Módulo
             </button>
           </div>
         </div>
       </header>
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-6">
+        {showCourseAiTools && (
+          <div className="p-4 rounded-2xl bg-gradient-to-r from-indigo-50 via-purple-50 to-orange-50 border border-indigo-200 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <div className="text-xs font-black text-indigo-900">✨ Superpoderes IA do Curso</div>
+              <p className="text-[11px] text-slate-600">
+                Gere a grade completa de aulas ou capas cinematográficas estilo Netflix em 1 clique.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={netflixCulture}
+                onChange={(e) => setNetflixCulture(e.target.value as 'ANGOLA_AFRICA' | 'CPLP' | 'GLOBAL')}
+                className="px-2.5 py-2 text-xs font-bold text-slate-700 bg-white border border-slate-300 rounded-lg"
+                title="Identidade cultural das capas IA"
+              >
+                <option value="ANGOLA_AFRICA">🇦🇴 Angola &amp; África</option>
+                <option value="CPLP">🌍 CPLP</option>
+                <option value="GLOBAL">🌐 Global</option>
+              </select>
+              <button
+                type="button"
+                disabled={isGeneratingNetflixCovers || totalLessons === 0}
+                onClick={() => void handleGenerateAllNetflixCovers()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-gradient-to-r from-rose-600 to-orange-600 hover:from-rose-500 hover:to-orange-500 rounded-lg shadow-sm disabled:opacity-50 transition"
+              >
+                <span>🎬</span>
+                <span>
+                  {isGeneratingNetflixCovers
+                    ? 'Gerando Capas Netflix...'
+                    : `Capas Netflix IA (${totalLessons})`}
+                </span>
+              </button>
+              <button
+                type="button"
+                disabled={isAutoPopulating}
+                onClick={() => void handleAutoPopulateCourse()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 rounded-lg shadow-sm disabled:opacity-50 transition"
+              >
+                <span>⚡</span>
+                <span>{isAutoPopulating ? 'Gerando 12 Aulas...' : 'Gerar Grade Completa IA'}</span>
+              </button>
+            </div>
+          </div>
+        )}
         <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed">
           <strong>📌 Política de Vídeos &amp; Materiais Externos:</strong> Hospede as videoaulas no <strong>YouTube em modo «Não Listado» (Unlisted)</strong> ou <strong>Vimeo Privado</strong> (nunca vídeos públicos gratuitos) e configure PDFs no <strong>Google Drive</strong> como <em>«Qualquer pessoa com o link pode ver»</em>. Mantenha todos os links activos ({' '}
           <Link href="/terms#hospedagem-externa" target="_blank" className="underline font-bold">
