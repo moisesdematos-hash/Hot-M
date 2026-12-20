@@ -209,11 +209,6 @@ export default function DashboardMainHubPage() {
               <Link href="/dashboard/developer" className="px-2.5 py-1.5 rounded-lg text-indigo-600 dark:text-indigo-400 font-bold hover:bg-indigo-50 dark:hover:bg-indigo-950/30 transition flex items-center gap-1 whitespace-nowrap shrink-0">
                 <span>🔌</span> API & IA
               </Link>
-              {isAdminOrFinance && (
-                <Link href="/dashboard/admin" className="px-2.5 py-1.5 rounded-lg text-cyan-600 dark:text-cyan-400 font-bold hover:bg-cyan-50 dark:hover:bg-cyan-950/30 transition whitespace-nowrap shrink-0">
-                  🛡️ Admin
-                </Link>
-              )}
             </nav>
           </div>
 
@@ -276,6 +271,15 @@ export default function DashboardMainHubPage() {
                       </p>
                       <p className="text-[11px] text-slate-500 truncate">{user?.email || ''}</p>
                     </div>
+                    {isAdminOrFinance && (
+                      <Link
+                        href="/dashboard/admin"
+                        onClick={() => setProfileMenuOpen(false)}
+                        className="flex items-center gap-2 px-3 py-2 rounded-xl bg-cyan-50/70 dark:bg-cyan-950/40 hover:bg-cyan-100 dark:hover:bg-cyan-900/50 font-bold text-cyan-700 dark:text-cyan-300 transition"
+                      >
+                        <span>🛡️</span> Painel de Administração
+                      </Link>
+                    )}
                     <Link
                       href="/dashboard/profile"
                       onClick={() => setProfileMenuOpen(false)}
