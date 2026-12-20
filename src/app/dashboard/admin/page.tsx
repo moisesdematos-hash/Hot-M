@@ -490,31 +490,90 @@ export default function AdminOperationsPage() {
           </div>
         )}
 
-        {/* Segmented Tabs */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 p-1.5 rounded-2xl bg-slate-900/80 border border-slate-800/80 backdrop-blur-md">
-          {[
-            { id: 'METRICS' as const, label: '📊 Telemetria' },
-            { id: 'ADS' as const, label: '📣 Publicidade' },
-            { id: 'RANKING' as const, label: `🏆 Ranking (${rankedProducts.length})` },
-            { id: 'USERS' as const, label: `👥 Utilizadores (${users.length})` },
-            { id: 'WITHDRAWALS' as const, label: `💸 Saques (${withdrawals.length})` },
-            { id: 'REFUNDS' as const, label: `↩️ Reembolsos (${refunds.length})` },
-            { id: 'AUDIT' as const, label: `🛡️ Auditoria (${auditLogs.length})` },
-            { id: 'SETTINGS' as const, label: '⚙️ Parâmetros' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`h-10 px-3 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center justify-center ${
-                activeTab === tab.id
-                  ? 'bg-gradient-to-r from-cyan-600 to-indigo-600 text-white shadow-lg shadow-cyan-500/20'
-                  : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        {/* 4 Macro-Áreas Executivas + Sub-abas contextuais */}
+        {(() => {
+          const macroGroups = [
+            {
+              id: 'OVERVIEW',
+              label: '📊 Visão & IA',
+              tabs: [{ id: 'METRICS' as const, label: '📊 Telemetria & Nuvens IA' }],
+            },
+            {
+              id: 'FINANCE',
+              label: `💰 Financeiro (${withdrawals.length + refunds.length})`,
+              tabs: [
+                { id: 'WITHDRAWALS' as const, label: `💸 Saques (${withdrawals.length})` },
+                { id: 'REFUNDS' as const, label: `↩️ Reembolsos (${refunds.length})` },
+              ],
+            },
+            {
+              id: 'MARKETPLACE',
+              label: `🏪 Comunidade & Loja (${users.length})`,
+              tabs: [
+                { id: 'USERS' as const, label: `👥 Utilizadores (${users.length})` },
+                { id: 'RANKING' as const, label: `🏆 Ranking (${rankedProducts.length})` },
+                { id: 'ADS' as const, label: '📣 Publicidade (Ads)' },
+              ],
+            },
+            {
+              id: 'SYSTEM',
+              label: '🛡️ Sistema',
+              tabs: [
+                { id: 'AUDIT' as const, label: `🛡️ Auditoria (${auditLogs.length})` },
+                { id: 'SETTINGS' as const, label: '⚙️ Parâmetros Globais' },
+              ],
+            },
+          ];
+
+          const activeGroup =
+            macroGroups.find((g) => g.tabs.some((t) => t.id === activeTab)) || macroGroups[0]!;
+
+          return (
+            <div className="space-y-2.5">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 p-1.5 rounded-2xl bg-slate-900/80 border border-slate-800/80 backdrop-blur-md">
+                {macroGroups.map((group) => {
+                  const isGroupActive = group.id === activeGroup.id;
+                  return (
+                    <button
+                      key={group.id}
+                      type="button"
+                      onClick={() => {
+                        const first = group.tabs[0];
+                        if (first) setActiveTab(first.id);
+                      }}
+                      className={`h-11 px-4 rounded-xl text-xs font-black whitespace-nowrap transition flex items-center justify-center ${
+                        isGroupActive
+                          ? 'bg-gradient-to-r from-cyan-600 to-indigo-600 text-white shadow-lg shadow-cyan-500/20'
+                          : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
+                      }`}
+                    >
+                      {group.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {activeGroup.tabs.length > 1 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {activeGroup.tabs.map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActiveTab(tab.id)}
+                      className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
+                        activeTab === tab.id
+                          ? 'bg-cyan-500/20 border border-cyan-500/50 text-cyan-300'
+                          : 'bg-slate-900/60 border border-slate-800 text-slate-400 hover:text-white hover:border-slate-700'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {isLoading ? (
           <div className="text-center py-20 text-cyan-400 text-sm animate-pulse font-mono">
