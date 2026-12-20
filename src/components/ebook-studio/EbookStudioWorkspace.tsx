@@ -69,6 +69,7 @@ import { renderChartSvgString } from '@/modules/ai-studio/ebook-visuals';
 import EditorialVisualEditor from './EditorialVisualEditor';
 import CoverStudioPanel from './CoverStudioPanel';
 import AiImageGeneratorBar from '@/components/ai-studio/AiImageGeneratorBar';
+import BrandDnaKitPanel from '@/components/ai-studio/BrandDnaKitPanel';
 import YouTubeStudioPanel from './YouTubeStudioPanel';
 
 interface EbookStudioWorkspaceProps {
@@ -2438,6 +2439,27 @@ export default function EbookStudioWorkspace({
                       cover: prev.cover.imageUrl ? prev.cover : { ...prev.cover, imageUrl: url },
                     }));
                   }}
+                />
+              </div>
+
+              <div className="pt-2">
+                <BrandDnaKitPanel
+                  subject={doc.cover.title || doc.title}
+                  context={`${doc.cover.subtitle || doc.subtitle || ''} ${doc.topic || ''}`}
+                  productId={productId}
+                  onApplyEbookCover={(url) =>
+                    updateDoc((prev) => ({
+                      ...prev,
+                      cover: {
+                        ...prev.cover,
+                        imageUrl: url,
+                        layout:
+                          prev.cover.layout === 'MINIMAL_TYPOGRAPHIC'
+                            ? 'EDITORIAL_SPLIT'
+                            : prev.cover.layout,
+                      },
+                    }))
+                  }
                 />
               </div>
             </div>

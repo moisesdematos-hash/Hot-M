@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import FileDropzone from '@/components/storage/FileDropzone';
 import AiImageGeneratorBar from '@/components/ai-studio/AiImageGeneratorBar';
+import BrandDnaKitPanel from '@/components/ai-studio/BrandDnaKitPanel';
 import { ProductReadinessPanel } from '@/components/products/ProductReadinessPanel';
 import { NetProfitCalculator } from '@/components/products/NetProfitCalculator';
 
@@ -569,6 +570,12 @@ export default function EditProductPage() {
               defaultAspectRatio="16:9"
               buttonLabel="✨ Gerar Capa Profissional IA (2 cr.)"
               onGenerated={(url) => setCoverImageUrl(url)}
+            />
+            <BrandDnaKitPanel
+              subject={title}
+              context={description}
+              productId={productId}
+              onApplyProductCover={(url) => setCoverImageUrl(url)}
             />
             <input
               type="url"

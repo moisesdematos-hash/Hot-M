@@ -27,6 +27,8 @@ export default function AiImageGeneratorBar({
   const [style, setStyle] = useState<'PHOTOREALISTIC' | 'EDITORIAL' | 'MODERN_3D' | 'ILLUSTRATION'>(
     'PHOTOREALISTIC'
   );
+  const [culture, setCulture] = useState<'ANGOLA_AFRICA' | 'CPLP' | 'GLOBAL'>('ANGOLA_AFRICA');
+  const [useMockup3d, setUseMockup3d] = useState(false);
   const [aspectRatio, setAspectRatio] = useState<'16:9' | '3:4' | '1:1' | '4:5'>(defaultAspectRatio);
   const [isGenerating, setIsGenerating] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -48,8 +50,9 @@ export default function AiImageGeneratorBar({
         body: JSON.stringify({
           subject: cleanSubject,
           context: context?.trim() || undefined,
-          purpose,
+          purpose: useMockup3d && purpose === 'PRODUCT_COVER' ? 'MOCKUP_3D' : purpose,
           style,
+          culture,
           aspectRatio,
         }),
       });
@@ -84,6 +87,27 @@ export default function AiImageGeneratorBar({
           <option value="MODERN_3D">🧊 3D Moderno</option>
           <option value="ILLUSTRATION">🎨 Ilustração</option>
         </select>
+
+        <select
+          value={culture}
+          onChange={(e) => setCulture(e.target.value as 'ANGOLA_AFRICA' | 'CPLP' | 'GLOBAL')}
+          className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold text-xs"
+        >
+          <option value="ANGOLA_AFRICA">🇦🇴 Angola &amp; África</option>
+          <option value="CPLP">🌍 CPLP (PT/BR)</option>
+          <option value="GLOBAL">🌐 Global</option>
+        </select>
+
+        {purpose === 'PRODUCT_COVER' && (
+          <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold text-xs cursor-pointer">
+            <input
+              type="checkbox"
+              checked={useMockup3d}
+              onChange={(e) => setUseMockup3d(e.target.checked)}
+            />
+            📦 Mockup 3D
+          </label>
+        )}
 
         {showAspectSelector && (
           <select

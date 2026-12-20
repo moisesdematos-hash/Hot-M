@@ -171,7 +171,8 @@ export type AiCreditOperation =
   | 'MARKETING_360'
   | 'AUTO_PREPARE'
   | 'AVATAR_RENDER'
-  | 'IMAGE_GENERATION';
+  | 'IMAGE_GENERATION'
+  | 'BRAND_DNA_KIT';
 
 export const AI_OPERATION_COSTS: Record<AiCreditOperation, number> = {
   WHITEBOARD: 3,
@@ -182,6 +183,7 @@ export const AI_OPERATION_COSTS: Record<AiCreditOperation, number> = {
   AUTO_PREPARE: 15,
   AVATAR_RENDER: 25,
   IMAGE_GENERATION: 2,
+  BRAND_DNA_KIT: 10,
 };
 
 export const AI_PLANS = [

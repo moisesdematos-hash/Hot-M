@@ -36,7 +36,9 @@ export default function CoverStudioPanel({
     : 'bg-white border-slate-200 text-slate-900';
 
   const [aiImageStyle, setAiImageStyle] = useState<'PHOTOREALISTIC' | 'EDITORIAL' | 'MODERN_3D' | 'ILLUSTRATION'>('PHOTOREALISTIC');
+  const [aiCulture, setAiCulture] = useState<'ANGOLA_AFRICA' | 'CPLP' | 'GLOBAL'>('ANGOLA_AFRICA');
   const [isGeneratingAiCover, setIsGeneratingAiCover] = useState(false);
+  const [isIllustratingBook, setIsIllustratingBook] = useState(false);
   const [aiCoverFeedback, setAiCoverFeedback] = useState<string | null>(null);
 
   function updateCover(patch: Partial<EditorialDocumentV2['cover']>) {
@@ -59,6 +61,7 @@ export default function CoverStudioPanel({
           context: `${doc.cover.subtitle || ''} ${doc.topic || ''}`.trim(),
           purpose: 'EBOOK_COVER',
           style: aiImageStyle,
+          culture: aiCulture,
           aspectRatio: '3:4',
         }),
       });
@@ -73,6 +76,113 @@ export default function CoverStudioPanel({
       setAiCoverFeedback(`⚠️ ${err instanceof Error ? err.message : 'Erro ao gerar capa IA.'}`);
     } finally {
       setIsGeneratingAiCover(false);
+    }
+  }
+
+  async function handleAutoIllustrateWholeBook() {
+    const activeSections = doc.sections.filter((s) => s.enabled);
+    if (activeSections.length === 0) {
+      setAiCoverFeedback('⚠️ O e-book precisa de ter pelo menos 1 capítulo ativo.');
+      return;
+    }
+
+    setIsIllustratingBook(true);
+    const totalTasks = 1 + activeSections.length;
+    let completed = 0;
+    let succeeded = 0;
+
+    try {
+      // 1. Cover first
+      setAiCoverFeedback(`🎨 A ilustrar Capa (1/${totalTasks})...`);
+      const coverRes = await fetch('/api/v1/ai-studio/generate-image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subject: doc.cover.title || doc.title,
+          context: `${doc.cover.subtitle || ''} ${doc.topic || ''}`.trim(),
+          purpose: 'EBOOK_COVER',
+          style: aiImageStyle,
+          culture: aiCulture,
+          aspectRatio: '3:4',
+        }),
+      });
+      completed += 1;
+      if (coverRes.ok) {
+        const coverData = await coverRes.json();
+        if (coverData.imageUrl) {
+          succeeded += 1;
+          updateCover({
+            imageUrl: coverData.imageUrl,
+            layout: doc.cover.layout === 'MINIMAL_TYPOGRAPHIC' ? 'EDITORIAL_SPLIT' : doc.cover.layout,
+          });
+        }
+      }
+
+      // 2. Each active chapter with cohesive style & culture
+      for (let i = 0; i < activeSections.length; i += 1) {
+        const sec = activeSections[i];
+        if (!sec) continue;
+        setAiCoverFeedback(`🎨 A ilustrar "${sec.title}" (${completed + 1}/${totalTasks})...`);
+        const chRes = await fetch('/api/v1/ai-studio/generate-image', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            subject: sec.title,
+            context: `Capítulo ${i + 1} do e-book "${doc.title}". Tema: ${doc.topic || ''}`,
+            purpose: 'EBOOK_CHAPTER',
+            style: aiImageStyle,
+            culture: aiCulture,
+            aspectRatio: '16:9',
+          }),
+        });
+        completed += 1;
+        if (chRes.ok) {
+          const chData = await chRes.json();
+          if (chData.imageUrl) {
+            succeeded += 1;
+            const newUrl: string = chData.imageUrl;
+            onUpdateDoc((prev) => ({
+              ...prev,
+              sections: prev.sections.map((s) => {
+                if (s.id !== sec.id) return s;
+                const existingIdx = s.blocks.findIndex((b) => b.type === 'image');
+                if (existingIdx >= 0) {
+                  return {
+                    ...s,
+                    blocks: s.blocks.map((b, idx) =>
+                      idx === existingIdx && b.type === 'image' ? { ...b, url: newUrl } : b
+                    ),
+                  };
+                }
+                return {
+                  ...s,
+                  blocks: [
+                    {
+                      id: `ai_img_${Date.now()}_${i}`,
+                      type: 'image',
+                      url: newUrl,
+                      caption: sec.title,
+                      layout: 'wide',
+                    },
+                    ...s.blocks,
+                  ],
+                };
+              }),
+              updatedAt: new Date().toISOString(),
+            }));
+          }
+        }
+      }
+
+      setAiCoverFeedback(
+        succeeded > 0
+          ? `✅ Livro ilustrado com sucesso! ${succeeded}/${totalTasks} imagens realistas aplicadas na Capa e Capítulos.`
+          : '⚠️ Não foi possível gerar imagens neste momento. Tente novamente em instantes.'
+      );
+    } catch (err) {
+      setAiCoverFeedback(`⚠️ ${err instanceof Error ? err.message : 'Erro ao ilustrar livro.'}`);
+    } finally {
+      setIsIllustratingBook(false);
     }
   }
 
@@ -273,14 +383,34 @@ export default function CoverStudioPanel({
               <option value="MODERN_3D">🧊 3D Moderno</option>
               <option value="ILLUSTRATION">🎨 Ilustração</option>
             </select>
+            <select
+              value={aiCulture}
+              onChange={(e) => setAiCulture(e.target.value as 'ANGOLA_AFRICA' | 'CPLP' | 'GLOBAL')}
+              className="px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold text-xs"
+            >
+              <option value="ANGOLA_AFRICA">🇦🇴 Angola &amp; África</option>
+              <option value="CPLP">🌍 CPLP (PT/BR)</option>
+              <option value="GLOBAL">🌐 Global</option>
+            </select>
             <button
               type="button"
-              disabled={isGeneratingAiCover}
+              disabled={isGeneratingAiCover || isIllustratingBook}
               onClick={() => void handleGenerateAiCover()}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white font-black shadow-xs disabled:opacity-50 transition"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              {isGeneratingAiCover ? 'A gerar imagem realista...' : 'Gerar Capa Realista IA (2 cr.)'}
+              {isGeneratingAiCover ? 'A gerar capa...' : 'Gerar Capa Realista IA (2 cr.)'}
+            </button>
+            <button
+              type="button"
+              disabled={isGeneratingAiCover || isIllustratingBook}
+              onClick={() => void handleAutoIllustrateWholeBook()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black shadow-xs disabled:opacity-50 transition"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              {isIllustratingBook
+                ? 'A ilustrar livro inteiro...'
+                : `Ilustrar Livro Completo (${1 + doc.sections.filter((s) => s.enabled).length} fotos)`}
             </button>
           </div>
           {aiCoverFeedback && (

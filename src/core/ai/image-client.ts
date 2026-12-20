@@ -13,13 +13,17 @@ export type AiImagePurpose =
   | 'EBOOK_COVER'
   | 'EBOOK_CHAPTER'
   | 'PRODUCT_COVER'
-  | 'AD_CREATIVE';
+  | 'AD_CREATIVE'
+  | 'MOCKUP_3D'
+  | 'SALES_BANNER';
 
 export type AiImageStyle =
   | 'PHOTOREALISTIC'
   | 'EDITORIAL'
   | 'MODERN_3D'
   | 'ILLUSTRATION';
+
+export type AiImageCulture = 'ANGOLA_AFRICA' | 'CPLP' | 'GLOBAL';
 
 export type AiImageAspectRatio = '16:9' | '3:4' | '1:1' | '4:5';
 
@@ -28,7 +32,9 @@ export interface GenerateRealisticImageInput {
   context?: string;
   purpose: AiImagePurpose;
   style?: AiImageStyle;
+  culture?: AiImageCulture;
   aspectRatio?: AiImageAspectRatio;
+  brandDnaDirective?: string;
 }
 
 export interface GeneratedImageResult {
@@ -70,12 +76,28 @@ function getStyleDirective(style: AiImageStyle): string {
   }
 }
 
+function getCultureDirective(culture: AiImageCulture): string {
+  switch (culture) {
+    case 'CPLP':
+      return 'modern Lusophone (Portugal & Brazil) contemporary lifestyle and professional aesthetic, warm natural daylight';
+    case 'GLOBAL':
+      return 'international cosmopolitan corporate and Silicon Valley executive aesthetic, diverse global setting';
+    case 'ANGOLA_AFRICA':
+    default:
+      return 'authentic modern Angolan and cosmopolitan African professionals and contemporary Luanda-inspired architectural warmth, confident and aspirational';
+  }
+}
+
 function getPurposeDirective(purpose: AiImagePurpose, aspectRatio: AiImageAspectRatio): string {
   switch (purpose) {
     case 'EBOOK_COVER':
       return `vertical book cover background artwork (${aspectRatio}), strong visual centerpiece with clean breathing room at top and bottom for typography, NO text, NO letters, NO words, NO watermarks`;
     case 'EBOOK_CHAPTER':
       return `wide editorial chapter header image (${aspectRatio}), visual storytelling directly illustrating the concept, NO text, NO letters, NO watermarks`;
+    case 'MOCKUP_3D':
+      return `photorealistic 3D product presentation mockup (${aspectRatio}): sleek physical hardcover book or modern laptop/tablet resting on a luxury minimalist desk with dramatic rim lighting and soft bokeh, blank clean screen/cover art, NO readable text, NO letters, NO watermarks`;
+    case 'SALES_BANNER':
+      return `cinematic wide hero banner for a premium sales page (${aspectRatio}), rich visual depth with clean dark-friendly negative space on the left side for headline overlay, NO text, NO letters, NO watermarks`;
     case 'PRODUCT_COVER':
       return `high-converting digital product showcase thumbnail (${aspectRatio}), vibrant clean composition, eye-catching focal subject, NO text, NO letters, NO logos, NO watermarks`;
     case 'AD_CREATIVE':
@@ -84,13 +106,52 @@ function getPurposeDirective(purpose: AiImagePurpose, aspectRatio: AiImageAspect
   }
 }
 
+export async function createBrandDnaDirective(params: {
+  subject: string;
+  context?: string;
+  style?: AiImageStyle;
+  culture?: AiImageCulture;
+}): Promise<string> {
+  const style = params.style ?? 'PHOTOREALISTIC';
+  const culture = params.culture ?? 'ANGOLA_AFRICA';
+  const fallback = `Cohesive luxury brand visual system: ${getStyleDirective(style)}, ${getCultureDirective(culture)}, consistent warm amber-gold and deep slate color grading.`;
+
+  try {
+    const res = await callGroqChatWithFailover({
+      preferredModel: 'llama-3.1-8b-instant',
+      temperature: 0.45,
+      maxTokens: 110,
+      timeoutMs: 7000,
+      messages: [
+        {
+          role: 'system',
+          content:
+            'You are a creative director defining a unified visual Brand DNA (max 45 words in English). Specify ONE cohesive color palette, lighting mood, texture/material language, and camera look so multiple generated visuals look like one single agency campaign. Output ONLY the Brand DNA sentence.',
+        },
+        {
+          role: 'user',
+          content: `Product/Book: ${params.subject}\nContext: ${(params.context || '').slice(0, 300)}\nStyle: ${style}\nCulture: ${getCultureDirective(culture)}`,
+        },
+      ],
+    });
+    const text = res?.content?.trim().replace(/^["']|["']$/g, '');
+    if (text && text.length >= 20) return text;
+  } catch {
+    // Fallback
+  }
+  return fallback;
+}
+
 async function refineVisualPrompt(input: GenerateRealisticImageInput): Promise<string> {
   const style = input.style ?? 'PHOTOREALISTIC';
+  const culture = input.culture ?? 'ANGOLA_AFRICA';
   const aspectRatio = input.aspectRatio ?? (input.purpose === 'EBOOK_COVER' ? '3:4' : '16:9');
   const styleDirective = getStyleDirective(style);
+  const cultureDirective = getCultureDirective(culture);
   const purposeDirective = getPurposeDirective(input.purpose, aspectRatio);
+  const dnaBlock = input.brandDnaDirective ? ` Brand DNA: ${input.brandDnaDirective}.` : '';
 
-  const fallbackPrompt = `${input.subject}${input.context ? ` — ${input.context.slice(0, 220)}` : ''}. ${purposeDirective}. ${styleDirective}. Strictly no embedded text, no letters, no watermark.`;
+  const fallbackPrompt = `${input.subject}${input.context ? ` — ${input.context.slice(0, 220)}` : ''}. ${purposeDirective}. ${styleDirective}. ${cultureDirective}.${dnaBlock} Strictly no embedded text, no letters, no watermark.`;
 
   try {
     const refined = await callGroqChatWithFailover({
@@ -102,11 +163,11 @@ async function refineVisualPrompt(input: GenerateRealisticImageInput): Promise<s
         {
           role: 'system',
           content:
-            'You are a world-class commercial art director. Convert the user topic (often in Portuguese) into ONE concise, vivid English image-generation prompt (max 70 words). Describe concrete visual objects, environment, lighting, composition, and mood. If people appear and Angola/Africa/CPLP is relevant, depict authentic modern Angolan/African professionals naturally. NEVER include text, letters, logos, or watermarks in the image. Output ONLY the prompt text.',
+            'You are a world-class commercial art director. Convert the user topic (often in Portuguese) into ONE concise, vivid English image-generation prompt (max 75 words). Describe concrete visual objects, environment, lighting, composition, and mood. Strictly respect the Culture and Brand DNA guidelines. NEVER include text, letters, logos, or watermarks in the image. Output ONLY the prompt text.',
         },
         {
           role: 'user',
-          content: `Subject: ${input.subject}\nContext: ${(input.context || '').slice(0, 400)}\nPurpose: ${purposeDirective}\nStyle: ${styleDirective}`,
+          content: `Subject: ${input.subject}\nContext: ${(input.context || '').slice(0, 400)}\nPurpose: ${purposeDirective}\nStyle: ${styleDirective}\nCulture: ${cultureDirective}${dnaBlock}`,
         },
       ],
     });

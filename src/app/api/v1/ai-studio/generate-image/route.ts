@@ -15,14 +15,16 @@ const generateImageSchema = z.object({
   subject: z.string().trim().min(2).max(260),
   context: z.string().trim().max(1000).optional(),
   purpose: z
-    .enum(['EBOOK_COVER', 'EBOOK_CHAPTER', 'PRODUCT_COVER', 'AD_CREATIVE'])
+    .enum(['EBOOK_COVER', 'EBOOK_CHAPTER', 'PRODUCT_COVER', 'AD_CREATIVE', 'MOCKUP_3D', 'SALES_BANNER'])
     .optional()
     .default('PRODUCT_COVER'),
   style: z
     .enum(['PHOTOREALISTIC', 'EDITORIAL', 'MODERN_3D', 'ILLUSTRATION'])
     .optional()
     .default('PHOTOREALISTIC'),
+  culture: z.enum(['ANGOLA_AFRICA', 'CPLP', 'GLOBAL']).optional().default('ANGOLA_AFRICA'),
   aspectRatio: z.enum(['16:9', '3:4', '1:1', '4:5']).optional(),
+  brandDnaDirective: z.string().trim().max(600).optional(),
 });
 
 export async function POST(request: Request) {
