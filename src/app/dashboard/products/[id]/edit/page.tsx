@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import FileDropzone from '@/components/storage/FileDropzone';
@@ -47,6 +47,8 @@ export default function EditProductPage() {
   // Edit form fields
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const titleInputRef = useRef<HTMLInputElement | null>(null);
+  const descriptionInputRef = useRef<HTMLTextAreaElement | null>(null);
   const [coverImageUrl, setCoverImageUrl] = useState('');
   const [assetFileUrl, setAssetFileUrl] = useState('');
 
@@ -509,20 +511,60 @@ export default function EditProductPage() {
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <h2 className="text-lg font-black">1. Informações Gerais, Capa &amp; Entrega</h2>
-          <button
-            type="button"
-            disabled={isImprovingCopy || !title.trim()}
-            onClick={handleImproveCopyWithAi}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-black shadow transition disabled:opacity-50"
-          >
-            <span>✨</span>
-            <span>{isImprovingCopy ? 'A melhorar com IA...' : 'Melhorar Título & Descrição com IA'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={isImprovingCopy || !title.trim()}
+              onClick={handleImproveCopyWithAi}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-black shadow transition disabled:opacity-50"
+            >
+              <span>✨</span>
+              <span>{isImprovingCopy ? 'A melhorar com IA...' : 'Melhorar Título & Descrição com IA'}</span>
+            </button>
+            <button
+              type="submit"
+              disabled={isSaving}
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black shadow transition disabled:opacity-50"
+            >
+              <span>💾</span>
+              <span>{isSaving ? 'A salvar...' : 'Salvar'}</span>
+            </button>
+          </div>
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-slate-500 mb-1">Nome do Produto *</label>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <label className="block text-xs font-bold text-slate-500">Nome do Produto *</label>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  titleInputRef.current?.focus();
+                  titleInputRef.current?.select();
+                }}
+                className="px-2 py-0.5 rounded-lg bg-orange-50 dark:bg-orange-950/40 hover:bg-orange-100 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800 text-[11px] font-bold transition"
+              >
+                ✏️ Editar
+              </button>
+              {title && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTitle('');
+                    setDescription('');
+                    setCoverImageUrl('');
+                    setAssetFileUrl('');
+                    titleInputRef.current?.focus();
+                  }}
+                  className="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 text-slate-600 dark:text-slate-300 hover:text-rose-600 text-[11px] font-bold transition"
+                >
+                  ✕ Limpar
+                </button>
+              )}
+            </div>
+          </div>
           <input
+            ref={titleInputRef}
             type="text"
             required
             value={title}
@@ -535,17 +577,44 @@ export default function EditProductPage() {
                 setAssetFileUrl('');
               }
             }}
-            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-4 py-2.5 text-sm"
+            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-slate-500 mb-1">Descrição Completa</label>
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <label className="block text-xs font-bold text-slate-500">Descrição Completa</label>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  descriptionInputRef.current?.focus();
+                  descriptionInputRef.current?.select();
+                }}
+                className="px-2 py-0.5 rounded-lg bg-orange-50 dark:bg-orange-950/40 hover:bg-orange-100 text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-800 text-[11px] font-bold transition"
+              >
+                ✏️ Editar
+              </button>
+              {description && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDescription('');
+                    descriptionInputRef.current?.focus();
+                  }}
+                  className="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-rose-100 text-slate-600 dark:text-slate-300 hover:text-rose-600 text-[11px] font-bold transition"
+                >
+                  ✕ Limpar
+                </button>
+              )}
+            </div>
+          </div>
           <textarea
-            rows={5}
+            ref={descriptionInputRef}
+            rows={6}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-4 py-2.5 text-sm"
+            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-4 py-2.5 text-sm resize-y focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500"
           />
         </div>
 
