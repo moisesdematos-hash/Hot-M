@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Upload, Sparkles } from 'lucide-react';
 import { getTopicPhotoAlternatives } from '@/modules/ai-studio/ebook-visuals';
 import { getEditorialTheme } from '@/modules/ebook-studio/themes';
@@ -35,12 +35,45 @@ export default function CoverStudioPanel({
     ? 'bg-slate-900 border-slate-800 text-slate-100'
     : 'bg-white border-slate-200 text-slate-900';
 
+  const [aiImageStyle, setAiImageStyle] = useState<'PHOTOREALISTIC' | 'EDITORIAL' | 'MODERN_3D' | 'ILLUSTRATION'>('PHOTOREALISTIC');
+  const [isGeneratingAiCover, setIsGeneratingAiCover] = useState(false);
+  const [aiCoverFeedback, setAiCoverFeedback] = useState<string | null>(null);
+
   function updateCover(patch: Partial<EditorialDocumentV2['cover']>) {
     onUpdateDoc((prev) => ({
       ...prev,
       cover: { ...prev.cover, ...patch },
       updatedAt: new Date().toISOString(),
     }));
+  }
+
+  async function handleGenerateAiCover() {
+    setIsGeneratingAiCover(true);
+    setAiCoverFeedback(null);
+    try {
+      const res = await fetch('/api/v1/ai-studio/generate-image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subject: doc.cover.title || doc.title || 'E-book Profissional',
+          context: `${doc.cover.subtitle || ''} ${doc.topic || ''}`.trim(),
+          purpose: 'EBOOK_COVER',
+          style: aiImageStyle,
+          aspectRatio: '3:4',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Falha ao gerar capa realista com IA.');
+      updateCover({
+        imageUrl: data.imageUrl,
+        layout: doc.cover.layout === 'MINIMAL_TYPOGRAPHIC' ? 'EDITORIAL_SPLIT' : doc.cover.layout,
+      });
+      setAiCoverFeedback(`✅ Capa realista gerada via ${data.providerUsed} (${data.modelUsed}).`);
+    } catch (err) {
+      setAiCoverFeedback(`⚠️ ${err instanceof Error ? err.message : 'Erro ao gerar capa IA.'}`);
+    } finally {
+      setIsGeneratingAiCover(false);
+    }
   }
 
   function handleCoverImageUpload(file: File) {
@@ -226,6 +259,33 @@ export default function CoverStudioPanel({
               className="w-full h-9 rounded-lg border cursor-pointer"
             />
           </div>
+        </div>
+
+        <div className="p-3 rounded-xl border border-orange-500/30 bg-orange-50/50 dark:bg-orange-950/20 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={aiImageStyle}
+              onChange={(e) => setAiImageStyle(e.target.value as 'PHOTOREALISTIC' | 'EDITORIAL' | 'MODERN_3D' | 'ILLUSTRATION')}
+              className="px-2.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold text-xs"
+            >
+              <option value="PHOTOREALISTIC">📷 Fotorrealista</option>
+              <option value="EDITORIAL">✨ Editorial Luxo</option>
+              <option value="MODERN_3D">🧊 3D Moderno</option>
+              <option value="ILLUSTRATION">🎨 Ilustração</option>
+            </select>
+            <button
+              type="button"
+              disabled={isGeneratingAiCover}
+              onClick={() => void handleGenerateAiCover()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-500 hover:to-amber-500 text-white font-black shadow-xs disabled:opacity-50 transition"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              {isGeneratingAiCover ? 'A gerar imagem realista...' : 'Gerar Capa Realista IA (2 cr.)'}
+            </button>
+          </div>
+          {aiCoverFeedback && (
+            <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">{aiCoverFeedback}</p>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-3">

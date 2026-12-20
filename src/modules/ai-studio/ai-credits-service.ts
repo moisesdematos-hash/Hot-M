@@ -170,7 +170,8 @@ export type AiCreditOperation =
   | 'REVIEW_OR_EXPAND'
   | 'MARKETING_360'
   | 'AUTO_PREPARE'
-  | 'AVATAR_RENDER';
+  | 'AVATAR_RENDER'
+  | 'IMAGE_GENERATION';
 
 export const AI_OPERATION_COSTS: Record<AiCreditOperation, number> = {
   WHITEBOARD: 3,
@@ -180,6 +181,7 @@ export const AI_OPERATION_COSTS: Record<AiCreditOperation, number> = {
   MARKETING_360: 5,
   AUTO_PREPARE: 15,
   AVATAR_RENDER: 25,
+  IMAGE_GENERATION: 2,
 };
 
 export const AI_PLANS = [

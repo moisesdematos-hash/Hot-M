@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import FileDropzone from '@/components/storage/FileDropzone';
+import AiImageGeneratorBar from '@/components/ai-studio/AiImageGeneratorBar';
 import { NetProfitCalculator } from '@/components/products/NetProfitCalculator';
 
 import type { ProductType } from '@/modules/products/schemas';
@@ -291,6 +292,22 @@ export default function NewProductPage() {
               if (res.publicUrl) setCoverImageUrl(res.publicUrl);
             }}
           />
+          <AiImageGeneratorBar
+            subject={title}
+            context={description}
+            purpose="PRODUCT_COVER"
+            defaultAspectRatio="16:9"
+            buttonLabel="✨ Gerar Capa Profissional IA (2 cr.)"
+            onGenerated={(url) => setCoverImageUrl(url)}
+          />
+          {coverImageUrl && !/\.(mp4|webm)(\?.*)?$/i.test(coverImageUrl) && (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={coverImageUrl}
+              alt="Pré-visualização da capa"
+              className="w-full max-w-xs h-36 object-cover rounded-xl border border-slate-200 dark:border-slate-700"
+            />
+          )}
           <input
             id="coverImage"
             type="url"

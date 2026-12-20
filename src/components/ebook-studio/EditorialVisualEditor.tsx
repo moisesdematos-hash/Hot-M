@@ -143,6 +143,41 @@ export default function EditorialVisualEditor({
     setShowInsertMenu(false);
   }
 
+  const [generatingImageBlockId, setGeneratingImageBlockId] = useState<string | null>(null);
+  const [chapterImageStyle, setChapterImageStyle] = useState<'PHOTOREALISTIC' | 'EDITORIAL' | 'MODERN_3D' | 'ILLUSTRATION'>('PHOTOREALISTIC');
+  const [imageAiFeedback, setImageAiFeedback] = useState<string | null>(null);
+
+  async function handleGenerateAiBlockImage(blockId: string, caption?: string) {
+    if (!activeSection) return;
+    setGeneratingImageBlockId(blockId);
+    setImageAiFeedback(null);
+    try {
+      const res = await fetch('/api/v1/ai-studio/generate-image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subject: caption?.trim() || activeSection.title || doc.title,
+          context: `Capítulo do e-book "${doc.title}": ${activeSection.title}. Tema: ${doc.topic || ''}`,
+          purpose: 'EBOOK_CHAPTER',
+          style: chapterImageStyle,
+          aspectRatio: '16:9',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Falha ao gerar imagem realista.');
+      onUpdateDoc((prev) =>
+        updateBlockInSection(prev, activeSection.id, blockId, (b) =>
+          b.type === 'image' ? { ...b, url: data.imageUrl } : b
+        )
+      );
+      setImageAiFeedback(`✅ Imagem realista gerada (${data.providerUsed}).`);
+    } catch (err) {
+      setImageAiFeedback(`⚠️ ${err instanceof Error ? err.message : 'Erro ao gerar imagem IA.'}`);
+    } finally {
+      setGeneratingImageBlockId(null);
+    }
+  }
+
   function handleImageFileUpload(blockId: string, file: File) {
     if (!activeSection) return;
     const reader = new FileReader();
@@ -765,6 +800,25 @@ export default function EditorialVisualEditor({
                           {isSelected && (
                             <div className="p-2.5 rounded-xl bg-slate-100 text-slate-800 space-y-2 text-[11px]">
                               <div className="flex flex-wrap items-center gap-2">
+                                <select
+                                  value={chapterImageStyle}
+                                  onChange={(e) => setChapterImageStyle(e.target.value as 'PHOTOREALISTIC' | 'EDITORIAL' | 'MODERN_3D' | 'ILLUSTRATION')}
+                                  className="px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold"
+                                >
+                                  <option value="PHOTOREALISTIC">📷 Fotorrealista</option>
+                                  <option value="EDITORIAL">✨ Editorial</option>
+                                  <option value="MODERN_3D">🧊 3D Moderno</option>
+                                  <option value="ILLUSTRATION">🎨 Ilustração</option>
+                                </select>
+                                <button
+                                  type="button"
+                                  disabled={generatingImageBlockId === block.id}
+                                  onClick={() => void handleGenerateAiBlockImage(block.id, block.caption)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gradient-to-r from-orange-600 to-amber-600 text-white font-black disabled:opacity-50"
+                                >
+                                  <Sparkles className="w-3 h-3" />
+                                  {generatingImageBlockId === block.id ? 'Gerando...' : 'Gerar Imagem Realista IA (2 cr.)'}
+                                </button>
                                 <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold cursor-pointer">
                                   <Upload className="w-3 h-3" /> Carregar Foto
                                   <input
@@ -796,6 +850,9 @@ export default function EditorialVisualEditor({
                                   </button>
                                 ))}
                               </div>
+                              {imageAiFeedback && (
+                                <p className="text-[11px] font-semibold text-slate-700">{imageAiFeedback}</p>
+                              )}
                               <div className="flex gap-1.5 overflow-x-auto pb-1">
                                 {getTopicPhotoAlternatives(`${activeSection.title} ${doc.title}`).map((u, i) => (
                                   <button

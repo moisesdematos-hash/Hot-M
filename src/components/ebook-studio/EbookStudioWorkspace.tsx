@@ -68,6 +68,7 @@ import {
 import { renderChartSvgString } from '@/modules/ai-studio/ebook-visuals';
 import EditorialVisualEditor from './EditorialVisualEditor';
 import CoverStudioPanel from './CoverStudioPanel';
+import AiImageGeneratorBar from '@/components/ai-studio/AiImageGeneratorBar';
 import YouTubeStudioPanel from './YouTubeStudioPanel';
 
 interface EbookStudioWorkspaceProps {
@@ -2418,6 +2419,27 @@ export default function EbookStudioWorkspace({
                   <p className="text-slate-700">{marketingKit.salesPageSubheadline}</p>
                 </div>
               )}
+
+              <div className="pt-2 space-y-2">
+                <div className="text-xs font-black text-slate-700 dark:text-slate-200">
+                  🎨 Criativo Realista para Anúncios &amp; Redes Sociais (Marketing 360°)
+                </div>
+                <AiImageGeneratorBar
+                  subject={marketingKit?.salesPageHeadline || doc.title}
+                  context={`${marketingKit?.salesPageSubheadline || doc.subtitle || ''} ${doc.topic || ''}`}
+                  purpose="AD_CREATIVE"
+                  defaultAspectRatio="1:1"
+                  showAspectSelector
+                  showInlinePreview
+                  buttonLabel="✨ Gerar Criativo Realista IA (2 cr.)"
+                  onGenerated={(url) => {
+                    updateDoc((prev) => ({
+                      ...prev,
+                      cover: prev.cover.imageUrl ? prev.cover : { ...prev.cover, imageUrl: url },
+                    }));
+                  }}
+                />
+              </div>
             </div>
           </div>
         )}

@@ -4,6 +4,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import FileDropzone from '@/components/storage/FileDropzone';
+import AiImageGeneratorBar from '@/components/ai-studio/AiImageGeneratorBar';
 import { ProductReadinessPanel } from '@/components/products/ProductReadinessPanel';
 import { NetProfitCalculator } from '@/components/products/NetProfitCalculator';
 
@@ -560,6 +561,14 @@ export default function EditProductPage() {
               onUploaded={(res) => {
                 if (res.publicUrl) setCoverImageUrl(res.publicUrl);
               }}
+            />
+            <AiImageGeneratorBar
+              subject={title}
+              context={description}
+              purpose="PRODUCT_COVER"
+              defaultAspectRatio="16:9"
+              buttonLabel="✨ Gerar Capa Profissional IA (2 cr.)"
+              onGenerated={(url) => setCoverImageUrl(url)}
             />
             <input
               type="url"
