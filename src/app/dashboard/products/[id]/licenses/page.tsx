@@ -37,6 +37,7 @@ export default function ProductLicensesPage({
   const [aiTestLoading, setAiTestLoading] = useState(false);
   const [aiTestReply, setAiTestReply] = useState<string | null>(null);
   const [apiOrigin, setApiOrigin] = useState('https://hot-m.vercel.app');
+  const [activeLicenseTab, setActiveLicenseTab] = useState<'KEYS' | 'AI_CLOUD' | 'CODE'>('KEYS');
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -232,6 +233,31 @@ const data = await res.json();
         </div>
       )}
 
+      {/* Navegação Simplificada em 3 Abas */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+        {[
+          { id: 'KEYS' as const, label: `🔑 1. Chaves & Emissão (${licenses.length})` },
+          { id: 'AI_CLOUD' as const, label: '☁️ 2. HOT-M AI Cloud Híbrido' },
+          { id: 'CODE' as const, label: '💻 3. Código de Integração' },
+        ].map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setActiveLicenseTab(t.id)}
+            className={`py-2.5 px-4 rounded-xl text-xs font-black transition ${
+              activeLicenseTab === t.id
+                ? 'bg-orange-600 text-white shadow-md'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* ABA 1: Chaves & Emissão */}
+      {activeLicenseTab === 'KEYS' && (
+      <div className="space-y-6">
       {/* Manual License Generator */}
       <form
         onSubmit={handleCreateManual}
@@ -411,8 +437,11 @@ const data = await res.json();
           </div>
         )}
       </div>
+      </div>
+      )}
 
-      {/* Integration Snippet */}
+      {/* ABA 3: Código de Integração */}
+      {activeLicenseTab === 'CODE' && (
       <div className="p-6 rounded-2xl border border-indigo-200 dark:border-indigo-900/60 bg-slate-950 text-slate-100 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div>
@@ -435,9 +464,10 @@ const data = await res.json();
           {verifySnippet}
         </pre>
       </div>
+      )}
 
-      {/* HOT-M AI Cloud Híbrido — IA Nativa para o SaaS/App do Produtor */}
-      {(() => {
+      {/* ABA 2: HOT-M AI Cloud Híbrido — IA Nativa para o SaaS/App do Produtor */}
+      {activeLicenseTab === 'AI_CLOUD' && (() => {
         const quotaNum = Math.max(1, Number(aiMonthlyQuota) || 100);
         const firstActiveKey =
           licenses.find((l) => l.status === 'ACTIVE')?.licenseKey || 'HOTM-XXXX-XXXX-XXXX';
