@@ -28,6 +28,50 @@ export default function FileDropzone({
     setError(null);
 
     try {
+      // 1. Direct-to-Supabase Signed Upload (bypasses Vercel's 4.5 MB serverless body limit — supports up to 50 MB!)
+      const signRes = await fetch('/api/v1/storage/signed-upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bucket,
+          fileName: file.name,
+          contentType: file.type || 'application/octet-stream',
+          size: file.size,
+        }),
+      });
+
+      if (signRes.ok) {
+        const signData = await signRes.json();
+        const putRes = await fetch(signData.signedUrl, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': file.type || 'application/octet-stream',
+            'x-upsert': 'false',
+          },
+          body: file,
+        });
+
+        if (putRes.ok) {
+          setUploadedFileName(signData.fileName || file.name);
+          onUploaded({
+            path: signData.path,
+            publicUrl: signData.publicUrl ?? null,
+            fileName: signData.fileName || file.name,
+          });
+          return;
+        }
+      } else if (signRes.status === 400 || signRes.status === 401) {
+        const errData = await signRes.json().catch(() => ({}));
+        throw new Error(errData.error || 'Arquivo inválido para upload.');
+      }
+
+      // 2. Fallback via server route for small files (<= 4 MB)
+      if (file.size > 4.2 * 1024 * 1024) {
+        throw new Error(
+          'Arquivo acima de 4 MB: o upload direto falhou temporariamente. Comprima o PDF ou cole um link do Google Drive abaixo.'
+        );
+      }
+
       const formData = new FormData();
       formData.append('file', file);
       formData.append('bucket', bucket);
@@ -37,8 +81,21 @@ export default function FileDropzone({
         body: formData,
       });
 
-      const data = await res.json();
-      if (!res.ok) {
+      if (res.status === 413) {
+        throw new Error(
+          'Arquivo demasiado grande para o limite de envio (4,5 MB). Comprima o PDF ou cole o link do Google Drive no campo abaixo.'
+        );
+      }
+
+      const rawText = await res.text();
+      let data: { error?: string; path?: string; publicUrl?: string | null; fileName?: string } = {};
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        throw new Error('Falha temporária no envio do arquivo. Tente novamente ou use um link do Google Drive.');
+      }
+
+      if (!res.ok || !data.path) {
         throw new Error(data.error || 'Falha no upload do arquivo.');
       }
 
