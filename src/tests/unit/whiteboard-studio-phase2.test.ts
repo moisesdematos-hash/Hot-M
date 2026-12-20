@@ -21,8 +21,10 @@ describe('Whiteboard Studio 2.0 — Phase 2 Progressive Vector Drawing & Hand En
     expect(VECTOR_ASSETS.professor).toBeTruthy();
     expect(VECTOR_ASSETS.engineer).toBeTruthy();
 
+    const singleStrokeKeys = VECTOR_ASSET_LIST.filter((a) => a.strokes.length < 2).map((a) => a.key);
+    expect(singleStrokeKeys).toEqual([]);
     for (const asset of VECTOR_ASSET_LIST) {
-      expect(asset.strokes.length).toBeGreaterThanOrEqual(2);
+      expect(asset.strokes.length, `asset ${asset.key} strokes`).toBeGreaterThanOrEqual(2);
       for (const stroke of asset.strokes) {
         expect(stroke.points.length).toBeGreaterThanOrEqual(2);
         for (const pt of stroke.points) {

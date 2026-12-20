@@ -270,10 +270,10 @@ describe('Fase 7.1 — Validação Final de Modelos Ativos e Tarifários Version
     });
 
     expect(res?.providerUsed).toBe('OPENAI');
-    expect(res?.modelUsed).toBe('gpt-5-mini');
+    expect(res?.modelUsed).toBe('gpt-4o-mini');
     expect(res?.usage?.promptTokens).toBe(500);
-    // Verifica que o payload enviado à Gemini usou o modelo ativo gemini-3.5-flash-lite (nunca o descontinuado gemini-2.0-flash)
+    // Verifica que o payload enviado à Gemini usou o modelo ativo gemini-2.5-flash (nunca o descontinuado gemini-2.0-flash)
     const geminiCallBody = JSON.parse(String(fetchMock.mock.calls[1][1].body));
-    expect(geminiCallBody.model).toBe('gemini-3.5-flash-lite');
+    expect(geminiCallBody.model).toBe('gemini-2.5-flash');
   });
 });

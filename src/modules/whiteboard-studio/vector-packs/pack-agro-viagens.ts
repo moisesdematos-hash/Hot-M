@@ -94,6 +94,7 @@ export const PACK_AGRO_VIAGENS: Record<string, VectorAssetDefinition> = {
     keywords: ['irrigacao', 'agua', 'chuva', 'recurso hidrico', 'gota', 'regadio'],
     strokes: [
       stroke([[0.5, 0.16], [0.74, 0.56], [0.68, 0.76], [0.5, 0.84], [0.32, 0.76], [0.26, 0.56]], { role: 'accent', fill: 'accent_soft', w: 1.35, close: true }),
+      stroke([[0.42, 0.52], [0.38, 0.64], [0.44, 0.72]], { role: 'marker', w: 1.0 }),
     ],
   },
   solar_panel: {

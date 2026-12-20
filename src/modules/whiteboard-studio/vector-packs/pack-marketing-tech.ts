@@ -224,6 +224,7 @@ export const PACK_MARKETING_TECH: Record<string, VectorAssetDefinition> = {
     keywords: ['prova social', 'depoimento', 'avaliacao', 'estrela', 'reputacao', 'qualidade'],
     strokes: [
       { points: starPoints(0.5, 0.5, 0.34, 0.15, 5), colorRole: 'accent', fillRole: 'accent_soft', lineWidthScale: 1.35 },
+      { points: starPoints(0.5, 0.5, 0.16, 0.07, 5), colorRole: 'primary', lineWidthScale: 1.0 },
     ],
   },
   click_cursor: {

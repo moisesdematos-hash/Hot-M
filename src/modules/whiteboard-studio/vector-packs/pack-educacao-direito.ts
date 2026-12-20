@@ -237,6 +237,7 @@ export const PACK_EDUCACAO_DIREITO: Record<string, VectorAssetDefinition> = {
     keywords: ['organizacao', 'pasta', 'modulo', 'biblioteca', 'acervo', 'material'],
     strokes: [
       stroke([[0.16, 0.24], [0.42, 0.24], [0.48, 0.34], [0.84, 0.34], [0.84, 0.78], [0.16, 0.78]], { role: 'marker', fill: 'accent_soft', w: 1.35, close: true }),
+      stroke([[0.22, 0.44], [0.78, 0.44]], { role: 'accent', w: 1.1 }),
     ],
   },
   magnifying_glass: {

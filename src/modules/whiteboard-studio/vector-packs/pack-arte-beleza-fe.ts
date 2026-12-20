@@ -385,6 +385,7 @@ export const PACK_ARTE_BELEZA_FE: Record<string, VectorAssetDefinition> = {
     keywords: ['sapato', 'calcado', 'elegancia', 'moda feminina', 'acessorios'],
     strokes: [
       stroke([[0.18, 0.4], [0.46, 0.68], [0.84, 0.72], [0.84, 0.8], [0.44, 0.8], [0.26, 0.6], [0.26, 0.8], [0.18, 0.8]], { role: 'accent', fill: 'accent_soft', w: 1.35, close: true }),
+      stroke([[0.22, 0.46], [0.44, 0.7]], { role: 'marker', w: 1.0 }),
     ],
   },
   crown_vip: {
@@ -395,6 +396,7 @@ export const PACK_ARTE_BELEZA_FE: Record<string, VectorAssetDefinition> = {
     keywords: ['coroa', 'rei', 'rainha', 'lider', 'autoridade', 'vip', 'excelencia'],
     strokes: [
       stroke([[0.18, 0.72], [0.18, 0.34], [0.36, 0.52], [0.5, 0.26], [0.64, 0.52], [0.82, 0.34], [0.82, 0.72]], { role: 'accent', fill: 'accent_soft', w: 1.4, close: true }),
+      stroke([[0.22, 0.64], [0.78, 0.64]], { role: 'marker', w: 1.1 }),
     ],
   },
   medal_gold: {
@@ -428,6 +430,7 @@ export const PACK_ARTE_BELEZA_FE: Record<string, VectorAssetDefinition> = {
     keywords: ['paz', 'espirito', 'fe', 'liberdade', 'bencao', 'esperanca', 'perdao'],
     strokes: [
       stroke([[0.18, 0.56], [0.36, 0.3], [0.54, 0.42], [0.76, 0.26], [0.68, 0.56], [0.82, 0.68], [0.44, 0.7]], { role: 'marker', fill: 'accent_soft', w: 1.35, close: true }),
+      stroke([[0.42, 0.48], [0.62, 0.44]], { role: 'accent', w: 1.0 }),
     ],
   },
   church_chapel: {
