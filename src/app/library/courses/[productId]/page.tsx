@@ -2,6 +2,10 @@
 
 import React, { useEffect, useState, useCallback, use } from 'react';
 import Link from 'next/link';
+import {
+  extractLessonThumbnail,
+  stripLessonThumbnailMeta,
+} from '@/modules/lms/lesson-thumbnail-helper';
 import LessonCommunityAndCertificate from '@/components/lms/LessonCommunityAndCertificate';
 import AiLessonTutor from '@/components/lms/AiLessonTutor';
 import LessonInteractivePlayer from '@/components/lms/LessonInteractivePlayer';
@@ -311,6 +315,7 @@ export default function StudentCourseClassroomPage({
                     ) : (
                       <video
                         src={currentLesson.contentUrl}
+                        poster={extractLessonThumbnail(currentLesson.bodyText) || undefined}
                         controls
                         className="w-full h-full bg-black object-contain"
                       />
@@ -318,36 +323,77 @@ export default function StudentCourseClassroomPage({
                   ) : (
                     <LessonInteractivePlayer
                       lessonTitle={currentLesson.title}
-                      bodyText={currentLesson.bodyText}
+                      bodyText={stripLessonThumbnailMeta(currentLesson.bodyText)}
                     />
                   )
                 ) : currentLesson.contentType === 'AUDIO' ? (
-                  <div className="w-full h-full flex flex-col items-center justify-center p-8 bg-slate-900">
-                    <div className="text-4xl mb-4">🎙️</div>
-                    <audio src={currentLesson.contentUrl || ''} controls className="w-full max-w-md" />
+                  <div className="w-full h-full flex flex-col items-center justify-center p-8 bg-slate-900 relative">
+                    {extractLessonThumbnail(currentLesson.bodyText) && (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={extractLessonThumbnail(currentLesson.bodyText) || ''}
+                        alt={currentLesson.title}
+                        className="absolute inset-0 w-full h-full object-cover opacity-30"
+                      />
+                    )}
+                    <div className="relative z-10 flex flex-col items-center w-full">
+                      <div className="text-4xl mb-4">🎙️</div>
+                      <audio src={currentLesson.contentUrl || ''} controls className="w-full max-w-md" />
+                    </div>
                   </div>
                 ) : currentLesson.contentType === 'PDF' ? (
-                  <div className="w-full h-full flex flex-col items-center justify-center p-8 bg-slate-900">
-                    <div className="text-4xl mb-3">📄</div>
-                    <p className="text-sm font-semibold mb-3">Material Complementar em PDF</p>
-                    {currentLesson.contentUrl && (
-                      <a
-                        href={currentLesson.contentUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="px-5 py-2.5 bg-blue-600 rounded-xl text-xs font-bold hover:bg-blue-500 transition-colors shadow-lg"
-                      >
-                        Baixar Arquivo PDF
-                      </a>
+                  <div className="w-full h-full flex flex-col items-center justify-center p-8 bg-slate-900 relative">
+                    {extractLessonThumbnail(currentLesson.bodyText) && (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={extractLessonThumbnail(currentLesson.bodyText) || ''}
+                        alt={currentLesson.title}
+                        className="absolute inset-0 w-full h-full object-cover opacity-30"
+                      />
                     )}
+                    <div className="relative z-10 flex flex-col items-center">
+                      <div className="text-4xl mb-3">📄</div>
+                      <p className="text-sm font-semibold mb-3">Material Complementar em PDF</p>
+                      {currentLesson.contentUrl && (
+                        <a
+                          href={currentLesson.contentUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-5 py-2.5 bg-blue-600 rounded-xl text-xs font-bold hover:bg-blue-500 transition-colors shadow-lg"
+                        >
+                          Baixar Arquivo PDF
+                        </a>
+                      )}
+                    </div>
                   </div>
                 ) : (
                   <LessonInteractivePlayer
                     lessonTitle={currentLesson.title}
-                    bodyText={currentLesson.bodyText}
+                    bodyText={stripLessonThumbnailMeta(currentLesson.bodyText)}
                   />
                 )}
               </div>
+
+              {/* Netflix-style Cinematic Lesson Banner (when thumbnail is set) */}
+              {extractLessonThumbnail(currentLesson.bodyText) && (
+                <div className="relative rounded-2xl overflow-hidden border border-slate-800 h-28 sm:h-36 flex items-end p-5">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={extractLessonThumbnail(currentLesson.bodyText) || ''}
+                    alt={currentLesson.title}
+                    className="absolute inset-0 w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-transparent" />
+                  <div className="relative z-10">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">
+                      🎬 Episódio • {curriculum.title}
+                    </span>
+                    <h3 className="text-base sm:text-lg font-black text-white leading-tight">
+                      {currentLesson.title}
+                    </h3>
+                  </div>
+                </div>
+              )}
 
               {/* Lesson Info & Actions Bar */}
               <div className="bg-slate-900 p-6 rounded-2xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -374,11 +420,11 @@ export default function StudentCourseClassroomPage({
               </div>
 
               {/* Lesson Body / Notes */}
-              {currentLesson.bodyText && (
+              {stripLessonThumbnailMeta(currentLesson.bodyText) && (
                 <div className="bg-slate-900 p-6 rounded-2xl border border-slate-800 space-y-3">
                   <h3 className="text-sm font-bold text-slate-200">Material de Apoio e Resumo</h3>
                   <div className="text-sm text-slate-300 whitespace-pre-line leading-relaxed">
-                    {currentLesson.bodyText}
+                    {stripLessonThumbnailMeta(currentLesson.bodyText)}
                   </div>
                 </div>
               )}
@@ -407,7 +453,7 @@ export default function StudentCourseClassroomPage({
                 key={currentLesson.id}
                 lessonId={currentLesson.id}
                 lessonTitle={currentLesson.title}
-                lessonContent={currentLesson.bodyText}
+                lessonContent={stripLessonThumbnailMeta(currentLesson.bodyText)}
               />
 
               {/* Certificado 100%, Comentários da Aula e Avaliação Verificada */}
@@ -461,33 +507,52 @@ export default function StudentCourseClassroomPage({
                 <div className="space-y-1">
                   {mod.lessons.map((lesson) => {
                     const isActive = lesson.id === activeLessonId;
+                    const lessonThumb = extractLessonThumbnail(lesson.bodyText);
                     return (
                       <button
                         key={lesson.id}
                         onClick={() => setActiveLessonId(lesson.id)}
-                        className={`w-full text-left p-2.5 rounded-xl text-xs flex items-center justify-between gap-2 transition-all ${
+                        className={`w-full text-left p-2 rounded-xl text-xs flex items-center justify-between gap-2.5 transition-all ${
                           isActive
                             ? 'bg-blue-600 text-white font-semibold shadow-md'
                             : 'bg-slate-900/40 hover:bg-slate-800 text-slate-300 border border-slate-800/60'
                         }`}
                       >
-                        <div className="flex items-center space-x-2.5 truncate">
-                          <span
-                            className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold ${
-                              lesson.isCompleted
-                                ? isActive
-                                  ? 'bg-white text-blue-600'
-                                  : 'bg-emerald-500 text-white'
-                                : isActive
-                                ? 'bg-blue-700 text-white'
-                                : 'bg-slate-800 text-slate-500'
-                            }`}
-                          >
-                            {lesson.isCompleted ? '✓' : '•'}
-                          </span>
+                        <div className="flex items-center space-x-2.5 min-w-0">
+                          {lessonThumb ? (
+                            <div className="relative w-14 h-9 rounded-lg overflow-hidden shrink-0 border border-white/15">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={lessonThumb}
+                                alt={lesson.title}
+                                className="w-full h-full object-cover"
+                              />
+                              <span
+                                className={`absolute bottom-0.5 right-0.5 w-3.5 h-3.5 rounded-full flex items-center justify-center text-[8px] font-black ${
+                                  lesson.isCompleted ? 'bg-emerald-500 text-white' : 'bg-black/75 text-white'
+                                }`}
+                              >
+                                {lesson.isCompleted ? '✓' : '▶'}
+                              </span>
+                            </div>
+                          ) : (
+                            <span
+                              className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-bold shrink-0 ${
+                                lesson.isCompleted
+                                  ? isActive
+                                    ? 'bg-white text-blue-600'
+                                    : 'bg-emerald-500 text-white'
+                                  : isActive
+                                  ? 'bg-blue-700 text-white'
+                                  : 'bg-slate-800 text-slate-500'
+                              }`}
+                            >
+                              {lesson.isCompleted ? '✓' : '•'}
+                            </span>
+                          )}
                           <span className="truncate">{lesson.title}</span>
                         </div>
-                        <span className="text-[10px] opacity-60 uppercase font-mono">
+                        <span className="text-[10px] opacity-60 uppercase font-mono shrink-0">
                           {lesson.contentType}
                         </span>
                       </button>

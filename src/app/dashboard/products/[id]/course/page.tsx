@@ -2,6 +2,12 @@
 
 import React, { useEffect, useState, useCallback, use } from 'react';
 import Link from 'next/link';
+import AiImageGeneratorBar from '@/components/ai-studio/AiImageGeneratorBar';
+import {
+  extractLessonThumbnail,
+  injectLessonThumbnail,
+  stripLessonThumbnailMeta,
+} from '@/modules/lms/lesson-thumbnail-helper';
 
 interface Lesson {
   id: string;
@@ -56,6 +62,8 @@ export default function CreatorCourseEditorPage({
 
   // Edit lesson & Direct Upload & AI Auto-Populate state
   const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
+  const [isGeneratingNetflixCovers, setIsGeneratingNetflixCovers] = useState(false);
+  const [netflixCulture, setNetflixCulture] = useState<'ANGOLA_AFRICA' | 'CPLP' | 'GLOBAL'>('ANGOLA_AFRICA');
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [isUploadingMedia, setIsUploadingMedia] = useState(false);
   const [isAutoPopulating, setIsAutoPopulating] = useState(false);
@@ -310,6 +318,70 @@ export default function CreatorCourseEditorPage({
     }
   };
 
+  const handleGenerateAllNetflixCovers = async () => {
+    if (!course) return;
+    const allLessons = course.modules.flatMap((m) =>
+      m.lessons.map((l) => ({ moduleTitle: m.title, lesson: l }))
+    );
+    if (allLessons.length === 0) {
+      setError('Adicione pelo menos 1 aula antes de gerar as capas estilo Netflix.');
+      return;
+    }
+
+    setIsGeneratingNetflixCovers(true);
+    setError(null);
+    setSuccess(null);
+
+    let done = 0;
+    let updated = 0;
+    try {
+      for (const item of allLessons) {
+        setSuccess(`🎬 A gerar capa Netflix (${done + 1}/${allLessons.length}): ${item.lesson.title}...`);
+        const imgRes = await fetch('/api/v1/ai-studio/generate-image', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            subject: item.lesson.title,
+            context: `Aula do curso "${course.title}" — Módulo "${item.moduleTitle}". Miniatura estilo Netflix/MasterClass.`,
+            purpose: 'SALES_BANNER',
+            style: 'EDITORIAL',
+            culture: netflixCulture,
+            aspectRatio: '16:9',
+          }),
+        });
+        done += 1;
+        if (!imgRes.ok) continue;
+        const imgData = await imgRes.json();
+        if (!imgData.imageUrl) continue;
+
+        const nextBody = injectLessonThumbnail(item.lesson.bodyText, imgData.imageUrl);
+        const saveRes = await fetch(`/api/v1/lms/lessons/${item.lesson.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            title: item.lesson.title,
+            contentType: item.lesson.contentType,
+            contentUrl: item.lesson.contentUrl || null,
+            bodyText: nextBody,
+            orderIndex: item.lesson.orderIndex,
+          }),
+        });
+        if (saveRes.ok) updated += 1;
+      }
+
+      await loadCurriculum();
+      setSuccess(
+        updated > 0
+          ? `🎬 Capas estilo Netflix aplicadas em ${updated}/${allLessons.length} aulas! Clique em "Ver como Aluno" para conferir.`
+          : 'Não foi possível gerar capas neste momento. Tente novamente em segundos.'
+      );
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao gerar capas Netflix.');
+    } finally {
+      setIsGeneratingNetflixCovers(false);
+    }
+  };
+
   const totalLessons = course?.modules.reduce((acc, m) => acc + m.lessons.length, 0) ?? 0;
 
   return (
@@ -330,6 +402,29 @@ export default function CreatorCourseEditorPage({
             </h1>
           </div>
           <div className="flex items-center gap-2.5 flex-wrap">
+            <select
+              value={netflixCulture}
+              onChange={(e) => setNetflixCulture(e.target.value as 'ANGOLA_AFRICA' | 'CPLP' | 'GLOBAL')}
+              className="px-2.5 py-2 text-xs font-bold text-slate-700 bg-white border border-slate-300 rounded-lg"
+              title="Identidade cultural das capas IA"
+            >
+              <option value="ANGOLA_AFRICA">🇦🇴 Angola &amp; África</option>
+              <option value="CPLP">🌍 CPLP</option>
+              <option value="GLOBAL">🌐 Global</option>
+            </select>
+            <button
+              type="button"
+              disabled={isGeneratingNetflixCovers || totalLessons === 0}
+              onClick={() => void handleGenerateAllNetflixCovers()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-bold text-white bg-gradient-to-r from-rose-600 to-orange-600 hover:from-rose-500 hover:to-orange-500 rounded-lg shadow-sm disabled:opacity-50 transition"
+            >
+              <span>🎬</span>
+              <span>
+                {isGeneratingNetflixCovers
+                  ? 'Gerando Capas Netflix...'
+                  : `Capas Netflix IA (${totalLessons})`}
+              </span>
+            </button>
             <button
               type="button"
               disabled={isAutoPopulating}
@@ -742,14 +837,46 @@ export default function CreatorCourseEditorPage({
                 />
               </div>
 
+              <div className="space-y-2">
+                <label className="block text-xs font-semibold text-slate-700">
+                  🎬 Capa Estilo Netflix da Aula (Área de Membros)
+                </label>
+                {extractLessonThumbnail(editingLesson.bodyText) && (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={extractLessonThumbnail(editingLesson.bodyText) || ''}
+                    alt={editingLesson.title}
+                    className="w-full max-w-sm h-32 object-cover rounded-xl border border-slate-200 shadow-xs"
+                  />
+                )}
+                <AiImageGeneratorBar
+                  subject={editingLesson.title}
+                  context={`Aula do curso "${course?.title || ''}". Miniatura cinematográfica estilo Netflix.`}
+                  purpose="SALES_BANNER"
+                  defaultAspectRatio="16:9"
+                  buttonLabel="🎬 Gerar Capa Netflix IA (2 cr.)"
+                  onGenerated={(url) =>
+                    setEditingLesson((prev) =>
+                      prev ? { ...prev, bodyText: injectLessonThumbnail(prev.bodyText, url) } : prev
+                    )
+                  }
+                />
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Conteúdo / Roteiro / Material de Apoio
                 </label>
                 <textarea
                   rows={8}
-                  value={editingLesson.bodyText || ''}
-                  onChange={(e) => setEditingLesson({ ...editingLesson, bodyText: e.target.value })}
+                  value={stripLessonThumbnailMeta(editingLesson.bodyText)}
+                  onChange={(e) => {
+                    const existingThumb = extractLessonThumbnail(editingLesson.bodyText);
+                    const nextVal = existingThumb
+                      ? injectLessonThumbnail(e.target.value, existingThumb)
+                      : e.target.value;
+                    setEditingLesson({ ...editingLesson, bodyText: nextVal });
+                  }}
                   className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300"
                 />
               </div>

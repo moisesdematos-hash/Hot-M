@@ -145,6 +145,7 @@ export default function EditorialVisualEditor({
 
   const [generatingImageBlockId, setGeneratingImageBlockId] = useState<string | null>(null);
   const [chapterImageStyle, setChapterImageStyle] = useState<'PHOTOREALISTIC' | 'EDITORIAL' | 'MODERN_3D' | 'ILLUSTRATION'>('PHOTOREALISTIC');
+  const [chapterImageCulture, setChapterImageCulture] = useState<'ANGOLA_AFRICA' | 'CPLP' | 'GLOBAL'>('ANGOLA_AFRICA');
   const [imageAiFeedback, setImageAiFeedback] = useState<string | null>(null);
 
   async function handleGenerateAiBlockImage(blockId: string, caption?: string) {
@@ -160,6 +161,7 @@ export default function EditorialVisualEditor({
           context: `Capítulo do e-book "${doc.title}": ${activeSection.title}. Tema: ${doc.topic || ''}`,
           purpose: 'EBOOK_CHAPTER',
           style: chapterImageStyle,
+          culture: chapterImageCulture,
           aspectRatio: '16:9',
         }),
       });
@@ -809,6 +811,15 @@ export default function EditorialVisualEditor({
                                   <option value="EDITORIAL">✨ Editorial</option>
                                   <option value="MODERN_3D">🧊 3D Moderno</option>
                                   <option value="ILLUSTRATION">🎨 Ilustração</option>
+                                </select>
+                                <select
+                                  value={chapterImageCulture}
+                                  onChange={(e) => setChapterImageCulture(e.target.value as 'ANGOLA_AFRICA' | 'CPLP' | 'GLOBAL')}
+                                  className="px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold"
+                                >
+                                  <option value="ANGOLA_AFRICA">🇦🇴 Angola &amp; África</option>
+                                  <option value="CPLP">🌍 CPLP</option>
+                                  <option value="GLOBAL">🌐 Global</option>
                                 </select>
                                 <button
                                   type="button"

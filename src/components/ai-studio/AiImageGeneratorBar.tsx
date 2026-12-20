@@ -6,7 +6,7 @@ import { Sparkles, Download } from 'lucide-react';
 interface AiImageGeneratorBarProps {
   subject: string;
   context?: string;
-  purpose: 'PRODUCT_COVER' | 'AD_CREATIVE' | 'EBOOK_COVER' | 'EBOOK_CHAPTER';
+  purpose: 'PRODUCT_COVER' | 'AD_CREATIVE' | 'EBOOK_COVER' | 'EBOOK_CHAPTER' | 'MOCKUP_3D' | 'SALES_BANNER';
   defaultAspectRatio?: '16:9' | '3:4' | '1:1' | '4:5';
   showAspectSelector?: boolean;
   buttonLabel?: string;
