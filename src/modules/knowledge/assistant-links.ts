@@ -16,7 +16,7 @@ const MODULE_RULES: Array<{ pattern: RegExp; href: string; label: string }> = [
   },
   {
     pattern:
-      /est[uú]dio ia|ai studio|project hub|whiteboard|est[uú]dio editorial|youtube\s*[→>-]+\s*e-?book|hybrid studio|avatar studio|templates?\s*&\s*agentes|v[ií]deo capa 8s/i,
+      /est[uú]dio ia|ai studio|project hub|whiteboard|est[uú]dio editorial|youtube\s*[→>-]+\s*e-?book|hybrid studio|avatar studio|templates?\s*&\s*agentes|65 templates|v[ií]deo capa 8s|auto-?ilustrar|ilustrar livro|imagens? realistas?/i,
     href: '/dashboard/ai-studio',
     label: '✨ Estúdio IA',
   },
@@ -26,7 +26,7 @@ const MODULE_RULES: Array<{ pattern: RegExp; href: string; label: string }> = [
     label: '➕ Criar Produto',
   },
   {
-    pattern: /meus produtos|aba produtos|publicar curso|preparar em 1 clique|impulsionar|impulsionamento|1[ªa]\s*p[aá]gina|remover da loja|order bump|upsell|cupons?|pixels?|webhooks?|co-?produ[cç][aã]o|duplicar produto|cartaz stories|melhorar t[ií]tulo|calculadora de lucro|simular compra/i,
+    pattern: /meus produtos|aba produtos|publicar curso|preparar em 1 clique|impulsionar|impulsionamento|1[ªa]\s*p[aá]gina|remover da loja|order bump|upsell|cupons?|pixels?|webhooks?|co-?produ[cç][aã]o|duplicar produto|cartaz stories|melhorar t[ií]tulo|calculadora de lucro|simular compra|brand\s*dna|identidade visual 360|mockup 3d|capas?.*netflix/i,
     href: '/dashboard/products',
     label: '📦 Produtos',
   },

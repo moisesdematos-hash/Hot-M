@@ -1129,6 +1129,127 @@ Ao clicar em **Comprar** em qualquer produto do Hotplace, o comprador escolhe o 
       'Como anunciar a minha marca na HOT-M (HOT-M Ads)?',
     ],
   },
+  {
+    id: 'brand-dna-ai-images',
+    category: 'AI_STUDIO',
+    title: 'Brand DNA 360°, Imagens Realistas IA, Mockup 3D e Auto-Ilustrar E-book',
+    keywords: [
+      'brand dna',
+      'identidade visual',
+      'imagem realista',
+      'gerar capa',
+      'mockup 3d',
+      'ilustrar livro',
+      'ilustrar ebook',
+      'criativo ia',
+      'seletor cultural',
+      'angola africa',
+    ],
+    intentPatterns: [
+      /brand\s*dna/i,
+      /identidade visual/i,
+      /gera(r|dor)?.*(imagem|imagens|capa|mockup|criativo)/i,
+      /ilustrar.*(livro|e-?book|cap[ií]tulo)/i,
+      /seletor cultural/i,
+    ],
+    summary: 'Gere capas realistas, Mockups 3D, ilustrações para todo o e-book e um Kit Brand DNA 360° completo com 5 peças coordenadas em 1 clique.',
+    answer: `A **HOT-M** possui um motor multi-nuvem nativo de geração de **Imagens Realistas IA** (OpenRouter + Google Gemini + OpenAI):
+
+1. **👑 Kit Brand DNA 360° (10 créditos IA):** Em **Editar Produto** (\`/dashboard/products\`) ou na Etapa 8 do **Estúdio de E-books** (\`/dashboard/ai-studio\`), clique em **Gerar Identidade Visual 360°** para criar em paralelo **5 peças coordenadas**: Capa 3D Oficial (aplicada automaticamente no Hotplace), Banner Hero da Página de Vendas, Capa Vertical do E-book, Criativo Instagram (1:1) e Criativo WhatsApp/Stories (4:5).
+2. **🎨 Auto-Ilustrar Livro Completo:** No **Estúdio de Capas do E-book**, 1 clique gera a capa e 1 foto realista exclusiva para cada capítulo com a mesma direção de arte.
+3. **📦 Capas de Produtos & Mockup 3D (2 créditos IA):** Em **Criar/Editar Produto**, marque **Mockup 3D** e escolha o estilo (*Fotorrealista*, *Editorial Luxo*, *3D Moderno* ou *Ilustração*).
+4. **🇦🇴 Seletor Cultural:** Escolha entre **Angola & África**, **CPLP (PT/BR)** ou **Global** para imagens autênticas para o seu público.`,
+    actionLinks: [
+      { label: '✨ Abrir Estúdio IA', href: '/dashboard/ai-studio' },
+      { label: '📦 Meus Produtos (Brand DNA)', href: '/dashboard/products' },
+      { label: '➕ Criar Produto com Capa IA', href: '/dashboard/products/new' },
+    ],
+    suggestedFollowUps: [
+      'Como gerar Capas Estilo Netflix para o meu curso?',
+      'Quais são os 65 Templates Oficiais prontos para vender?',
+      'Como funciona o HOT-M AI Cloud Híbrido para SaaS?',
+    ],
+  },
+  {
+    id: 'netflix-course-covers',
+    category: 'PRODUCTS',
+    title: 'Capas Estilo Netflix IA para Cursos e Área de Membros',
+    keywords: ['netflix', 'capa netflix', 'thumbnail', 'miniatura', 'curso', 'area de membros', 'lms', 'episodio'],
+    intentPatterns: [
+      /capas?.*netflix/i,
+      /estilo netflix/i,
+      /thumbnail.*(curso|aula)/i,
+      /miniaturas?.*(curso|aula)/i,
+    ],
+    summary: 'Gere miniaturas cinematográficas 16:9 estilo Netflix para todas as aulas do seu curso em 1 clique.',
+    answer: `Transforme o seu curso numa experiência cinematográfica estilo **Netflix / MasterClass**:
+
+- **Em 1 clique para o curso todo:** Abra **Meus Produtos** (\`/dashboard/products\`) → **Gestão do Curso (LMS)**, escolha a identidade cultural (**🇦🇴 Angola & África**, **🌍 CPLP** ou **🌐 Global**) e clique em **🎬 Capas Netflix IA** no topo.
+- **Aula individual:** Ao clicar em **Editar** numa aula, também pode gerar uma capa exclusiva (2 créditos IA).
+- **Na Área de Membros (\`/library\`):** As capas aparecem automaticamente como **poster do vídeo**, **banner cinematográfico do episódio** e **miniaturas na grade lateral**!`,
+    actionLinks: [
+      { label: '📦 Gerir Cursos em Produtos', href: '/dashboard/products' },
+      { label: '🎓 Ver Área de Membros', href: '/library' },
+    ],
+    suggestedFollowUps: [
+      'Como funciona o Brand DNA 360° e Mockup 3D?',
+      'Como publicar um curso no Hotplace?',
+    ],
+  },
+  {
+    id: 'official-65-templates',
+    category: 'AI_STUDIO',
+    title: '65 Templates Oficiais Prontos para Vender (0 Créditos)',
+    keywords: ['65 templates', 'templates oficiais', 'template', 'modelos prontos', 'web design', 'desenvolvimento de software', 'inteligencia artificial'],
+    intentPatterns: [
+      /65 templates/i,
+      /templates? oficiais/i,
+      /modelos? prontos?/i,
+      /templates? de (ia|software|e-?books?|web design)/i,
+    ],
+    summary: 'Carregue gratuitamente 65 templates profissionais prontos para personalizar e vender em 4 categorias.',
+    answer: `No **Estúdio IA** (\`/dashboard/ai-studio\`) → aba **Templates & Agentes**, a HOT-M disponibiliza **65 Templates Oficiais** com carregamento instantâneo (**0 créditos IA**):
+
+- **🤖 Inteligência Artificial (20 templates):** Master Prompt Universal, Agentes Autónomos, AI Business Assistant, Vendas, Marketing, Pesquisa e Multiagentes.
+- **💻 Desenvolvimento de Software (15 templates):** Master Prompts Antigravity/Codex, SaaS Escalável, Next.js + Supabase, Autenticação, RBAC, AI Gateway e CI/CD.
+- **📚 E-books (15 templates):** Negócios, Educativo, Tecnologia & IA, Receitas, Workbook Interativo, Storytelling e E-book Comercial.
+- **🎨 Web Design (15 templates):** Landing Page SaaS, Loja Virtual, Plataforma de Cursos, Fintech, CRM e Design System.`,
+    actionLinks: [
+      { label: '✨ Abrir Estúdio IA (Templates)', href: '/dashboard/ai-studio' },
+    ],
+    suggestedFollowUps: [
+      'Como funciona o Brand DNA 360° para criar capas?',
+      'Como publicar um produto no Hotplace?',
+    ],
+  },
+  {
+    id: 'hotm-ai-cloud-hybrid',
+    category: 'SAAS',
+    title: 'HOT-M AI Cloud Híbrido (IA Nativa para Produtos SaaS)',
+    keywords: ['ai cloud', 'ia hibrida', 'modelo hibrido', 'saas ia', 'chat api', 'eco pro', 'cache ia', 'groq gemini openrouter'],
+    intentPatterns: [
+      /ai\s*cloud/i,
+      /ia h[ií]brid/i,
+      /ia para.*(saas|produtos)/i,
+      /nuvens? de ia/i,
+      /failover/i,
+    ],
+    summary: 'Forneça IA pronta para os seus produtos SaaS usando a chave HOTM-XXXX do cliente, com 4 modos de cobrança e failover multi-nuvem.',
+    answer: `Com o **HOT-M AI Cloud Híbrido**, produtores de SaaS não precisam gerir servidores nem chaves de IA complexas:
+
+- **Endpoint pronto:** \`POST /api/v1/ai-cloud/chat\` autenticado pela própria licença \`HOTM-XXXX-XXXX-XXXX\` do comprador.
+- **4 Modos de Cobrança** configuráveis em **Produtos → 🔑 Licenças SaaS**: **HYBRID** (quota mensal incluída), **PRODUCER** (produtor custeia), **BUYER** (cliente paga) e **BYOK** (cliente usa chave própria).
+- **Economia Inteligente:** Roteamento \`tier: "eco"\` (padrão ~10x mais barato) vs \`tier: "pro"\` + **cache automático de 5 minutos** (custo zero em perguntas repetidas).
+- **Failover Multi-Nuvem:** Groq (Principal) → Google Gemini (Backup 1) → OpenRouter (Backup 2) → OpenAI (Backup 3), monitorizado em tempo real no **Painel Admin** (\`/dashboard/admin\`).`,
+    actionLinks: [
+      { label: '🔑 Licenças SaaS & AI Cloud', href: '/dashboard/products' },
+      { label: '🔌 API & Desenvolvedores', href: '/dashboard/developer' },
+    ],
+    suggestedFollowUps: [
+      'Como funciona o Motor Nativo de Licenças SaaS?',
+      'Como usar o Brand DNA 360° e Imagens Realistas IA?',
+    ],
+  },
 ];
 
 /**
@@ -1143,20 +1264,20 @@ export function searchKnowledgeBase(query: string): AssistantAnswer {
       topicId: 'welcome',
       title: 'Olá! Sou o Assistente Inteligente HOT-M ✨',
       category: 'GENERAL',
-      content: `Olá! Sou o **Assistente Oficial HOT-M 2026**. Conheço todas as funcionalidades actualizadas: **🔥 Hotplace estilo Amazon/AliExpress** (Ofertas Relâmpago, Favoritos ❤️, Comparador ⚖️ e Detalhes com Buy Box), **📦 Meus Produtos** (Publicar dedicado, Duplicar, Cartaz PNG p/ Stories, Melhorar Copy com IA e Calculadora de Lucro AOA), **🏪 Link da Bio & Placas HOT-M**, **🤖 12 Agentes IA**, **✨ Estúdio IA**, **📣 HOT-M Ads** e **controlos rápidos (\`Ctrl+K\`, bolinhas \`?\`, Tema e \`📶 Eco\`)**.
+      content: `Olá! Sou o **Assistente Oficial HOT-M 2026**. Conheço todas as novidades da plataforma: **👑 Brand DNA 360° & Imagens Realistas IA** (Capas 3D, Auto-Ilustrar E-book, Seletor Cultural 🇦🇴 Angola/CPLP/Global e Criativos de Anúncios), **🎬 Capas Estilo Netflix IA** nos cursos, **📚 65 Templates Oficiais Prontos**, **☁️ HOT-M AI Cloud Híbrido** para SaaS, **🎨 Whiteboard 2.0 (258 ilustrações)**, **🔥 Hotplace**, **📦 Meus Produtos**, **🤖 12 Agentes IA** e **📣 HOT-M Ads**.
 
 Como posso ajudar hoje? Escolha um atalho ou escreva a sua dúvida!`,
       actionLinks: [
-        { label: '🔥 Hotplace', href: '/marketplace' },
-        { label: '📦 Meus Produtos', href: '/dashboard/products' },
         { label: '✨ Estúdio IA', href: '/dashboard/ai-studio' },
+        { label: '📦 Meus Produtos', href: '/dashboard/products' },
+        { label: '🔥 Hotplace', href: '/marketplace' },
         { label: '🤖 Agentes IA', href: '/dashboard/agents' },
       ],
       suggestedFollowUps: [
-        'Quais são as novidades do Hotplace, Favoritos e Comparador?',
-        'Como gerar o Cartaz PNG para WhatsApp Status e Stories?',
-        'Como melhorar o título e descrição do produto com IA?',
-        'Como anunciar a minha marca na HOT-M (HOT-M Ads)?',
+        'Como funciona o Brand DNA 360° e Imagens Realistas IA?',
+        'Como gerar Capas Estilo Netflix para o meu curso?',
+        'Quais são os 65 Templates Oficiais prontos para vender?',
+        'Como funciona o HOT-M AI Cloud Híbrido para SaaS?',
       ],
       confidence: 1.0,
     };

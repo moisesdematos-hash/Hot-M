@@ -627,6 +627,30 @@ export function HotmAssistantWidget() {
           {!isCleanScreen && (
           <div className="bg-slate-950/80 border-b border-slate-800 p-2 overflow-x-auto flex items-center gap-1.5 scrollbar-none shrink-0 text-[11px]">
             <button
+              onClick={() => void handleSend('Como funciona o Brand DNA 360° e Imagens Realistas IA?')}
+              className="px-2.5 py-1 rounded-full bg-amber-500/20 hover:bg-amber-500/35 text-amber-300 border border-amber-500/40 font-bold whitespace-nowrap transition"
+            >
+              👑 Brand DNA 360° &amp; Imagens IA
+            </button>
+            <button
+              onClick={() => void handleSend('Como gerar Capas Estilo Netflix para o meu curso?')}
+              className="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-orange-600/30 hover:text-orange-400 border border-slate-700 whitespace-nowrap transition"
+            >
+              🎬 Capas Netflix IA
+            </button>
+            <button
+              onClick={() => void handleSend('Quais são os 65 Templates Oficiais prontos para vender?')}
+              className="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-orange-600/30 hover:text-orange-400 border border-slate-700 whitespace-nowrap transition"
+            >
+              📚 65 Templates Oficiais
+            </button>
+            <button
+              onClick={() => void handleSend('Como funciona o HOT-M AI Cloud Híbrido para SaaS?')}
+              className="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-orange-600/30 hover:text-orange-400 border border-slate-700 whitespace-nowrap transition"
+            >
+              ☁️ AI Cloud SaaS
+            </button>
+            <button
               onClick={() => void handleSend('Como usar o Whiteboard Studio 2.0 com Voz Neural HD e MP4?')}
               className="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-orange-600/30 hover:text-orange-400 border border-slate-700 whitespace-nowrap transition"
             >
