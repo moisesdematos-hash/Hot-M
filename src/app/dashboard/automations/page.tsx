@@ -168,6 +168,8 @@ export default function AutomationsHubPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [runningKey, setRunningKey] = useState<string | null>(null);
   const [savingConfig, setSavingConfig] = useState(false);
+  const [activeAutoTab, setActiveAutoTab] = useState<'MOTORS' | 'CONFIG'>('MOTORS');
+  const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [lastResults, setLastResults] = useState<Record<string, AutomationRunResult>>({});
 
@@ -400,13 +402,47 @@ export default function AutomationsHubPage() {
           </p>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/dashboard/agents"
+            className="px-4 py-3 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+          >
+            🤖 Agentes IA (12)
+          </Link>
+          <button
+            type="button"
+            disabled={runningKey !== null || isLoading}
+            onClick={() => void runAll()}
+            className="px-5 py-3 rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white text-sm font-black shadow-md disabled:opacity-50 transition"
+          >
+            {runningKey === 'RUN_ALL' ? '⏳ A executar todas...' : '⚡ Executar Todas Agora'}
+          </button>
+        </div>
+      </div>
+
+      {/* Navegação Simplificada em 2 Abas */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
         <button
           type="button"
-          disabled={runningKey !== null || isLoading}
-          onClick={() => void runAll()}
-          className="px-5 py-3 rounded-xl bg-gradient-to-r from-orange-600 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white text-sm font-black shadow-md disabled:opacity-50 transition"
+          onClick={() => setActiveAutoTab('MOTORS')}
+          className={`py-2.5 px-4 rounded-xl text-xs font-black transition ${
+            activeAutoTab === 'MOTORS'
+              ? 'bg-orange-600 text-white shadow-md'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800'
+          }`}
         >
-          {runningKey === 'RUN_ALL' ? '⏳ A executar todas...' : '⚡ Executar Todas Agora'}
+          ⚡ 1. Motores de Automação (12)
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveAutoTab('CONFIG')}
+          className={`py-2.5 px-4 rounded-xl text-xs font-black transition ${
+            activeAutoTab === 'CONFIG'
+              ? 'bg-orange-600 text-white shadow-md'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800'
+          }`}
+        >
+          ⚙️ 2. Flash Deals, Configurações &amp; Histórico ({runs.length})
         </button>
       </div>
 
@@ -442,12 +478,39 @@ export default function AutomationsHubPage() {
         </div>
       )}
 
-      {/* 12 Automation Cards Grid */}
+      {/* 12 Automation Cards Grid (Aba 1) */}
+      {activeAutoTab === 'MOTORS' && (
+      <div className="space-y-4">
+        <div className="flex flex-wrap gap-1.5 text-xs">
+          {[
+            { id: 'ALL', label: 'Todas (12)' },
+            { id: 'Vendas & Conversão', label: '💰 Vendas & Conversão' },
+            { id: 'IA & Suporte', label: '🤖 IA & Suporte' },
+            { id: 'SaaS & Cursos', label: '🔑 SaaS & Cursos' },
+            { id: 'Afiliados & Ads', label: '🤝 Afiliados & Ads' },
+          ].map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => setCategoryFilter(cat.id)}
+              className={`px-3 py-1.5 rounded-xl font-bold transition ${
+                categoryFilter === cat.id
+                  ? 'bg-orange-600 text-white shadow-xs'
+                  : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-orange-400'
+              }`}
+            >
+              {cat.label}
+            </button>
+          ))}
+        </div>
+
       {isLoading ? (
         <div className="p-12 text-center text-sm text-slate-500">A carregar os 12 motores de automação...</div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {AUTOMATION_CARDS.map((card) => {
+          {AUTOMATION_CARDS.filter(
+            (card) => categoryFilter === 'ALL' || card.category === categoryFilter
+          ).map((card) => {
             const enabled = rules ? Boolean(rules[card.ruleField]) : true;
             const last = lastResults[card.key];
             return (
@@ -601,7 +664,12 @@ export default function AutomationsHubPage() {
         </div>
       )}
 
-      {/* Interactive Panel #8 — Flash Deals Scheduler */}
+      {/* Interactive Panel #8 — Flash Deals Scheduler (Aba 2) */}
+      </div>
+      )}
+
+      {activeAutoTab === 'CONFIG' && (
+      <div className="space-y-6">
       <div className="p-6 rounded-2xl border border-orange-200 dark:border-orange-900/60 bg-white dark:bg-slate-900 space-y-4">
         <h2 className="font-black text-base">⚡ #8 Agendar Promoção Relâmpago Automática (Flash Deal)</h2>
         <form onSubmit={handleCreateFlashDeal} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -818,6 +886,8 @@ export default function AutomationsHubPage() {
           </div>
         )}
       </div>
+      </div>
+      )}
     </div>
   );
 }

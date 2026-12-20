@@ -88,6 +88,7 @@ export default function HotmAgentsHubPage() {
   } | null>(null);
   const [selectedAgentId, setSelectedAgentId] = useState<AgentId>('SUPER_CEO_AGENT');
   const [viewMode, setViewMode] = useState<'MOSAIC' | 'DETAILS'>('MOSAIC');
+  const [activeAgentsTab, setActiveAgentsTab] = useState<'TOP' | 'ALL' | 'HISTORY'>('TOP');
   const [prompt, setPrompt] = useState('');
 
   useEffect(() => {
@@ -293,6 +294,12 @@ export default function HotmAgentsHubPage() {
 
         <div className="flex items-center gap-2 self-start">
           <Link
+            href="/dashboard/automations"
+            className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition"
+          >
+            ⚡ Automações (12)
+          </Link>
+          <Link
             href="/dashboard/developer"
             className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition"
           >
@@ -307,6 +314,30 @@ export default function HotmAgentsHubPage() {
         </div>
       </div>
 
+      {/* Navegação Simplificada em 3 Abas */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+        {[
+          { id: 'TOP' as const, label: '🚀 1. Essenciais (Top 4)' },
+          { id: 'ALL' as const, label: `🤖 2. Todos os Agentes (${agents.length})` },
+          { id: 'HISTORY' as const, label: `📜 3. Histórico (${missionHistory.length})` },
+        ].map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setActiveAgentsTab(t.id)}
+            className={`py-2.5 px-4 rounded-xl text-xs font-black transition ${
+              activeAgentsTab === t.id
+                ? 'bg-orange-600 text-white shadow-md'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {activeAgentsTab !== 'HISTORY' && (
+      <>
       {/* Featured Super Agente CEO Banner */}
       {(() => {
         const ceoAgent = agents.find((a) => a.id === 'SUPER_CEO_AGENT');
@@ -407,7 +438,13 @@ export default function HotmAgentsHubPage() {
       {viewMode === 'MOSAIC' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {agents
-            .filter((a) => a.id !== 'SUPER_CEO_AGENT')
+            .filter((a) => {
+              if (a.id === 'SUPER_CEO_AGENT') return false;
+              if (activeAgentsTab === 'TOP') {
+                return ['COPYWRITER_OFFER_AGENT', 'RECOVERY_AGENT', 'TRAFFIC_ADS_AGENT', 'CLOSER_AGENT'].includes(a.id);
+              }
+              return true;
+            })
             .map((agent) => {
               const isSelected = activeAgent?.id === agent.id;
               return (
@@ -850,6 +887,10 @@ export default function HotmAgentsHubPage() {
       )}
 
       {/* Persistent Mission History Panel */}
+      </>
+      )}
+
+      {activeAgentsTab === 'HISTORY' && (
       <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-sm">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
@@ -900,7 +941,10 @@ export default function HotmAgentsHubPage() {
                 <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70 dark:border-slate-800">
                   <button
                     type="button"
-                    onClick={() => handleLoadMission(m)}
+                    onClick={() => {
+                      handleLoadMission(m);
+                      setActiveAgentsTab('TOP');
+                    }}
                     className="px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-500 text-white text-[11px] font-bold transition"
                   >
                     Abrir Plano →
@@ -918,6 +962,7 @@ export default function HotmAgentsHubPage() {
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }
