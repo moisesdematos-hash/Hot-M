@@ -33,32 +33,32 @@ const STUDIO_MODES = [
     mode: 'WHITEBOARD',
     emoji: '✏️',
     title: 'Whiteboard Studio 2.0',
-    desc: 'Vídeos animados com mão virtual, 8 estilos, voz neural HD e exportação MP4 até 4K.',
-    badge: 'NOVO 2.0',
+    desc: 'Vídeos animados com mão virtual, 258 ilustrações em 12 nichos, voz neural limpa e exportação MP4.',
+    badge: '258 VETORES',
   },
   {
     tab: 'EBOOK',
     mode: 'EBOOK',
     emoji: '📘',
     title: 'Estúdio Editorial (eBook & YouTube)',
-    desc: '10 temas editoriais, capas, YouTube → eBook Original e exportação PDF, EPUB e DOCX.',
-    badge: 'PREMIUM',
+    desc: 'Capítulos até 12.000 palavras, Auto-Ilustrar IA, Brand DNA 360°, YouTube → eBook e PDF/EPUB/DOCX.',
+    badge: 'BRAND DNA',
   },
   {
     tab: 'HYBRID',
     mode: 'HYBRID',
     emoji: '🎬',
     title: 'Hybrid Studio (Cursos + Avatares)',
-    desc: 'Gera módulos, aulas, roteiros e vídeos Whiteboard 2.0 prontos para publicar no LMS.',
-    badge: 'LMS',
+    desc: 'Gera módulos, aulas, roteiros e capas estilo Netflix prontos para publicar na Área de Membros.',
+    badge: 'NETFLIX LMS',
   },
   {
     tab: 'TEMPLATES_AGENTS',
     mode: 'TEMPLATES',
     emoji: '🧩',
     title: 'Templates & Agentes IA',
-    desc: 'Cria pacotes vendáveis de templates Notion/CSV, prompts e SKILL.md em segundos.',
-    badge: 'RÁPIDO',
+    desc: '65 Templates Oficiais prontos para vender a 0 créditos (IA, Software, E-books e Web Design).',
+    badge: '65 GRÁTIS',
   },
 ] as const;
 
@@ -87,6 +87,10 @@ function AiStudioHubContent() {
   const [publishingProductId, setPublishingProductId] = useState<string | null>(null);
   const [deletingProjectId, setDeletingProjectId] = useState<string | null>(null);
   const [projectsViewMode, setProjectsViewMode] = useState<'MOSAIC' | 'DETAILS'>('MOSAIC');
+  const [activeHubTab, setActiveHubTab] = useState<'CREATE' | 'PROJECTS' | 'ASSETS'>('CREATE');
+  const [showAdvancedCreate, setShowAdvancedCreate] = useState(false);
+  const [projectSearch, setProjectSearch] = useState('');
+  const [projectModeFilter, setProjectModeFilter] = useState<'ALL' | 'EBOOK' | 'WHITEBOARD' | 'TEMPLATES' | 'HYBRID'>('ALL');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -287,6 +291,20 @@ function AiStudioHubContent() {
     }
   }
 
+  const filteredProjects = projects.filter((proj) => {
+    const matchesMode =
+      projectModeFilter === 'ALL' ||
+      proj.mode === projectModeFilter ||
+      proj.activeStudios.includes(projectModeFilter);
+    const q = projectSearch.trim().toLowerCase();
+    const matchesQuery =
+      !q ||
+      proj.title.toLowerCase().includes(q) ||
+      (proj.topic || '').toLowerCase().includes(q) ||
+      (proj.summary || '').toLowerCase().includes(q);
+    return matchesMode && matchesQuery;
+  });
+
   return (
     <div className="max-w-5xl mx-auto p-4 sm:p-6 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
@@ -321,6 +339,31 @@ function AiStudioHubContent() {
         </div>
       )}
 
+      {/* Navegação Limpa em 3 Abas */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+        {[
+          { id: 'CREATE' as const, label: '✨ 1. Criar Novo' },
+          { id: 'PROJECTS' as const, label: `📁 2. Meus Projetos (${projects.length})` },
+          { id: 'ASSETS' as const, label: '🗂️ 3. Produtos & Ativos' },
+        ].map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setActiveHubTab(t.id)}
+            className={`py-2.5 px-4 rounded-xl text-xs font-black transition ${
+              activeHubTab === t.id
+                ? 'bg-orange-600 text-white shadow-md'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* ABA 1: Criar Novo Projeto */}
+      {activeHubTab === 'CREATE' && (
+      <div className="space-y-5">
       {/* 1. Escolher Ferramenta do Estúdio IA */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {STUDIO_MODES.map((m) => {
@@ -349,19 +392,23 @@ function AiStudioHubContent() {
         })}
       </div>
 
-      {/* 2. Criar Projeto Livre (Sem precisar criar produto primeiro) */}
+      {/* 2. Criar Projeto Livre (Essencial primeiro + opções extras colapsáveis) */}
       <form
         onSubmit={handleCreateStandaloneProject}
         className="p-5 rounded-2xl border border-orange-300/80 dark:border-orange-900 bg-orange-50/40 dark:bg-orange-950/20 space-y-3"
       >
         <div className="flex items-center justify-between flex-wrap gap-2">
-          <h2 className="font-black text-base">1. Criar Projeto no Project Hub (Independente de Produto)</h2>
-          <span className="text-[11px] font-bold text-orange-700 dark:text-orange-300">
-            Sem preço automático fictício
-          </span>
+          <h2 className="font-black text-base">Começar Novo Projeto</h2>
+          <button
+            type="button"
+            onClick={() => setShowAdvancedCreate((v) => !v)}
+            className="text-[11px] font-bold text-orange-700 dark:text-orange-300 hover:underline"
+          >
+            {showAdvancedCreate ? '▲ Esconder opções extras' : '⚙️ Mais opções (Nicho & Preço)'}
+          </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
           <input
             type="text"
             required
@@ -375,56 +422,60 @@ function AiStudioHubContent() {
               }
             }}
             placeholder="Título do projeto (ex: Guia Prático de Finanças BODIVA)"
-            className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm"
+            className="sm:col-span-5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm"
           />
           <input
             type="text"
             value={projectTopic}
             onChange={(e) => setProjectTopic(e.target.value)}
-            placeholder="Tema / resumo comercial (herdado ao converter em produto)"
-            className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm"
+            placeholder="Resumo curto do tema (opcional)"
+            className="sm:col-span-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm"
           />
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <select
-            value={projectNiche}
-            onChange={(e) => setProjectNiche(e.target.value)}
-            className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm font-semibold"
-          >
-            <option value="BUSINESS">🚀 Negócios &amp; Empreendedorismo</option>
-            <option value="MARKETING">📈 Marketing &amp; Vendas</option>
-            <option value="FINANCE">💰 Finanças &amp; BODIVA</option>
-            <option value="TECH">💻 Tecnologia &amp; IA</option>
-            <option value="EDUCATION">📚 Educação &amp; Idiomas</option>
-          </select>
-
-          <input
-            type="number"
-            min="0"
-            step="100"
-            value={suggestedPriceKz}
-            onChange={(e) => setSuggestedPriceKz(e.target.value)}
-            placeholder="Preço sugerido em Kz (opcional)"
-            className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm"
-          />
-
           <button
             type="submit"
             disabled={isCreating || !projectTitle.trim()}
-            className="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-black shadow-sm transition disabled:opacity-50"
+            className="sm:col-span-3 px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-black shadow-sm transition disabled:opacity-50"
           >
-            {isCreating ? 'A criar projeto...' : '✨ Criar Projeto no Hub'}
+            {isCreating ? 'A criar...' : '✨ Criar Projeto'}
           </button>
         </div>
-      </form>
 
-      {/* 3. Os Meus Projetos do Estúdio (Com conversão 1-clique em Produto) */}
+        {showAdvancedCreate && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <select
+              value={projectNiche}
+              onChange={(e) => setProjectNiche(e.target.value)}
+              className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm font-semibold"
+            >
+              <option value="BUSINESS">🚀 Negócios &amp; Empreendedorismo</option>
+              <option value="MARKETING">📈 Marketing &amp; Vendas</option>
+              <option value="FINANCE">💰 Finanças &amp; BODIVA</option>
+              <option value="TECH">💻 Tecnologia &amp; IA</option>
+              <option value="EDUCATION">📚 Educação &amp; Idiomas</option>
+            </select>
+
+            <input
+              type="number"
+              min="0"
+              step="100"
+              value={suggestedPriceKz}
+              onChange={(e) => setSuggestedPriceKz(e.target.value)}
+              placeholder="Preço sugerido em Kz (opcional)"
+              className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm"
+            />
+          </div>
+        )}
+      </form>
+      </div>
+      )}
+
+      {/* ABA 2: Os Meus Projetos do Estúdio */}
+      {activeHubTab === 'PROJECTS' && (
       <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-black text-base">2. Os Meus Projetos do Estúdio ({projects.length})</h2>
-            <span className="text-xs text-slate-500">Conversão idempotente sem duplicados</span>
+            <h2 className="font-black text-base">Os Meus Projetos do Estúdio ({projects.length})</h2>
+            <span className="text-xs text-slate-500">Filtre, abra ou converta em produto comercial</span>
           </div>
           <div
             role="group"
@@ -458,15 +509,52 @@ function AiStudioHubContent() {
           </div>
         </div>
 
+        {/* Busca rápida + Filtro por Estúdio */}
+        <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
+          <input
+            type="search"
+            value={projectSearch}
+            onChange={(e) => setProjectSearch(e.target.value)}
+            placeholder="🔍 Pesquisar projeto por título ou tema..."
+            className="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2 text-xs"
+          />
+          <div className="flex flex-wrap gap-1.5 text-[11px]">
+            {(
+              [
+                { id: 'ALL', label: 'Todos' },
+                { id: 'EBOOK', label: '📘 E-books' },
+                { id: 'WHITEBOARD', label: '✏️ Whiteboard' },
+                { id: 'TEMPLATES', label: '🧩 Templates' },
+                { id: 'HYBRID', label: '🎬 Hybrid' },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setProjectModeFilter(f.id)}
+                className={`px-2.5 py-1.5 rounded-lg font-bold transition ${
+                  projectModeFilter === f.id
+                    ? 'bg-orange-600 text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         {isLoading ? (
           <p className="text-xs text-slate-400">A carregar projetos...</p>
-        ) : projects.length === 0 ? (
+        ) : filteredProjects.length === 0 ? (
           <p className="text-xs text-slate-500">
-            Ainda não tem projetos no Project Hub. Crie o seu primeiro projeto acima.
+            {projects.length === 0
+              ? 'Ainda não tem projetos no Project Hub. Crie o seu primeiro projeto na aba Criar Novo.'
+              : 'Nenhum projeto encontrado para este filtro/pesquisa.'}
           </p>
         ) : projectsViewMode === 'MOSAIC' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {projects.map((proj) => {
+            {filteredProjects.map((proj) => {
               const priceLabel =
                 proj.suggestedPriceMinor !== null
                   ? `${(proj.suggestedPriceMinor / 100).toLocaleString('pt-AO')} ${proj.currency === 'AOA' ? 'Kz' : proj.currency}`
@@ -577,7 +665,7 @@ function AiStudioHubContent() {
           </div>
         ) : (
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800 overflow-hidden">
-            {projects.map((proj) => {
+            {filteredProjects.map((proj) => {
               const priceLabel =
                 proj.suggestedPriceMinor !== null
                   ? `${(proj.suggestedPriceMinor / 100).toLocaleString('pt-AO')} ${proj.currency === 'AOA' ? 'Kz' : proj.currency}`
@@ -686,21 +774,19 @@ function AiStudioHubContent() {
           </div>
         )}
       </div>
+      )}
 
-      {/* 4. Biblioteca Partilhada entre Studios */}
-      <SharedAssetsLibraryPanel
-        projects={projects.map((p) => ({ id: p.id, title: p.title }))}
-        products={products.map((p) => ({ id: p.id, title: p.title }))}
-      />
-
+      {/* ABA 3: Produtos Existentes & Biblioteca de Ativos */}
+      {activeHubTab === 'ASSETS' && (
+      <div className="space-y-5">
       {/* 5. Abrir Diretamente num Produto Existente */}
       <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-4">
-        <h2 className="font-black text-base">3. Abrir Estúdio num Produto Existente</h2>
+        <h2 className="font-black text-base">Abrir Estúdio num Produto Existente</h2>
         {isLoading ? (
           <p className="text-xs text-slate-400">A carregar os seus produtos...</p>
         ) : products.length === 0 ? (
           <p className="text-xs text-slate-500">
-            Ainda não tem produtos. Crie um projeto acima e clique em &quot;Converter em Produto&quot;.
+            Ainda não tem produtos. Crie um projeto na Aba 1 e clique em &quot;Converter em Produto&quot;.
           </p>
         ) : (
           <div className="flex flex-col sm:flex-row gap-3">
@@ -726,6 +812,14 @@ function AiStudioHubContent() {
           </div>
         )}
       </div>
+
+      {/* 4. Biblioteca Partilhada entre Studios */}
+      <SharedAssetsLibraryPanel
+        projects={projects.map((p) => ({ id: p.id, title: p.title }))}
+        products={products.map((p) => ({ id: p.id, title: p.title }))}
+      />
+      </div>
+      )}
     </div>
   );
 }
