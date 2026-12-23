@@ -926,13 +926,13 @@ export default function CreatorProductsPage() {
           })}
         </div>
       ) : (
-        /* VISTA DETALHES */
-        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-950 uppercase text-slate-500 font-bold border-b border-slate-200 dark:border-slate-800">
+        /* VISTA DETALHES — Tabela Profissional Compacta (Estilo Enterprise) */
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm">
+          <div className="overflow-x-auto overflow-y-visible">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead className="bg-slate-50/90 dark:bg-slate-950/90 text-[11px] uppercase tracking-wider text-slate-500 font-bold border-b border-slate-200 dark:border-slate-800">
                 <tr>
-                  <th className="p-4 w-10">
+                  <th className="py-3.5 pl-4 pr-2 w-10">
                     <input
                       type="checkbox"
                       aria-label="Selecionar todos os produtos visíveis"
@@ -941,172 +941,285 @@ export default function CreatorProductsPage() {
                         filteredProducts.every((p) => selectedProductIds.includes(p.id))
                       }
                       onChange={toggleSelectAllVisible}
-                      className="w-4 h-4 rounded accent-indigo-600 cursor-pointer"
+                      className="w-4 h-4 rounded accent-indigo-600 cursor-pointer align-middle"
                     />
                   </th>
-                  <th className="p-4">Produto / Descrição</th>
-                  <th className="p-4">Tipo</th>
-                  <th className="p-4">Estado</th>
-                  <th className="p-4">Criado em</th>
-                  <th className="p-4 text-right">Controlo &amp; Ações</th>
+                  <th className="py-3.5 px-3 min-w-[260px]">Produto</th>
+                  <th className="py-3.5 px-3 whitespace-nowrap">Tipo</th>
+                  <th className="py-3.5 px-3 whitespace-nowrap">Estado</th>
+                  <th className="py-3.5 px-3 whitespace-nowrap">Criado em</th>
+                  <th className="py-3.5 pl-3 pr-4 text-right whitespace-nowrap">Ações</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filteredProducts.map((p) => {
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                {filteredProducts.map((p, rowIdx) => {
                   const safeTitle = p.title || 'Produto sem título';
                   const safeSlug = p.slug || '';
                   const isSaas = safeTitle.toLowerCase().includes('saas') || safeSlug.toLowerCase().includes('saas');
                   const createdLabel = p.created_at ? new Date(p.created_at).toLocaleDateString('pt-AO') : '—';
                   const isSelected = selectedProductIds.includes(p.id);
+                  const isInCreation =
+                    p.status !== 'PUBLISHED' && p.status !== 'ARCHIVED' && p.is_ready_to_publish === false;
+                  const openUpward = rowIdx >= filteredProducts.length - 2 && filteredProducts.length > 2;
+
+                  const statusMeta =
+                    p.status === 'PUBLISHED'
+                      ? {
+                          label: 'Publicado',
+                          dot: 'bg-emerald-500',
+                          pill: 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+                        }
+                      : isInCreation
+                      ? {
+                          label: 'Em criação',
+                          dot: 'bg-amber-500',
+                          pill: 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+                        }
+                      : p.status === 'UNDER_REVIEW'
+                      ? {
+                          label: 'Em revisão',
+                          dot: 'bg-sky-500',
+                          pill: 'bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800',
+                        }
+                      : p.status === 'SUSPENDED' || p.status === 'ARCHIVED'
+                      ? {
+                          label: 'Pausado',
+                          dot: 'bg-slate-400',
+                          pill: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700',
+                        }
+                      : {
+                          label: 'Rascunho',
+                          dot: 'bg-slate-400',
+                          pill: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700',
+                        };
+
                   return (
                     <tr
                       key={p.id}
-                      className={`hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition ${
-                        isSelected ? 'bg-indigo-50/60 dark:bg-indigo-950/25' : ''
+                      className={`group transition-colors ${
+                        isSelected
+                          ? 'bg-indigo-50/70 dark:bg-indigo-950/30'
+                          : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40'
                       }`}
                     >
-                      <td className="p-4 w-10">
+                      <td className="py-3.5 pl-4 pr-2 w-10 align-middle">
                         <input
                           type="checkbox"
                           aria-label={`Selecionar ${safeTitle}`}
                           checked={isSelected}
                           onChange={() => toggleSelectProduct(p.id)}
-                          className="w-4 h-4 rounded accent-indigo-600 cursor-pointer"
+                          className="w-4 h-4 rounded accent-indigo-600 cursor-pointer align-middle"
                         />
                       </td>
-                      <td className="p-4 max-w-md">
-                        <div className="flex items-center gap-3">
+
+                      <td className="py-3.5 px-3 align-middle">
+                        <div className="flex items-center gap-3.5 min-w-0">
                           {p.cover_image_url ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img
                               src={p.cover_image_url}
-                              alt={p.title}
-                              className="w-14 h-10 rounded-lg object-cover shrink-0 border border-slate-200 dark:border-slate-700"
+                              alt={safeTitle}
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                              }}
+                              className="w-12 h-9 rounded-lg object-cover shrink-0 border border-slate-200 dark:border-slate-700 shadow-2xs"
                             />
                           ) : (
-                            <div className="w-14 h-10 rounded-lg bg-slate-800 text-white flex items-center justify-center shrink-0">
+                            <div className="w-12 h-9 rounded-lg bg-gradient-to-br from-slate-800 to-indigo-950 text-white flex items-center justify-center shrink-0 text-base shadow-2xs">
                               {isSaas ? '🚀' : p.product_type === 'COURSE' ? '🎓' : '📘'}
                             </div>
                           )}
-                          <div>
-                            <div className="font-black text-sm text-slate-900 dark:text-white line-clamp-1">
-                              {p.title}
-                            </div>
-                            <div className="text-[11px] text-slate-500 line-clamp-1">
-                              {p.description || `slug: ${p.slug}`}
+                          <div className="min-w-0 flex-1">
+                            <Link
+                              href={`/dashboard/products/${p.id}/edit`}
+                              className="font-bold text-[13px] text-slate-900 dark:text-white hover:text-orange-600 dark:hover:text-orange-400 transition line-clamp-1 block"
+                              title={safeTitle}
+                            >
+                              {safeTitle}
+                            </Link>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
+                              {p.description ? p.description : `/${safeSlug}`}
                             </div>
                           </div>
                         </div>
                       </td>
-                      <td className="p-4 font-bold">
-                        {isSaas ? '🚀 SaaS' : p.product_type === 'COURSE' ? '🎓 Curso' : '📘 E-book / Digital'}
-                      </td>
-                      <td className="p-4">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-black ${
-                            p.status === 'PUBLISHED'
-                              ? 'bg-emerald-100 text-emerald-700'
-                              : 'bg-slate-200 text-slate-700'
-                          }`}
-                        >
-                          {p.status}
+
+                      <td className="py-3.5 px-3 align-middle whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 font-semibold text-[11px]">
+                          <span>{isSaas ? '🚀' : p.product_type === 'COURSE' ? '🎓' : '📘'}</span>
+                          <span>{isSaas ? 'SaaS' : p.product_type === 'COURSE' ? 'Curso' : 'Digital'}</span>
                         </span>
                       </td>
-                      <td className="p-4 text-slate-500 font-mono">
+
+                      <td className="py-3.5 px-3 align-middle whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold ${statusMeta.pill}`}
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dot}`} />
+                          <span>{statusMeta.label}</span>
+                        </span>
+                      </td>
+
+                      <td className="py-3.5 px-3 align-middle whitespace-nowrap text-slate-500 dark:text-slate-400 font-medium tabular-nums">
                         {createdLabel}
                       </td>
-                      <td className="p-4 text-right">
-                        <div className="inline-flex items-center gap-1.5 flex-wrap justify-end">
-                          <button
-                            type="button"
-                            onClick={() => setChartProduct({ id: p.id, title: p.title })}
-                            className="px-2.5 py-1.5 rounded-lg bg-slate-900 dark:bg-cyan-600 text-white font-bold hover:opacity-90"
-                          >
-                            📈 Gráfico
-                          </button>
-                          <Link
-                            href={`/dashboard/products/${p.id}/edit`}
-                            className="px-2.5 py-1.5 rounded-lg bg-orange-600 text-white font-bold hover:bg-orange-700"
-                          >
-                            ✏️ Editar
-                          </Link>
-                          <Link
-                            href={`/dashboard/products/${p.id}/ai-studio`}
-                            className="px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white font-bold hover:bg-indigo-700"
-                          >
-                            🤖 IA
-                          </Link>
-                          <Link
-                            href={`/dashboard/products/${p.id}/sales-page`}
-                            className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 font-bold"
-                          >
-                            🌐 Página
-                          </Link>
-                          {/* Botão dedicado exclusivamente a Publicar */}
-                          {p.status !== 'PUBLISHED' && p.status !== 'ARCHIVED' && p.is_ready_to_publish === false ? (
+
+                      <td className="py-3.5 pl-3 pr-4 align-middle text-right whitespace-nowrap">
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {isInCreation ? (
                             <Link
                               href={`/dashboard/products/${p.id}/edit`}
                               title="Produto ainda em criação (falta preço ou entrega). Clique para concluir."
-                              className="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800 font-black transition"
+                              className="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-bold text-[11px] transition"
                             >
-                              🛠️ Produto em criação
+                              🛠️ Concluir
                             </Link>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={busyActionId === p.id || p.status === 'PUBLISHED' || p.status === 'ARCHIVED'}
-                              onClick={() => handlePublishProduct(p.id, safeTitle)}
-                              title={
-                                p.status === 'PUBLISHED'
-                                  ? 'Produto já publicado no Hotplace'
-                                  : 'Publicar este produto no Hotplace'
-                              }
-                              className={`px-3 py-1.5 rounded-lg font-black transition ${
-                                p.status === 'PUBLISHED'
-                                  ? 'bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 cursor-default'
-                                  : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm disabled:opacity-50'
-                              }`}
-                            >
-                              {busyActionId === p.id
-                                ? '⏳...'
-                                : p.status === 'PUBLISHED'
-                                ? '✅ Publicado'
-                                : '🚀 Publicar'}
-                            </button>
-                          )}
-                          {p.status === 'PUBLISHED' && (
+                          ) : p.status !== 'PUBLISHED' && p.status !== 'ARCHIVED' ? (
                             <button
                               type="button"
                               disabled={busyActionId === p.id}
-                              onClick={() => handleRemoveFromStore(p.id, safeTitle)}
-                              className="px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 font-bold hover:bg-amber-100 disabled:opacity-50"
+                              onClick={() => handlePublishProduct(p.id, safeTitle)}
+                              title="Publicar este produto no Hotplace"
+                              className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] shadow-2xs transition disabled:opacity-50"
                             >
-                              📦 Remover da Loja
+                              {busyActionId === p.id ? '⏳...' : '🚀 Publicar'}
                             </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => setShareProduct({ title: safeTitle, slug: safeSlug })}
-                            className="px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 font-bold hover:bg-emerald-100"
+                          ) : null}
+
+                          <Link
+                            href={`/dashboard/products/${p.id}/edit`}
+                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-orange-500 hover:text-orange-600 dark:hover:text-orange-400 text-slate-700 dark:text-slate-200 font-bold text-[11px] transition"
                           >
-                            📲 Partilhar
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busyActionId === p.id}
-                            onClick={() => handleDuplicateProduct(p.id, safeTitle)}
-                            className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 font-bold hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
+                            ✏️ Editar
+                          </Link>
+
+                          <Link
+                            href={`/dashboard/products/${p.id}/ai-studio`}
+                            className="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] transition shadow-2xs"
                           >
-                            📋 Duplicar
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busyActionId === p.id}
-                            onClick={() => handleDeleteProduct(p.id, safeTitle)}
-                            className="px-2.5 py-1.5 rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 font-bold hover:bg-rose-600 hover:text-white disabled:opacity-50"
-                          >
-                            🗑️ Apagar
-                          </button>
+                            ✨ IA
+                          </Link>
+
+                          <div className="relative inline-block text-left">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setOpenMenuProductId((prev) => (prev === p.id ? null : p.id))
+                              }
+                              aria-label={`Mais ações para ${safeTitle}`}
+                              aria-expanded={openMenuProductId === p.id}
+                              className="px-2 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:border-slate-400 dark:hover:border-slate-500 text-slate-700 dark:text-slate-200 font-black text-xs transition"
+                              title="Mais ações e ferramentas"
+                            >
+                              ⋯
+                            </button>
+
+                            {openMenuProductId === p.id && (
+                              <>
+                                <div
+                                  className="fixed inset-0 z-30"
+                                  onClick={() => setOpenMenuProductId(null)}
+                                  aria-hidden="true"
+                                />
+                                <div
+                                  className={`absolute right-0 z-40 w-56 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl p-1.5 space-y-1 text-[11px] whitespace-normal ${
+                                    openUpward ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
+                                  }`}
+                                >
+                                  <button
+                                    type="button"
+                                    disabled={preparingId === p.id}
+                                    onClick={() => {
+                                      setOpenMenuProductId(null);
+                                      void handleAutoPrepare(p.id, safeTitle);
+                                    }}
+                                    className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-950/40 font-semibold text-indigo-700 dark:text-indigo-300"
+                                  >
+                                    ⚡ Preparar 1-Clique
+                                  </button>
+                                  <Link
+                                    href={`/dashboard/products/${p.id}/sales-page`}
+                                    onClick={() => setOpenMenuProductId(null)}
+                                    className="block px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-slate-700 dark:text-slate-200"
+                                  >
+                                    🌐 Página de Vendas
+                                  </Link>
+                                  {p.product_type === 'COURSE' && (
+                                    <Link
+                                      href={`/dashboard/products/${p.id}/course`}
+                                      onClick={() => setOpenMenuProductId(null)}
+                                      className="block px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-blue-600 dark:text-blue-400"
+                                    >
+                                      🎬 Aulas (Netflix)
+                                    </Link>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenMenuProductId(null);
+                                      setChartProduct({ id: p.id, title: safeTitle });
+                                    }}
+                                    className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-slate-700 dark:text-slate-200"
+                                  >
+                                    📈 Gráfico de Vendas
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenMenuProductId(null);
+                                      setShareProduct({ title: safeTitle, slug: safeSlug });
+                                    }}
+                                    className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/40 font-semibold text-emerald-700 dark:text-emerald-300"
+                                  >
+                                    📲 Partilhar Link
+                                  </button>
+                                  <Link
+                                    href={`/dashboard/products/${p.id}/licenses`}
+                                    onClick={() => setOpenMenuProductId(null)}
+                                    className="block px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-slate-700 dark:text-slate-200"
+                                  >
+                                    🔑 Licenças &amp; AI Cloud
+                                  </Link>
+                                  <div className="border-t border-slate-100 dark:border-slate-800 my-1" />
+                                  <button
+                                    type="button"
+                                    disabled={busyActionId === p.id}
+                                    onClick={() => {
+                                      setOpenMenuProductId(null);
+                                      void handleDuplicateProduct(p.id, safeTitle);
+                                    }}
+                                    className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-slate-700 dark:text-slate-200"
+                                  >
+                                    📋 Duplicar Produto
+                                  </button>
+                                  {p.status === 'PUBLISHED' && (
+                                    <button
+                                      type="button"
+                                      disabled={busyActionId === p.id}
+                                      onClick={() => {
+                                        setOpenMenuProductId(null);
+                                        void handleRemoveFromStore(p.id, safeTitle);
+                                      }}
+                                      className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/40 font-semibold text-amber-700 dark:text-amber-300"
+                                    >
+                                      📦 Tirar da Loja
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    disabled={busyActionId === p.id}
+                                    onClick={() => {
+                                      setOpenMenuProductId(null);
+                                      void handleDeleteProduct(p.id, safeTitle);
+                                    }}
+                                    className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold text-rose-600 dark:text-rose-400"
+                                  >
+                                    🗑️ Apagar Definitivamente
+                                  </button>
+                                </div>
+                              </>
+                            )}
+                          </div>
                         </div>
                       </td>
                     </tr>
