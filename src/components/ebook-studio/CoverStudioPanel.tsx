@@ -3,6 +3,11 @@
 import React, { useState } from 'react';
 import { Upload, Sparkles } from 'lucide-react';
 import { getTopicPhotoAlternatives } from '@/modules/ai-studio/ebook-visuals';
+import {
+  ALL_EDITORIAL_PHOTOS,
+  EDITORIAL_PHOTO_CATEGORIES,
+  type EditorialMediaCategory,
+} from '@/modules/ai-studio/editorial-media-library';
 import { getEditorialTheme } from '@/modules/ebook-studio/themes';
 import type { CoverLayout, EditorialDocumentV2 } from '@/modules/ebook-studio/types';
 
@@ -40,6 +45,7 @@ export default function CoverStudioPanel({
   const [isGeneratingAiCover, setIsGeneratingAiCover] = useState(false);
   const [isIllustratingBook, setIsIllustratingBook] = useState(false);
   const [aiCoverFeedback, setAiCoverFeedback] = useState<string | null>(null);
+  const [photoCategory, setPhotoCategory] = useState<'SUGGESTED' | 'ALL' | EditorialMediaCategory>('ALL');
 
   function updateCover(patch: Partial<EditorialDocumentV2['cover']>) {
     onUpdateDoc((prev) => ({
@@ -450,23 +456,79 @@ export default function CoverStudioPanel({
           </label>
         </div>
 
-        <div>
-          <label className="block font-bold text-slate-500 mb-1.5">Fotografias Editoriais Sugeridas</label>
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {gallery.map((url, idx) => (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <label className="block font-bold text-slate-500">
+              🖼️ Biblioteca de Fotografias Editoriais ({ALL_EDITORIAL_PHOTOS.length}+ fotos grátis)
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            <button
+              type="button"
+              onClick={() => setPhotoCategory('ALL')}
+              className={`px-2 py-1 rounded-lg text-[10px] font-bold transition ${
+                photoCategory === 'ALL'
+                  ? 'bg-orange-600 text-white'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
+              }`}
+            >
+              🌐 Todas ({ALL_EDITORIAL_PHOTOS.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setPhotoCategory('SUGGESTED')}
+              className={`px-2 py-1 rounded-lg text-[10px] font-bold transition ${
+                photoCategory === 'SUGGESTED'
+                  ? 'bg-orange-600 text-white'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
+              }`}
+            >
+              ✨ Sugeridas
+            </button>
+            {EDITORIAL_PHOTO_CATEGORIES.map((cat) => (
               <button
-                key={idx}
+                key={cat.id}
                 type="button"
-                onClick={() => updateCover({ imageUrl: url })}
-                className={`w-20 h-14 rounded-lg overflow-hidden border-2 shrink-0 transition ${
-                  doc.cover.imageUrl === url ? 'border-orange-600' : 'border-slate-200'
+                onClick={() => setPhotoCategory(cat.id)}
+                className={`px-2 py-1 rounded-lg text-[10px] font-bold transition ${
+                  photoCategory === cat.id
+                    ? 'bg-orange-600 text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200'
                 }`}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={url} alt="" className="w-full h-full object-cover" />
+                {cat.emoji} {cat.label}
               </button>
             ))}
           </div>
+
+          {(() => {
+            const visiblePhotos =
+              photoCategory === 'SUGGESTED'
+                ? gallery
+                : photoCategory === 'ALL'
+                ? ALL_EDITORIAL_PHOTOS
+                : EDITORIAL_PHOTO_CATEGORIES.find((c) => c.id === photoCategory)?.photos || gallery;
+
+            return (
+              <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5 max-h-56 overflow-y-auto pr-1 pt-1">
+                {visiblePhotos.map((url, idx) => (
+                  <button
+                    key={`${photoCategory}-${idx}`}
+                    type="button"
+                    onClick={() => updateCover({ imageUrl: url })}
+                    className={`aspect-[4/3] rounded-lg overflow-hidden border-2 transition ${
+                      doc.cover.imageUrl === url
+                        ? 'border-orange-600 ring-2 ring-orange-500/40'
+                        : 'border-slate-200 dark:border-slate-700 hover:border-orange-400'
+                    }`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={url} alt="" loading="lazy" className="w-full h-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            );
+          })()}
         </div>
       </div>
     </div>

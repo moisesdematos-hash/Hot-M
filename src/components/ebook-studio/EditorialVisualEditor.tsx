@@ -30,6 +30,13 @@ import {
   renderChartSvgString,
 } from '@/modules/ai-studio/ebook-visuals';
 import {
+  ALL_EDITORIAL_PHOTOS,
+  EDITORIAL_CHART_CATEGORIES,
+  EDITORIAL_CHART_PRESETS,
+  EDITORIAL_PHOTO_CATEGORIES,
+  type EditorialMediaCategory,
+} from '@/modules/ai-studio/editorial-media-library';
+import {
   countSectionWords,
   type CalloutTone,
   type DiagramType,
@@ -146,6 +153,8 @@ export default function EditorialVisualEditor({
   const [generatingImageBlockId, setGeneratingImageBlockId] = useState<string | null>(null);
   const [chapterImageStyle, setChapterImageStyle] = useState<'PHOTOREALISTIC' | 'EDITORIAL' | 'MODERN_3D' | 'ILLUSTRATION'>('PHOTOREALISTIC');
   const [chapterImageCulture, setChapterImageCulture] = useState<'ANGOLA_AFRICA' | 'CPLP' | 'GLOBAL'>('ANGOLA_AFRICA');
+  const [imageGalleryCat, setImageGalleryCat] = useState<'ALL' | 'SUGGESTED' | EditorialMediaCategory>('ALL');
+  const [chartPresetCat, setChartPresetCat] = useState<string>('ALL');
   const [imageAiFeedback, setImageAiFeedback] = useState<string | null>(null);
 
   async function handleGenerateAiBlockImage(blockId: string, caption?: string) {
@@ -864,24 +873,66 @@ export default function EditorialVisualEditor({
                               {imageAiFeedback && (
                                 <p className="text-[11px] font-semibold text-slate-700">{imageAiFeedback}</p>
                               )}
-                              <div className="flex gap-1.5 overflow-x-auto pb-1">
-                                {getTopicPhotoAlternatives(`${activeSection.title} ${doc.title}`).map((u, i) => (
+                              <div className="space-y-1.5 pt-1">
+                                <div className="flex flex-wrap gap-1">
                                   <button
-                                    key={i}
                                     type="button"
-                                    onClick={() =>
-                                      onUpdateDoc((prev) =>
-                                        updateBlockInSection(prev, activeSection.id, block.id, (b) =>
-                                          b.type === 'image' ? { ...b, url: u } : b
-                                        )
-                                      )
-                                    }
-                                    className="w-16 h-11 rounded overflow-hidden border shrink-0"
+                                    onClick={() => setImageGalleryCat('ALL')}
+                                    className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                      imageGalleryCat === 'ALL' ? 'bg-orange-600 text-white' : 'bg-white border'
+                                    }`}
                                   >
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img src={u} alt="" className="w-full h-full object-cover" />
+                                    🌐 Todas ({ALL_EDITORIAL_PHOTOS.length})
                                   </button>
-                                ))}
+                                  <button
+                                    type="button"
+                                    onClick={() => setImageGalleryCat('SUGGESTED')}
+                                    className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                      imageGalleryCat === 'SUGGESTED' ? 'bg-orange-600 text-white' : 'bg-white border'
+                                    }`}
+                                  >
+                                    ✨ Sugeridas
+                                  </button>
+                                  {EDITORIAL_PHOTO_CATEGORIES.map((cat) => (
+                                    <button
+                                      key={cat.id}
+                                      type="button"
+                                      onClick={() => setImageGalleryCat(cat.id)}
+                                      className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                        imageGalleryCat === cat.id ? 'bg-orange-600 text-white' : 'bg-white border'
+                                      }`}
+                                    >
+                                      {cat.emoji} {cat.label}
+                                    </button>
+                                  ))}
+                                </div>
+                                <div className="grid grid-cols-5 sm:grid-cols-8 gap-1.5 max-h-44 overflow-y-auto pr-1">
+                                  {(imageGalleryCat === 'SUGGESTED'
+                                    ? getTopicPhotoAlternatives(`${activeSection.title} ${doc.title}`)
+                                    : imageGalleryCat === 'ALL'
+                                    ? ALL_EDITORIAL_PHOTOS
+                                    : EDITORIAL_PHOTO_CATEGORIES.find((c) => c.id === imageGalleryCat)?.photos ||
+                                      ALL_EDITORIAL_PHOTOS
+                                  ).map((u, i) => (
+                                    <button
+                                      key={`${imageGalleryCat}-${i}`}
+                                      type="button"
+                                      onClick={() =>
+                                        onUpdateDoc((prev) =>
+                                          updateBlockInSection(prev, activeSection.id, block.id, (b) =>
+                                            b.type === 'image' ? { ...b, url: u } : b
+                                          )
+                                        )
+                                      }
+                                      className={`aspect-[4/3] rounded overflow-hidden border-2 ${
+                                        block.url === u ? 'border-orange-600' : 'border-slate-200 hover:border-orange-400'
+                                      }`}
+                                    >
+                                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                                      <img src={u} alt="" loading="lazy" className="w-full h-full object-cover" />
+                                    </button>
+                                  ))}
+                                </div>
                               </div>
                             </div>
                           )}
@@ -930,6 +981,76 @@ export default function EditorialVisualEditor({
                             className="w-full overflow-hidden rounded-lg"
                             dangerouslySetInnerHTML={{ __html: renderChartSvgString(block.chart) }}
                           />
+                          {isSelected && (
+                            <div className="p-2.5 rounded-xl bg-slate-100 text-slate-800 space-y-2 text-[10px]">
+                              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                                <span className="font-black text-slate-700">
+                                  📊 Modelos de Gráficos Prontos ({EDITORIAL_CHART_PRESETS.length})
+                                </span>
+                                <div className="flex flex-wrap gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => setChartPresetCat('ALL')}
+                                    className={`px-2 py-0.5 rounded font-bold ${
+                                      chartPresetCat === 'ALL' ? 'bg-orange-600 text-white' : 'bg-white border'
+                                    }`}
+                                  >
+                                    Todos
+                                  </button>
+                                  {EDITORIAL_CHART_CATEGORIES.map((cat) => (
+                                    <button
+                                      key={cat}
+                                      type="button"
+                                      onClick={() => setChartPresetCat(cat)}
+                                      className={`px-2 py-0.5 rounded font-bold ${
+                                        chartPresetCat === cat ? 'bg-orange-600 text-white' : 'bg-white border'
+                                      }`}
+                                    >
+                                      {cat}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-40 overflow-y-auto pr-1">
+                                {EDITORIAL_CHART_PRESETS.filter(
+                                  (p) => chartPresetCat === 'ALL' || p.category === chartPresetCat
+                                ).map((preset) => (
+                                  <button
+                                    key={preset.id}
+                                    type="button"
+                                    onClick={() =>
+                                      onUpdateDoc((prev) =>
+                                        updateBlockInSection(prev, activeSection.id, block.id, (b) =>
+                                          b.type === 'chart'
+                                            ? {
+                                                ...b,
+                                                chart: {
+                                                  ...preset.chart,
+                                                  data: preset.chart.data.map((d) => ({ ...d })),
+                                                },
+                                              }
+                                            : b
+                                        )
+                                      )
+                                    }
+                                    className="text-left p-2 rounded-lg bg-white hover:bg-orange-50 border border-slate-200 hover:border-orange-400 transition"
+                                  >
+                                    <div className="font-black text-slate-900 truncate">
+                                      {preset.emoji} {preset.label}
+                                    </div>
+                                    <div className="text-[9px] text-slate-500">
+                                      {preset.category} •{' '}
+                                      {preset.chart.type === 'bar'
+                                        ? 'Barras'
+                                        : preset.chart.type === 'line'
+                                        ? 'Linha'
+                                        : 'Pizza'}
+                                    </div>
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
                         </div>
                       )}
 
