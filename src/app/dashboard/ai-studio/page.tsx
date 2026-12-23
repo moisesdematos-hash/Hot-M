@@ -319,12 +319,30 @@ function AiStudioHubContent() {
             Crie projetos livres no Estúdio IA, combine múltiplos Studios e converta em produto comercial sem repetir dados.
           </p>
         </div>
-        <Link
-          href="/dashboard/products"
-          className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-        >
-          Ver Meus Produtos ({products.length})
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={() => {
+              const targetId = selectedProductId || products[0]?.id;
+              if (targetId) {
+                openStudio(targetId, selectedTab);
+              } else {
+                router.push('/dashboard/products/new');
+              }
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-black shadow-sm transition disabled:opacity-50"
+          >
+            <span>🤖</span>
+            <span>Estúdio IA &amp; Avatares HOT-M →</span>
+          </button>
+          <Link
+            href="/dashboard/products"
+            className="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+          >
+            Ver Meus Produtos ({products.length})
+          </Link>
+        </div>
       </div>
 
       {error && (
