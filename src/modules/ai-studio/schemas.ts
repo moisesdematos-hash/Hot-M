@@ -6,8 +6,8 @@ export type AvatarProvider = z.infer<typeof AvatarProviderEnum>;
 export const generateCourseBlueprintSchema = z.object({
   topic: z.string().min(3, 'Informe o tema do curso (mínimo 3 caracteres)').max(200),
   targetAudience: z.string().min(2).max(200).default('Empreendedores e profissionais em Angola'),
-  modulesCount: z.number().int().min(1).max(8).default(3),
-  lessonsPerModule: z.number().int().min(1).max(6).default(3),
+  modulesCount: z.number().int().min(1).max(20).default(3),
+  lessonsPerModule: z.number().int().min(1).max(12).default(3),
   tone: z.enum(['PROFISSIONAL', 'DINAMICO', 'DIDATICO', 'EXECUTIVO']).default('PROFISSIONAL'),
   avatarPresetId: z.string().default('angola-exec-male'),
 });

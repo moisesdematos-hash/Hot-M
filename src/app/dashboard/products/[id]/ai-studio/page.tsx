@@ -764,36 +764,78 @@ export default function ProductAiStudioPage({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-              Quantidade de Módulos
+              Quantidade de Módulos (1–20)
             </label>
-            <select
-              value={modulesCount}
-              onChange={(e) => setModulesCount(Number(e.target.value))}
-              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-sm"
-            >
-              {[1, 2, 3, 4, 5, 6].map((n) => (
-                <option key={n} value={n}>
-                  {n} Módulo{n > 1 ? 's' : ''}
-                </option>
-              ))}
-            </select>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setModulesCount((v) => Math.max(1, v - 1))}
+                className="w-9 h-10 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-black text-sm hover:border-orange-500 transition"
+                aria-label="Diminuir módulos"
+              >
+                −
+              </button>
+              <input
+                type="number"
+                min={1}
+                max={20}
+                data-no-clear="true"
+                value={modulesCount}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  if (raw === '') return;
+                  const n = Number(raw);
+                  if (Number.isFinite(n)) setModulesCount(Math.min(20, Math.max(1, Math.round(n))));
+                }}
+                className="w-full text-center rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-black"
+              />
+              <button
+                type="button"
+                onClick={() => setModulesCount((v) => Math.min(20, v + 1))}
+                className="w-9 h-10 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-black text-sm hover:border-orange-500 transition"
+                aria-label="Aumentar módulos"
+              >
+                +
+              </button>
+            </div>
           </div>
 
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-              Aulas por Módulo
+              Aulas por Módulo (1–12 • Total: {modulesCount * lessonsPerModule} aulas)
             </label>
-            <select
-              value={lessonsPerModule}
-              onChange={(e) => setLessonsPerModule(Number(e.target.value))}
-              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2.5 text-sm"
-            >
-              {[1, 2, 3, 4, 5].map((n) => (
-                <option key={n} value={n}>
-                  {n} Aula{n > 1 ? 's' : ''}
-                </option>
-              ))}
-            </select>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setLessonsPerModule((v) => Math.max(1, v - 1))}
+                className="w-9 h-10 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-black text-sm hover:border-orange-500 transition"
+                aria-label="Diminuir aulas por módulo"
+              >
+                −
+              </button>
+              <input
+                type="number"
+                min={1}
+                max={12}
+                data-no-clear="true"
+                value={lessonsPerModule}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  if (raw === '') return;
+                  const n = Number(raw);
+                  if (Number.isFinite(n)) setLessonsPerModule(Math.min(12, Math.max(1, Math.round(n))));
+                }}
+                className="w-full text-center rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-black"
+              />
+              <button
+                type="button"
+                onClick={() => setLessonsPerModule((v) => Math.min(12, v + 1))}
+                className="w-9 h-10 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-black text-sm hover:border-orange-500 transition"
+                aria-label="Aumentar aulas por módulo"
+              >
+                +
+              </button>
+            </div>
           </div>
 
           <div>

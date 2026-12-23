@@ -68,6 +68,7 @@ import {
 import { renderChartSvgString } from '@/modules/ai-studio/ebook-visuals';
 import EditorialVisualEditor from './EditorialVisualEditor';
 import CoverStudioPanel from './CoverStudioPanel';
+import EbookPresentationSuite from './EbookPresentationSuite';
 import AiImageGeneratorBar from '@/components/ai-studio/AiImageGeneratorBar';
 import BrandDnaKitPanel from '@/components/ai-studio/BrandDnaKitPanel';
 import YouTubeStudioPanel from './YouTubeStudioPanel';
@@ -419,7 +420,7 @@ export default function EbookStudioWorkspace({
           coverTheme: 'ORANGE',
           producerKnowledge: producerNotes.trim() || undefined,
           chaptersCount: briefChaptersCount,
-          minWordsPerChapter: Math.max(1500, briefMinWords),
+          minWordsPerChapter: Math.max(500, briefMinWords),
           language: briefLanguage,
           tone: briefTone,
           outlineOnly: true,
@@ -506,7 +507,7 @@ export default function EbookStudioWorkspace({
                 totalChapters: chapters.length,
                 chapterTitle: ch.title,
                 chapterFocus: ch.focus || ch.title,
-                minWordsPerChapter: Math.max(1500, briefMinWords),
+                minWordsPerChapter: Math.max(500, briefMinWords),
                 language: workingDoc.language,
                 tone: workingDoc.tone,
                 marketPreset,
@@ -1466,27 +1467,68 @@ export default function EbookStudioWorkspace({
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-500 mb-1">Capítulos</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={15}
-                      value={briefChaptersCount}
-                      onChange={(e) => setBriefChaptersCount(Math.min(15, Math.max(1, Number(e.target.value) || 5)))}
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-xs font-bold"
-                    />
+                    <label className="block text-xs font-bold text-slate-500 mb-1">Capítulos (1–20)</label>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setBriefChaptersCount((v) => Math.max(1, v - 1))}
+                        className="w-7 h-9 rounded-lg border border-slate-300 dark:border-slate-700 font-black text-xs hover:border-orange-500"
+                      >
+                        −
+                      </button>
+                      <input
+                        type="number"
+                        min={1}
+                        max={20}
+                        data-no-clear="true"
+                        value={briefChaptersCount}
+                        onChange={(e) => {
+                          const n = Number(e.target.value);
+                          if (Number.isFinite(n) && n >= 1) setBriefChaptersCount(Math.min(20, Math.round(n)));
+                        }}
+                        className="w-full text-center rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-xs font-black"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setBriefChaptersCount((v) => Math.min(20, v + 1))}
+                        className="w-7 h-9 rounded-lg border border-slate-300 dark:border-slate-700 font-black text-xs hover:border-orange-500"
+                      >
+                        +
+                      </button>
+                    </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-500 mb-1">Palavras/Cap.</label>
-                    <input
-                      type="number"
-                      min={1500}
-                      max={4000}
-                      step={250}
-                      value={briefMinWords}
-                      onChange={(e) => setBriefMinWords(Math.max(1500, Number(e.target.value) || 1500))}
-                      className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2 text-xs font-bold"
-                    />
+                    <label className="block text-xs font-bold text-slate-500 mb-1">Palavras/Cap. (500–12k)</label>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setBriefMinWords((v) => Math.max(500, v - 250))}
+                        className="w-7 h-9 rounded-lg border border-slate-300 dark:border-slate-700 font-black text-xs hover:border-orange-500"
+                      >
+                        −
+                      </button>
+                      <input
+                        type="number"
+                        min={500}
+                        max={12000}
+                        step={250}
+                        data-no-clear="true"
+                        value={briefMinWords}
+                        onChange={(e) => {
+                          const n = Number(e.target.value);
+                          if (Number.isFinite(n) && n >= 0) setBriefMinWords(Math.min(12000, Math.round(n)));
+                        }}
+                        onBlur={() => setBriefMinWords((v) => Math.min(12000, Math.max(500, v || 1000)))}
+                        className="w-full text-center rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2 text-xs font-black"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setBriefMinWords((v) => Math.min(12000, v + 250))}
+                        className="w-7 h-9 rounded-lg border border-slate-300 dark:border-slate-700 font-black text-xs hover:border-orange-500"
+                      >
+                        +
+                      </button>
+                    </div>
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-slate-500 mb-1">Idioma</label>
@@ -2023,9 +2065,14 @@ export default function EbookStudioWorkspace({
           </div>
         )}
 
-        {/* ETAPA 7 — PRÉ-VISUALIZAÇÃO EM TEMPO REAL */}
+        {/* ETAPA 7 — PRÉ-VISUALIZAÇÃO & TODAS AS FORMAS DE APRESENTAÇÃO */}
         {step === 7 && doc && (
-          <div className="max-w-4xl mx-auto space-y-6">
+          <div className="max-w-5xl mx-auto space-y-6">
+            <EbookPresentationSuite
+              doc={doc}
+              onExportFormat={(fmt) => void handleExportBinary(fmt)}
+            />
+
             <div className="flex items-center justify-between flex-wrap gap-2 print:hidden">
               <div>
                 <h3 className="text-lg font-black">Pré-visualização Editorial ({activeTheme.name})</h3>

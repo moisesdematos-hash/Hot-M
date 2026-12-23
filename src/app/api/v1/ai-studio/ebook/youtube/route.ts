@@ -35,7 +35,7 @@ const youtubeRequestSchema = z.discriminatedUnion('action', [
     youtubeUrl: z.string().min(5),
     topicHint: z.string().max(240).optional(),
     language: z.enum(['pt-AO', 'pt-PT', 'en', 'fr', 'es']).optional().default('pt-AO'),
-    chaptersCount: z.number().int().min(4).max(12).optional().default(6),
+    chaptersCount: z.number().int().min(1).max(20).optional().default(6),
     regenerateTitlesOnly: z.boolean().optional().default(false),
     productId: optionalUuidSchema,
     projectId: optionalUuidSchema,

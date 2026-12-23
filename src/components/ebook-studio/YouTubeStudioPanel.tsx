@@ -43,6 +43,7 @@ export default function YouTubeStudioPanel({
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [topicHint, setTopicHint] = useState('');
   const [chaptersCount, setChaptersCount] = useState(6);
+  const [wordsPerChapter, setWordsPerChapter] = useState(1200);
   const [authorName, setAuthorName] = useState(defaultAuthorName || 'HOT-M Academy');
 
   // Mode 1 (Original Inspiration) interactive approval state
@@ -269,7 +270,7 @@ export default function YouTubeStudioPanel({
       {/* URL Input Card */}
       <div className={`p-6 rounded-2xl border space-y-4 ${cardClass}`}>
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-          <div className="md:col-span-6">
+          <div className="md:col-span-5">
             <label className="block text-xs font-bold text-slate-500 mb-1">
               Link do Vídeo do YouTube *
             </label>
@@ -290,16 +291,69 @@ export default function YouTubeStudioPanel({
               className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2.5 text-xs font-bold"
             />
           </div>
-          <div className="md:col-span-3">
-            <label className="block text-xs font-bold text-slate-500 mb-1">Capítulos</label>
-            <input
-              type="number"
-              min={selectedMode === 'ORIGINAL_INSPIRATION' ? 4 : 2}
-              max={selectedMode === 'ORIGINAL_INSPIRATION' ? 12 : 10}
-              value={chaptersCount}
-              onChange={(e) => setChaptersCount(Math.min(12, Math.max(2, Number(e.target.value) || 6)))}
-              className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3 py-2.5 text-xs font-bold"
-            />
+          <div className="md:col-span-2">
+            <label className="block text-xs font-bold text-slate-500 mb-1">Capítulos (1–20)</label>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setChaptersCount((v) => Math.max(1, v - 1))}
+                className="w-7 h-10 rounded-lg border border-slate-300 dark:border-slate-700 font-black text-xs hover:border-orange-500"
+              >
+                −
+              </button>
+              <input
+                type="number"
+                min={1}
+                max={20}
+                data-no-clear="true"
+                value={chaptersCount}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  if (Number.isFinite(n) && n >= 1) setChaptersCount(Math.min(20, Math.round(n)));
+                }}
+                className="w-full text-center rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2.5 text-xs font-black"
+              />
+              <button
+                type="button"
+                onClick={() => setChaptersCount((v) => Math.min(20, v + 1))}
+                className="w-7 h-10 rounded-lg border border-slate-300 dark:border-slate-700 font-black text-xs hover:border-orange-500"
+              >
+                +
+              </button>
+            </div>
+          </div>
+          <div className="md:col-span-2">
+            <label className="block text-xs font-bold text-slate-500 mb-1">Palavras/Cap.</label>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setWordsPerChapter((v) => Math.max(500, v - 250))}
+                className="w-7 h-10 rounded-lg border border-slate-300 dark:border-slate-700 font-black text-xs hover:border-orange-500"
+              >
+                −
+              </button>
+              <input
+                type="number"
+                min={500}
+                max={12000}
+                step={250}
+                data-no-clear="true"
+                value={wordsPerChapter}
+                onChange={(e) => {
+                  const n = Number(e.target.value);
+                  if (Number.isFinite(n) && n >= 0) setWordsPerChapter(Math.min(12000, Math.round(n)));
+                }}
+                onBlur={() => setWordsPerChapter((v) => Math.min(12000, Math.max(500, v || 1000)))}
+                className="w-full text-center rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-2 py-2.5 text-xs font-black"
+              />
+              <button
+                type="button"
+                onClick={() => setWordsPerChapter((v) => Math.min(12000, v + 250))}
+                className="w-7 h-10 rounded-lg border border-slate-300 dark:border-slate-700 font-black text-xs hover:border-orange-500"
+              >
+                +
+              </button>
+            </div>
           </div>
         </div>
 

@@ -37,7 +37,7 @@ const chapterRequestSchema = z.object({
   totalChapters: z.number().int().min(1).max(20),
   chapterTitle: z.string().trim().min(2).max(240),
   chapterFocus: z.string().max(600).optional(),
-  minWordsPerChapter: z.number().int().min(1500).max(12000).optional().default(1500),
+  minWordsPerChapter: z.number().int().min(500).max(12000).optional().default(1500),
   language: z.enum(['pt-AO', 'pt-PT', 'en', 'fr', 'es']).optional().default('pt-AO'),
   tone: z.string().max(120).optional(),
   marketPreset: MarketPresetEnum.optional().default('ANGOLA_AOA'),
