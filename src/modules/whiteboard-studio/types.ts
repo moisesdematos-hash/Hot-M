@@ -93,6 +93,22 @@ export type BackgroundMusicTrack = z.infer<typeof BackgroundMusicTrackEnum>;
 export const ExportResolutionEnum = z.enum(['720p', '1080p', '4k']);
 export type ExportResolution = z.infer<typeof ExportResolutionEnum>;
 
+export const WhiteboardAspectRatioEnum = z.enum(['16:9', '9:16', '1:1', '4:5', '4:3', '21:9']);
+export type WhiteboardAspectRatio = z.infer<typeof WhiteboardAspectRatioEnum>;
+
+export const WHITEBOARD_ASPECT_RATIO_OPTIONS: Array<{
+  value: WhiteboardAspectRatio;
+  label: string;
+  shortLabel: string;
+}> = [
+  { value: '16:9', label: '🖥️ 16:9 — YouTube / Aula / VSL (Horizontal)', shortLabel: '🖥️ 16:9 YouTube' },
+  { value: '9:16', label: '📱 9:16 — Reels / TikTok / Status / Shorts (Vertical)', shortLabel: '📱 9:16 Reels' },
+  { value: '1:1', label: '🟦 1:1 — Feed Quadrado (Instagram / Facebook / LinkedIn)', shortLabel: '🟦 1:1 Quadrado' },
+  { value: '4:5', label: '📸 4:5 — Feed Retrato (Instagram / Meta Ads)', shortLabel: '📸 4:5 Feed' },
+  { value: '4:3', label: '📊 4:3 — Apresentação / Slide / Tablet', shortLabel: '📊 4:3 Slide' },
+  { value: '21:9', label: '🎬 21:9 — Cinema Widescreen / Banner', shortLabel: '🎬 21:9 Cinema' },
+];
+
 export const BoardSurfaceEnum = z.enum(['WHITEBOARD', 'CHALKBOARD', 'GLASSBOARD', 'KRAFT_PAPER']);
 export type BoardSurface = z.infer<typeof BoardSurfaceEnum>;
 
@@ -192,7 +208,7 @@ export const WhiteboardProjectV2Schema = z.object({
   title: z.string().min(1),
   topic: z.string().default(''),
   creationMode: WhiteboardCreationModeEnum.default('IDEA'),
-  aspectRatio: z.enum(['16:9', '9:16', '1:1']).default('16:9'),
+  aspectRatio: WhiteboardAspectRatioEnum.default('16:9'),
   resolution: ExportResolutionEnum.default('1080p'),
   fps: z.union([z.literal(30), z.literal(60)]).default(30),
   presenterName: z.string().default('HOT-M Studio'),
@@ -206,16 +222,29 @@ export type WhiteboardProjectV2 = z.infer<typeof WhiteboardProjectV2Schema>;
 
 export function getExportPixelDimensions(
   resolution: ExportResolution,
-  aspectRatio: '16:9' | '9:16' | '1:1'
+  aspectRatio: WhiteboardAspectRatio
 ): { width: number; height: number } {
   const baseH = resolution === '4k' ? 2160 : resolution === '1080p' ? 1080 : 720;
   if (aspectRatio === '9:16') {
-    const w = baseH === 2160 ? 2160 : baseH;
+    const w = baseH;
     const h = Math.round((w * 16) / 9);
     return { width: w, height: h };
   }
   if (aspectRatio === '1:1') {
     return { width: baseH, height: baseH };
+  }
+  if (aspectRatio === '4:5') {
+    const w = baseH;
+    const h = Math.round((w * 5) / 4);
+    return { width: w, height: h };
+  }
+  if (aspectRatio === '4:3') {
+    const w = Math.round((baseH * 4) / 3);
+    return { width: w, height: baseH };
+  }
+  if (aspectRatio === '21:9') {
+    const w = Math.round((baseH * 21) / 9);
+    return { width: w, height: baseH };
   }
   return { width: Math.round((baseH * 16) / 9), height: baseH };
 }

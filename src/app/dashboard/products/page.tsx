@@ -31,6 +31,7 @@ export default function CreatorProductsPage() {
   const [preparingId, setPreparingId] = useState<string | null>(null);
   const [busyActionId, setBusyActionId] = useState<string | null>(null);
   const [openMenuProductId, setOpenMenuProductId] = useState<string | null>(null);
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
   const [prepareNotice, setPrepareNotice] = useState<string | null>(null);
   const [batchProgress, setBatchProgress] = useState<{
     running: boolean;
@@ -195,6 +196,7 @@ export default function CreatorProductsPage() {
       if (!res.ok) throw new Error(data.error || 'Não foi possível apagar o produto');
 
       setProducts((prev) => prev.filter((item) => item.id !== productId));
+      setSelectedProductIds((prev) => prev.filter((id) => id !== productId));
       setPrepareNotice(data.message || `🗑️ "${productTitle}" apagado definitivamente.`);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Erro ao apagar produto';
@@ -207,14 +209,48 @@ export default function CreatorProductsPage() {
     }
   }
 
-  async function handleBatchPrepareAll() {
-    const pending = products.filter((p) => !p.asset_file_url);
-    const targets = pending.length > 0 ? pending : products;
-    if (targets.length === 0) return;
+  function toggleSelectProduct(productId: string) {
+    setSelectedProductIds((prev) =>
+      prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId]
+    );
+  }
+
+  function toggleSelectAllVisible() {
+    const visibleIds = filteredProducts.map((p) => p.id);
+    if (visibleIds.length === 0) return;
+    const allVisibleSelected = visibleIds.every((id) => selectedProductIds.includes(id));
+    if (allVisibleSelected) {
+      setSelectedProductIds((prev) => prev.filter((id) => !visibleIds.includes(id)));
+    } else {
+      setSelectedProductIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
+    }
+  }
+
+  function selectPendingVisible() {
+    const pendingIds = filteredProducts.filter((p) => !p.asset_file_url).map((p) => p.id);
+    setSelectedProductIds(pendingIds);
+  }
+
+  function clearSelection() {
+    setSelectedProductIds([]);
+  }
+
+  async function handleBatchPrepareSelected() {
+    const targets = products.filter((p) => selectedProductIds.includes(p.id));
+    if (targets.length === 0) {
+      setPrepareNotice('☑️ Marque pelo menos 1 produto abaixo para preparar.');
+      return;
+    }
+
+    const previewLines = targets
+      .slice(0, 5)
+      .map((t) => `• ${t.title || t.slug}`)
+      .join('\n');
+    const extraLine = targets.length > 5 ? `\n... e mais ${targets.length - 5} produto(s).` : '';
 
     if (
       !confirm(
-        `Iniciar Preparação Automática em Lote para ${targets.length} produto(s)?\n\nPara cada produto, a HOT-M vai:\n1. Publicar a Página de Vendas (/p/[slug])\n2. Gerar e anexar a entrega oficial (Agente IA, Template ou E-book ilustrado)\n3. Ativar Afiliados (30%)\n\nPode pausar a qualquer momento.`
+        `Iniciar Preparação Automática para ${targets.length} produto(s) selecionado(s)?\n\n${previewLines}${extraLine}\n\nPara cada produto marcado, a HOT-M vai:\n1. Publicar a Página de Vendas (/p/[slug])\n2. Gerar e anexar a entrega oficial (Agente IA, Template ou E-book ilustrado)\n3. Ativar Afiliados (30%)\n\nPode pausar a qualquer momento.`
       )
     ) {
       return;
@@ -277,6 +313,7 @@ export default function CreatorProductsPage() {
               )
             );
           }
+          setSelectedProductIds((prev) => prev.filter((id) => id !== item.id));
         } else {
           failed += 1;
         }
@@ -385,15 +422,22 @@ export default function CreatorProductsPage() {
           {products.length > 0 && (
             <button
               type="button"
-              disabled={Boolean(batchProgress?.running)}
-              onClick={() => void handleBatchPrepareAll()}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 disabled:opacity-50 px-4 py-2.5 text-sm font-black text-white transition shadow"
+              disabled={Boolean(batchProgress?.running) || selectedProductIds.length === 0}
+              onClick={() => void handleBatchPrepareSelected()}
+              title={
+                selectedProductIds.length === 0
+                  ? 'Marque nos cartões abaixo os produtos que deseja preparar'
+                  : `Preparar ${selectedProductIds.length} produto(s) selecionado(s)`
+              }
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 disabled:opacity-45 disabled:cursor-not-allowed px-4 py-2.5 text-sm font-black text-white transition shadow"
             >
               <span>⚡</span>
               <span>
                 {batchProgress?.running
                   ? `Preparando ${batchProgress.current}/${batchProgress.total}...`
-                  : `Preparar Todos (${products.filter((p) => !p.asset_file_url).length || products.length})`}
+                  : selectedProductIds.length > 0
+                  ? `Preparar Selecionados (${selectedProductIds.length})`
+                  : 'Preparar Selecionados (0)'}
               </span>
             </button>
           )}
@@ -495,6 +539,62 @@ export default function CreatorProductsPage() {
         </div>
       )}
 
+      {/* Barra de Seleção para Preparação Seletiva */}
+      {products.length > 0 && filteredProducts.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/50 dark:bg-indigo-950/20">
+          <div className="flex items-center gap-2 flex-wrap text-xs">
+            <button
+              type="button"
+              onClick={toggleSelectAllVisible}
+              className="px-3 py-1.5 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 font-bold hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition"
+            >
+              {filteredProducts.every((p) => selectedProductIds.includes(p.id))
+                ? `☑️ Desmarcar Visíveis (${filteredProducts.length})`
+                : `☑️ Selecionar Visíveis (${filteredProducts.length})`}
+            </button>
+            {filteredProducts.some((p) => !p.asset_file_url) && (
+              <button
+                type="button"
+                onClick={selectPendingVisible}
+                className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 font-bold hover:border-indigo-400 transition"
+              >
+                ⏳ Apenas Pendentes ({filteredProducts.filter((p) => !p.asset_file_url).length})
+              </button>
+            )}
+            {selectedProductIds.length > 0 ? (
+              <>
+                <span className="px-2.5 py-1 rounded-full bg-indigo-600 text-white font-black text-[11px]">
+                  {selectedProductIds.length} selecionado(s)
+                </span>
+                <button
+                  type="button"
+                  onClick={clearSelection}
+                  className="px-2.5 py-1 rounded-lg text-slate-500 hover:text-rose-600 font-bold transition"
+                >
+                  ✕ Limpar seleção
+                </button>
+              </>
+            ) : (
+              <span className="text-slate-500 dark:text-slate-400 font-medium">
+                Marque nos produtos abaixo apenas os que deseja preparar com IA.
+              </span>
+            )}
+          </div>
+
+          {selectedProductIds.length > 0 && (
+            <button
+              type="button"
+              disabled={Boolean(batchProgress?.running)}
+              onClick={() => void handleBatchPrepareSelected()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 disabled:opacity-50 text-white text-xs font-black shadow-sm transition"
+            >
+              <span>⚡</span>
+              <span>Preparar {selectedProductIds.length} Selecionado(s)</span>
+            </button>
+          )}
+        </div>
+      )}
+
       {isLoading ? (
         <div className="text-center py-12 text-slate-500">Carregando catálogo de produtos...</div>
       ) : products.length === 0 ? (
@@ -515,10 +615,15 @@ export default function CreatorProductsPage() {
             const safeSlug = p.slug || '';
             const isSaas = safeTitle.toLowerCase().includes('saas') || safeSlug.toLowerCase().includes('saas');
             const createdLabel = p.created_at ? new Date(p.created_at).toLocaleDateString('pt-AO') : '—';
+            const isSelected = selectedProductIds.includes(p.id);
             return (
               <div
                 key={p.id}
-                className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-sm hover:shadow-lg transition flex flex-col justify-between"
+                className={`rounded-2xl border bg-white dark:bg-slate-900 overflow-hidden shadow-sm hover:shadow-lg transition flex flex-col justify-between ${
+                  isSelected
+                    ? 'border-indigo-500 ring-2 ring-indigo-500/70 shadow-indigo-500/10'
+                    : 'border-slate-200 dark:border-slate-800'
+                }`}
               >
                 <div>
                   <div className="relative h-36 bg-gradient-to-br from-slate-800 via-slate-900 to-indigo-950 overflow-hidden flex items-center justify-center">
@@ -536,7 +641,23 @@ export default function CreatorProductsPage() {
                         className="absolute inset-0 w-full h-full object-cover opacity-90"
                       />
                     )}
-                    <div className="absolute top-2.5 left-2.5 z-10 flex gap-1.5">
+                    <div className="absolute top-2.5 left-2.5 z-10 flex items-center gap-1.5">
+                      <label
+                        className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-[10px] font-black cursor-pointer select-none shadow-sm backdrop-blur-sm transition ${
+                          isSelected
+                            ? 'bg-indigo-600 text-white'
+                            : 'bg-white/95 dark:bg-slate-900/90 text-slate-800 dark:text-slate-100 hover:bg-indigo-50 dark:hover:bg-slate-800'
+                        }`}
+                        title="Marcar este produto para preparação em lote"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleSelectProduct(p.id)}
+                          className="w-3.5 h-3.5 rounded accent-indigo-600 cursor-pointer"
+                        />
+                        <span>{isSelected ? 'Marcado' : 'Preparar'}</span>
+                      </label>
                       <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-black/75 text-white backdrop-blur-sm">
                         {isSaas ? '🚀 SaaS' : p.product_type === 'DIGITAL_DOWNLOAD' ? '📘 Download' : '🎓 Curso'}
                       </span>
@@ -811,6 +932,18 @@ export default function CreatorProductsPage() {
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 dark:bg-slate-950 uppercase text-slate-500 font-bold border-b border-slate-200 dark:border-slate-800">
                 <tr>
+                  <th className="p-4 w-10">
+                    <input
+                      type="checkbox"
+                      aria-label="Selecionar todos os produtos visíveis"
+                      checked={
+                        filteredProducts.length > 0 &&
+                        filteredProducts.every((p) => selectedProductIds.includes(p.id))
+                      }
+                      onChange={toggleSelectAllVisible}
+                      className="w-4 h-4 rounded accent-indigo-600 cursor-pointer"
+                    />
+                  </th>
                   <th className="p-4">Produto / Descrição</th>
                   <th className="p-4">Tipo</th>
                   <th className="p-4">Estado</th>
@@ -824,8 +957,23 @@ export default function CreatorProductsPage() {
                   const safeSlug = p.slug || '';
                   const isSaas = safeTitle.toLowerCase().includes('saas') || safeSlug.toLowerCase().includes('saas');
                   const createdLabel = p.created_at ? new Date(p.created_at).toLocaleDateString('pt-AO') : '—';
+                  const isSelected = selectedProductIds.includes(p.id);
                   return (
-                    <tr key={p.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
+                    <tr
+                      key={p.id}
+                      className={`hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition ${
+                        isSelected ? 'bg-indigo-50/60 dark:bg-indigo-950/25' : ''
+                      }`}
+                    >
+                      <td className="p-4 w-10">
+                        <input
+                          type="checkbox"
+                          aria-label={`Selecionar ${safeTitle}`}
+                          checked={isSelected}
+                          onChange={() => toggleSelectProduct(p.id)}
+                          className="w-4 h-4 rounded accent-indigo-600 cursor-pointer"
+                        />
+                      </td>
                       <td className="p-4 max-w-md">
                         <div className="flex items-center gap-3">
                           {p.cover_image_url ? (

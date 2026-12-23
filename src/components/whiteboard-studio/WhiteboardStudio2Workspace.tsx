@@ -39,12 +39,14 @@ import {
 import type { WhiteboardProjectRecord } from '@/modules/ai-studio/whiteboard-project-service';
 import {
   getExportPixelDimensions,
+  WHITEBOARD_ASPECT_RATIO_OPTIONS,
   type BackgroundMusicTrack,
   type BoardSurface,
   type ExportResolution,
   type HandStyle,
   type SubtitleStyle,
   type VoiceLocale,
+  type WhiteboardAspectRatio,
   type WhiteboardCreationMode,
   type WhiteboardElement,
   type WhiteboardProjectV2,
@@ -131,6 +133,7 @@ export default function WhiteboardStudio2Workspace({
   const [promptTopic, setPromptTopic] = useState(productTitle || '');
   const [sourceText, setSourceText] = useState('');
   const [selectedStyleId, setSelectedStyleId] = useState<WhiteboardStyleId>('COLOR_ACCENTS');
+  const [selectedAspectRatio, setSelectedAspectRatio] = useState<WhiteboardAspectRatio>('16:9');
   const [targetMinutes, setTargetMinutes] = useState(2);
   const [isGenerating, setIsGenerating] = useState(false);
 
@@ -288,12 +291,18 @@ export default function WhiteboardStudio2Workspace({
     async (proj: WhiteboardProjectV2, existingId: string | null) => {
       setSaveStatus('SAVING');
       try {
+        const dbAspectRatio: '16:9' | '9:16' | '1:1' =
+          proj.aspectRatio === '9:16' || proj.aspectRatio === '4:5'
+            ? '9:16'
+            : proj.aspectRatio === '1:1'
+            ? '1:1'
+            : '16:9';
         const payload = {
           productId,
           title: proj.title.slice(0, 175),
           mode: 'WHITEBOARD',
           visualStyle: 'COLORFUL_PREMIUM',
-          aspectRatio: proj.aspectRatio,
+          aspectRatio: dbAspectRatio,
           language: proj.audio.voiceLocale === 'en-US' ? 'en' : proj.audio.voiceLocale === 'es-ES' ? 'es' : proj.audio.voiceLocale === 'fr-FR' ? 'fr' : 'pt-AO',
           topic: (proj.topic || proj.title).slice(0, 235),
           scenes: proj.scenes as unknown as Record<string, unknown>[],
@@ -811,11 +820,13 @@ export default function WhiteboardStudio2Workspace({
     topic: string;
     styleId: WhiteboardStyleId;
     mode: WhiteboardCreationMode;
+    aspectRatio?: WhiteboardAspectRatio;
   }) {
     setIsGenerating(true);
     setError(null);
     setSuccess(null);
     try {
+      const effectiveAspect: WhiteboardAspectRatio = override?.aspectRatio || selectedAspectRatio;
       const res = await fetch('/api/v1/ai-studio/whiteboard/v2/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -831,7 +842,10 @@ export default function WhiteboardStudio2Workspace({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Falha ao gerar vídeo Whiteboard 2.0');
 
-      const generated = data.project as WhiteboardProjectV2;
+      const generated: WhiteboardProjectV2 = {
+        ...(data.project as WhiteboardProjectV2),
+        aspectRatio: effectiveAspect,
+      };
       setProject(generated);
       setPast([]);
       setFuture([]);
@@ -839,7 +853,9 @@ export default function WhiteboardStudio2Workspace({
       setSceneTimeSec(generated.scenes[0]?.durationSeconds || 8);
       setSavedProjectId(null);
       setSaveStatus('UNSAVED');
-      setSuccess(`🎬 Projeto "${generated.title}" criado com ${generated.scenes.length} cenas animadas!`);
+      setSuccess(
+        `🎬 Projeto "${generated.title}" criado (${effectiveAspect}) com ${generated.scenes.length} cenas animadas!`
+      );
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erro ao gerar Whiteboard 2.0.');
     } finally {
@@ -865,7 +881,10 @@ export default function WhiteboardStudio2Workspace({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Erro ao importar documento');
 
-      const generated = data.project as WhiteboardProjectV2;
+      const generated: WhiteboardProjectV2 = {
+        ...(data.project as WhiteboardProjectV2),
+        aspectRatio: selectedAspectRatio,
+      };
       setProject(generated);
       setActiveSceneIdx(0);
       setSceneTimeSec(generated.scenes[0]?.durationSeconds || 8);
@@ -1169,49 +1188,63 @@ export default function WhiteboardStudio2Workspace({
             </span>
             <span className="text-[11px] text-slate-500">Escolhe um molde e a IA gera o vídeo completo</span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {[
               {
-                label: '🔥 VSL Vendas (60s)',
+                label: '🔥 VSL Vendas (16:9)',
                 title: `VSL: ${productTitle || 'Oferta Irresistível'}`,
                 topic: `Vídeo de vendas persuasivo de 60 segundos para ${productTitle || 'o meu produto digital'}: problema real, solução prática, prova social, pagamento em Kwanzas via Multicaixa e chamada para acção imediata.`,
                 styleId: 'COLOR_ACCENTS' as WhiteboardStyleId,
-                aspect: '16:9' as const,
+                aspect: '16:9' as WhiteboardAspectRatio,
               },
               {
-                label: '📱 Reels / Status 9:16',
+                label: '📱 Reels / Status (9:16)',
                 title: `Reels Viral: ${productTitle || 'Dica Rápida'}`,
-                topic: `Vídeo vertical curto (30s) estilo Reels e WhatsApp Status com gancho forte nos primeiros 3 segundos, 3 benefícios visuais rápidos e CTA directa para ${productTitle || 'o meu produto'}.`,
+                topic: `Vídeo vertical curto (30s) estilo Reels, TikTok e WhatsApp Status com gancho forte nos primeiros 3 segundos, 3 benefícios visuais rápidos e CTA directa para ${productTitle || 'o meu produto'}.`,
                 styleId: 'ANIMATED_SKETCH' as WhiteboardStyleId,
-                aspect: '9:16' as const,
+                aspect: '9:16' as WhiteboardAspectRatio,
               },
               {
-                label: '🎓 Aula Explicativa',
+                label: '🟦 Post Quadrado (1:1)',
+                title: `Post Feed: ${productTitle || 'Destaque'}`,
+                topic: `Vídeo quadrado (1:1) para Feed do Instagram, Facebook e LinkedIn apresentando a proposta de valor e benefícios imediatos de ${productTitle || 'o meu produto'}.`,
+                styleId: 'COLOR_ACCENTS' as WhiteboardStyleId,
+                aspect: '1:1' as WhiteboardAspectRatio,
+              },
+              {
+                label: '📸 Feed Retrato (4:5)',
+                title: `Anúncio Feed: ${productTitle || 'Oferta'}`,
+                topic: `Anúncio vertical retrato (4:5) otimizado para Meta Ads e Feed Instagram com gancho visual, prova de resultado e chamada para acção de ${productTitle || 'o meu produto'}.`,
+                styleId: 'HAND_DRAWN_INFOGRAPHIC' as WhiteboardStyleId,
+                aspect: '4:5' as WhiteboardAspectRatio,
+              },
+              {
+                label: '🎓 Aula Explicativa (16:9)',
                 title: `Aula: ${productTitle || 'Conceito Essencial'}`,
                 topic: `Aula didáctica passo a passo explicando os fundamentos de ${productTitle || 'o tema principal'} com diagramas claros, exemplos práticos de Angola e resumo final.`,
                 styleId: 'EDUCATIONAL' as WhiteboardStyleId,
-                aspect: '16:9' as const,
+                aspect: '16:9' as WhiteboardAspectRatio,
               },
               {
-                label: '💻 Pitch de SaaS',
+                label: '💻 Pitch de SaaS (16:9)',
                 title: `Pitch SaaS: ${productTitle || 'Meu Software'}`,
                 topic: `Apresentação executiva do software SaaS ${productTitle || 'da minha plataforma'}: dor do mercado, demonstração dos 3 módulos principais, segurança, licença automática HOT-M e convite para testar hoje.`,
                 styleId: 'CORPORATE' as WhiteboardStyleId,
-                aspect: '16:9' as const,
+                aspect: '16:9' as WhiteboardAspectRatio,
               },
               {
-                label: '📘 Resumo de Livro',
-                title: `Resumo: ${productTitle || 'Ideias-Chave'}`,
-                topic: `Resumo animado quadro-a-quadro das 4 grandes lições práticas de ${productTitle || 'este livro/e-book'}, com metáforas visuais memoráveis e plano de acção imediato.`,
+                label: '📊 Slide / Apresentação (4:3)',
+                title: `Apresentação: ${productTitle || 'Resumo Executivo'}`,
+                topic: `Apresentação estilo slide clássico (4:3) resumindo os 4 pilares estratégicos de ${productTitle || 'este projeto'} com diagramas claros e plano de acção.`,
                 styleId: 'CLASSIC_BW' as WhiteboardStyleId,
-                aspect: '16:9' as const,
+                aspect: '4:3' as WhiteboardAspectRatio,
               },
               {
-                label: '🧭 Tutorial Passo-a-Passo',
-                title: `Tutorial: ${productTitle || 'Guia Prático'}`,
-                topic: `Tutorial visual em 4 passos simples mostrando exactamente como começar e obter resultados com ${productTitle || 'este método'}, sem complicações técnicas.`,
-                styleId: 'HAND_DRAWN_INFOGRAPHIC' as WhiteboardStyleId,
-                aspect: '16:9' as const,
+                label: '🎬 Banner Cinema (21:9)',
+                title: `Trailer Cinema: ${productTitle || 'Lançamento'}`,
+                topic: `Trailer panorâmico widescreen (21:9) para abertura de página de vendas e lançamento oficial de ${productTitle || 'o meu produto'}.`,
+                styleId: 'CORPORATE' as WhiteboardStyleId,
+                aspect: '21:9' as WhiteboardAspectRatio,
               },
             ].map((tpl) => (
               <button
@@ -1220,14 +1253,16 @@ export default function WhiteboardStudio2Workspace({
                 disabled={isGenerating}
                 onClick={() => {
                   setSelectedStyleId(tpl.styleId);
+                  setSelectedAspectRatio(tpl.aspect);
                   setPromptTitle(tpl.title);
                   setPromptTopic(tpl.topic);
-                  setTargetMinutes(tpl.aspect === '9:16' ? 1 : 2);
+                  setTargetMinutes(tpl.aspect === '9:16' || tpl.aspect === '4:5' || tpl.aspect === '1:1' ? 1 : 2);
                   void handleGenerateProject({
                     title: tpl.title,
                     topic: tpl.topic,
                     styleId: tpl.styleId,
                     mode: 'IDEA',
+                    aspectRatio: tpl.aspect,
                   });
                 }}
                 className="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:border-orange-500 hover:bg-orange-50 dark:hover:bg-orange-950/30 text-[11px] font-bold text-left transition disabled:opacity-50"
@@ -1291,7 +1326,7 @@ export default function WhiteboardStudio2Workspace({
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-500 mb-1">Título do Vídeo *</label>
                   <input
@@ -1308,6 +1343,20 @@ export default function WhiteboardStudio2Workspace({
                     placeholder="Ex: Como Funciona a Distribuição de Energia Elétrica"
                     className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-3.5 py-2.5 text-sm"
                   />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-500 mb-1">Formato / Proporção (6 Formatos)</label>
+                  <select
+                    value={selectedAspectRatio}
+                    onChange={(e) => setSelectedAspectRatio(e.target.value as WhiteboardAspectRatio)}
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-xs font-bold"
+                  >
+                    {WHITEBOARD_ASPECT_RATIO_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-500 mb-1">Estilo Visual (8 Estilos)</label>
@@ -1371,10 +1420,13 @@ export default function WhiteboardStudio2Workspace({
                 <button
                   type="button"
                   onClick={() => {
-                    const blank = createBlankWhiteboardProjectV2({
-                      title: promptTitle || 'Novo Vídeo Whiteboard',
-                      styleId: selectedStyleId,
-                    });
+                    const blank: WhiteboardProjectV2 = {
+                      ...createBlankWhiteboardProjectV2({
+                        title: promptTitle || 'Novo Vídeo Whiteboard',
+                        styleId: selectedStyleId,
+                      }),
+                      aspectRatio: selectedAspectRatio,
+                    };
                     setProject(blank);
                     setSceneTimeSec(blank.scenes[0]?.durationSeconds || 8);
                   }}
@@ -1470,6 +1522,24 @@ export default function WhiteboardStudio2Workspace({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <select
+            value={project.aspectRatio}
+            onChange={(e) =>
+              mutateProject((p) => ({
+                ...p,
+                aspectRatio: e.target.value as WhiteboardAspectRatio,
+              }))
+            }
+            title="Alterar formato / proporção do vídeo"
+            className="rounded-xl border border-indigo-300 dark:border-indigo-700 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-900 dark:text-indigo-200 px-2.5 py-1.5 text-xs font-bold"
+          >
+            {WHITEBOARD_ASPECT_RATIO_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.shortLabel}
+              </option>
+            ))}
+          </select>
+
           <select
             value={project.resolution}
             onChange={(e) =>
@@ -1611,49 +1681,63 @@ export default function WhiteboardStudio2Workspace({
             </span>
             <span className="text-[11px] text-slate-500">Escolhe um molde e a IA gera o vídeo completo</span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {[
               {
-                label: '🔥 VSL Vendas (60s)',
+                label: '🔥 VSL Vendas (16:9)',
                 title: `VSL: ${productTitle || 'Oferta Irresistível'}`,
                 topic: `Vídeo de vendas persuasivo de 60 segundos para ${productTitle || 'o meu produto digital'}: problema real, solução prática, prova social, pagamento em Kwanzas via Multicaixa e chamada para acção imediata.`,
                 styleId: 'COLOR_ACCENTS' as WhiteboardStyleId,
-                aspect: '16:9' as const,
+                aspect: '16:9' as WhiteboardAspectRatio,
               },
               {
-                label: '📱 Reels / Status 9:16',
+                label: '📱 Reels / Status (9:16)',
                 title: `Reels Viral: ${productTitle || 'Dica Rápida'}`,
-                topic: `Vídeo vertical curto (30s) estilo Reels e WhatsApp Status com gancho forte nos primeiros 3 segundos, 3 benefícios visuais rápidos e CTA directa para ${productTitle || 'o meu produto'}.`,
+                topic: `Vídeo vertical curto (30s) estilo Reels, TikTok e WhatsApp Status com gancho forte nos primeiros 3 segundos, 3 benefícios visuais rápidos e CTA directa para ${productTitle || 'o meu produto'}.`,
                 styleId: 'ANIMATED_SKETCH' as WhiteboardStyleId,
-                aspect: '9:16' as const,
+                aspect: '9:16' as WhiteboardAspectRatio,
               },
               {
-                label: '🎓 Aula Explicativa',
+                label: '🟦 Post Quadrado (1:1)',
+                title: `Post Feed: ${productTitle || 'Destaque'}`,
+                topic: `Vídeo quadrado (1:1) para Feed do Instagram, Facebook e LinkedIn apresentando a proposta de valor e benefícios imediatos de ${productTitle || 'o meu produto'}.`,
+                styleId: 'COLOR_ACCENTS' as WhiteboardStyleId,
+                aspect: '1:1' as WhiteboardAspectRatio,
+              },
+              {
+                label: '📸 Feed Retrato (4:5)',
+                title: `Anúncio Feed: ${productTitle || 'Oferta'}`,
+                topic: `Anúncio vertical retrato (4:5) otimizado para Meta Ads e Feed Instagram com gancho visual, prova de resultado e chamada para acção de ${productTitle || 'o meu produto'}.`,
+                styleId: 'HAND_DRAWN_INFOGRAPHIC' as WhiteboardStyleId,
+                aspect: '4:5' as WhiteboardAspectRatio,
+              },
+              {
+                label: '🎓 Aula Explicativa (16:9)',
                 title: `Aula: ${productTitle || 'Conceito Essencial'}`,
                 topic: `Aula didáctica passo a passo explicando os fundamentos de ${productTitle || 'o tema principal'} com diagramas claros, exemplos práticos de Angola e resumo final.`,
                 styleId: 'EDUCATIONAL' as WhiteboardStyleId,
-                aspect: '16:9' as const,
+                aspect: '16:9' as WhiteboardAspectRatio,
               },
               {
-                label: '💻 Pitch de SaaS',
+                label: '💻 Pitch de SaaS (16:9)',
                 title: `Pitch SaaS: ${productTitle || 'Meu Software'}`,
                 topic: `Apresentação executiva do software SaaS ${productTitle || 'da minha plataforma'}: dor do mercado, demonstração dos 3 módulos principais, segurança, licença automática HOT-M e convite para testar hoje.`,
                 styleId: 'CORPORATE' as WhiteboardStyleId,
-                aspect: '16:9' as const,
+                aspect: '16:9' as WhiteboardAspectRatio,
               },
               {
-                label: '📘 Resumo de Livro',
-                title: `Resumo: ${productTitle || 'Ideias-Chave'}`,
-                topic: `Resumo animado quadro-a-quadro das 4 grandes lições práticas de ${productTitle || 'este livro/e-book'}, com metáforas visuais memoráveis e plano de acção imediato.`,
+                label: '📊 Slide / Apresentação (4:3)',
+                title: `Apresentação: ${productTitle || 'Resumo Executivo'}`,
+                topic: `Apresentação estilo slide clássico (4:3) resumindo os 4 pilares estratégicos de ${productTitle || 'este projeto'} com diagramas claros e plano de acção.`,
                 styleId: 'CLASSIC_BW' as WhiteboardStyleId,
-                aspect: '16:9' as const,
+                aspect: '4:3' as WhiteboardAspectRatio,
               },
               {
-                label: '🧭 Tutorial Passo-a-Passo',
-                title: `Tutorial: ${productTitle || 'Guia Prático'}`,
-                topic: `Tutorial visual em 4 passos simples mostrando exactamente como começar e obter resultados com ${productTitle || 'este método'}, sem complicações técnicas.`,
-                styleId: 'HAND_DRAWN_INFOGRAPHIC' as WhiteboardStyleId,
-                aspect: '16:9' as const,
+                label: '🎬 Banner Cinema (21:9)',
+                title: `Trailer Cinema: ${productTitle || 'Lançamento'}`,
+                topic: `Trailer panorâmico widescreen (21:9) para abertura de página de vendas e lançamento oficial de ${productTitle || 'o meu produto'}.`,
+                styleId: 'CORPORATE' as WhiteboardStyleId,
+                aspect: '21:9' as WhiteboardAspectRatio,
               },
             ].map((tpl) => (
               <button
@@ -1662,14 +1746,16 @@ export default function WhiteboardStudio2Workspace({
                 disabled={isGenerating}
                 onClick={() => {
                   setSelectedStyleId(tpl.styleId);
+                  setSelectedAspectRatio(tpl.aspect);
                   setPromptTitle(tpl.title);
                   setPromptTopic(tpl.topic);
-                  setTargetMinutes(tpl.aspect === '9:16' ? 1 : 2);
+                  setTargetMinutes(tpl.aspect === '9:16' || tpl.aspect === '4:5' || tpl.aspect === '1:1' ? 1 : 2);
                   void handleGenerateProject({
                     title: tpl.title,
                     topic: tpl.topic,
                     styleId: tpl.styleId,
                     mode: 'IDEA',
+                    aspectRatio: tpl.aspect,
                   });
                 }}
                 className="px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:border-orange-500 hover:bg-orange-50 dark:hover:bg-orange-950/30 text-[11px] font-bold text-left transition disabled:opacity-50"
