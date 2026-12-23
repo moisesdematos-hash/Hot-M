@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback, use } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import AiCreditsBanner from '@/components/ai-studio/AiCreditsBanner';
 import type { WhiteboardProjectV2 } from '@/modules/whiteboard-studio/types';
@@ -72,8 +73,10 @@ export default function ProductAiStudioPage({
   params: Promise<{ id: string }>;
 }) {
   const { id: productId } = use(params);
+  const router = useRouter();
 
   const [productTitle, setProductTitle] = useState('');
+  const [myProducts, setMyProducts] = useState<Array<{ id: string; title: string }>>([]);
   const [activeStudioTab, setActiveStudioTab] = useState<
     'WHITEBOARD' | 'AVATAR' | 'HYBRID' | 'EBOOK' | 'TEMPLATES_AGENTS'
   >('WHITEBOARD');
@@ -134,15 +137,26 @@ export default function ProductAiStudioPage({
     setIsLoading(true);
     setError(null);
     try {
-      const [prodRes, statusRes] = await Promise.all([
+      const [prodRes, statusRes, mineRes] = await Promise.all([
         fetch(`/api/v1/products/${productId}`),
         fetch('/api/v1/ai-studio/status'),
+        fetch('/api/v1/products?mine=1'),
       ]);
 
       const prodData = await prodRes.json();
       if (prodRes.ok && prodData.product) {
         setProductTitle(prodData.product.title);
         setTopic((prev) => prev || prodData.product.title);
+      }
+
+      const mineData = await mineRes.json().catch(() => ({}));
+      if (mineRes.ok && Array.isArray(mineData.products)) {
+        setMyProducts(
+          mineData.products.map((item: { id: string; title?: string }) => ({
+            id: String(item.id),
+            title: String(item.title || 'Produto sem título'),
+          }))
+        );
       }
 
       const statusData = await statusRes.json();
@@ -417,7 +431,7 @@ export default function ProductAiStudioPage({
 
       {/* Header */}
       <div className="space-y-2">
-        <div className="flex items-center gap-2 text-xs text-slate-500">
+        <div className="flex items-center gap-2 flex-wrap text-xs text-slate-500">
           <Link href="/dashboard" className="hover:text-slate-800 dark:hover:text-slate-200">
             Painel
           </Link>
@@ -426,9 +440,38 @@ export default function ProductAiStudioPage({
             Produtos
           </Link>
           <span>/</span>
-          <span className="text-slate-700 dark:text-slate-300 font-semibold truncate max-w-xs">
-            {productTitle || productId}
-          </span>
+          {myProducts.length > 0 ? (
+            <select
+              aria-label="Selecionar produto ativo no Estúdio IA"
+              value={productId}
+              onChange={(e) => {
+                const nextVal = e.target.value;
+                if (nextVal === '__NEW__') {
+                  router.push('/dashboard/products/new');
+                  return;
+                }
+                if (nextVal && nextVal !== productId) {
+                  router.push(`/dashboard/products/${nextVal}/ai-studio?tab=${encodeURIComponent(activeStudioTab)}`);
+                }
+              }}
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs font-bold text-slate-800 dark:text-slate-100 max-w-[260px] truncate cursor-pointer hover:border-indigo-500 transition"
+              title="Trocar de produto no Estúdio IA"
+            >
+              {!myProducts.some((item) => item.id === productId) && (
+                <option value={productId}>📦 {productTitle || productId}</option>
+              )}
+              {myProducts.map((item) => (
+                <option key={item.id} value={item.id}>
+                  📦 {item.title}
+                </option>
+              ))}
+              <option value="__NEW__">➕ Criar Novo Produto...</option>
+            </select>
+          ) : (
+            <span className="text-slate-700 dark:text-slate-300 font-semibold truncate max-w-xs">
+              {productTitle || productId}
+            </span>
+          )}
           <span>/</span>
           <span className="text-indigo-600 dark:text-indigo-400 font-bold">Estúdio IA &amp; Avatares</span>
         </div>

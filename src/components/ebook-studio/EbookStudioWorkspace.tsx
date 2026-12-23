@@ -140,8 +140,10 @@ export default function EbookStudioWorkspace({
   const [exportingFormat, setExportingFormat] = useState<'pdf' | 'epub' | 'docx' | null>(null);
   const [publishedAssetPath, setPublishedAssetPath] = useState<string | null>(null);
   const [publishedInfo, setPublishedInfo] = useState<{
+    productId: string;
     isPublished: boolean;
     needsPrice: boolean;
+    createdNewProduct?: boolean;
     productSlug?: string;
     productTitle?: string;
   } | null>(null);
@@ -945,7 +947,7 @@ export default function EbookStudioWorkspace({
     }
   }
 
-  async function handlePublishToProduct() {
+  async function handlePublishToProduct(createNewProduct = false) {
     if (!doc) return;
     setIsPublishingAsset(true);
     setError(null);
@@ -953,14 +955,21 @@ export default function EbookStudioWorkspace({
       const res = await fetch('/api/v1/ai-studio/ebook/publish-asset', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productId, document: doc, publishToMarketplace: true }),
+        body: JSON.stringify({
+          productId,
+          document: doc,
+          publishToMarketplace: true,
+          createNewProduct,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Erro ao publicar entrega');
       setPublishedAssetPath(data.assetPath || 'vinculado');
       setPublishedInfo({
+        productId: String(data.productId || productId),
         isPublished: Boolean(data.isPublished),
         needsPrice: Boolean(data.needsPrice),
+        createdNewProduct: Boolean(data.createdNewProduct),
         productSlug: data.productSlug ? String(data.productSlug) : undefined,
         productTitle: data.productTitle ? String(data.productTitle) : undefined,
       });
@@ -2443,25 +2452,43 @@ export default function EbookStudioWorkspace({
                 <button
                   type="button"
                   disabled={isPublishingAsset}
-                  onClick={handlePublishToProduct}
-                  className="p-4 rounded-2xl border-2 border-emerald-500/50 bg-emerald-50/50 hover:bg-emerald-50 text-left transition disabled:opacity-50 sm:col-span-2 lg:col-span-2"
+                  onClick={() => void handlePublishToProduct(false)}
+                  className="p-4 rounded-2xl border-2 border-emerald-500/50 bg-emerald-50/50 hover:bg-emerald-50 text-left transition disabled:opacity-50"
                 >
                   <div className="font-black text-sm text-emerald-700">
                     {isPublishingAsset
                       ? '📤 A compilar e publicar PDF...'
-                      : publishedAssetPath
-                      ? '✅ PDF Real Vinculado à Entrega (Atualizar)'
-                      : '🚀 Publicar PDF Profissional na Entrega do Produto'}
+                      : publishedAssetPath && !publishedInfo?.createdNewProduct
+                      ? '✅ PDF Vinculado ao Produto Atual'
+                      : `🚀 Publicar no Produto Atual`}
                   </div>
                   <p className="text-[11px] text-slate-600 mt-1">
-                    Compila o ficheiro .PDF nativo no servidor, guarda no bucket privado, vincula à entrega automática e publica no Hotplace (se já tiver preço definido).
+                    Anexa o PDF à entrega de <strong>{productTitle || 'este produto'}</strong> e publica no Hotplace (se já tiver preço).
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isPublishingAsset}
+                  onClick={() => void handlePublishToProduct(true)}
+                  className="p-4 rounded-2xl border-2 border-orange-500/60 bg-orange-50/60 hover:bg-orange-50 text-left transition disabled:opacity-50"
+                >
+                  <div className="font-black text-sm text-orange-700">
+                    {isPublishingAsset
+                      ? '⏳ A criar novo produto...'
+                      : `🆕 Criar Novo Produto "${doc.title.slice(0, 28)}${doc.title.length > 28 ? '…' : ''}"`}
+                  </div>
+                  <p className="text-[11px] text-slate-600 mt-1">
+                    Cria um produto separado em <strong>Meus Produtos</strong> com o título, capa e PDF deste e-book (sem alterar {productTitle || 'o produto atual'}).
                   </p>
                 </button>
 
                 {publishedInfo && (
                   <div className="sm:col-span-2 lg:col-span-3 p-4 rounded-2xl border border-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/30 space-y-2.5">
                     <div className="text-xs font-black text-emerald-800 dark:text-emerald-300">
-                      {publishedInfo.isPublished
+                      {publishedInfo.createdNewProduct
+                        ? `🆕 Novo produto "${publishedInfo.productTitle || doc.title}" criado em Meus Produtos com o PDF já anexado! Defina o preço (ou 0 Kz grátis) para publicar no Hotplace.`
+                        : publishedInfo.isPublished
                         ? `🎉 Produto "${publishedInfo.productTitle || doc.title}" publicado no Hotplace com entrega automática!`
                         : `✅ PDF vinculado ao produto "${publishedInfo.productTitle || doc.title}"! Falta apenas definir o preço (ou 0 Kz grátis) para aparecer no Hotplace.`}
                     </div>
@@ -2477,7 +2504,7 @@ export default function EbookStudioWorkspace({
                         </a>
                       )}
                       <a
-                        href={`/dashboard/products/${productId}/edit`}
+                        href={`/dashboard/products/${publishedInfo.productId}/edit`}
                         className="px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold"
                       >
                         {publishedInfo.needsPrice ? '💰 Definir Preço e Publicar →' : '✏️ Editar Produto & Preço'}

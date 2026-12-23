@@ -67,10 +67,11 @@ const legacyEbookSchema = z.object({
 });
 
 const publishAssetSchema = z.object({
-  productId: z.string().uuid('ID do produto inválido'),
+  productId: z.string().uuid('ID do produto inválido').optional(),
   ebook: legacyEbookSchema.optional(),
   document: EditorialDocumentV2Schema.optional(),
   publishToMarketplace: z.boolean().optional().default(true),
+  createNewProduct: z.boolean().optional().default(false),
 });
 
 export async function POST(request: Request) {
@@ -89,25 +90,82 @@ export async function POST(request: Request) {
       );
     }
 
-    const { productId, document, ebook, publishToMarketplace } = parsed.data;
+    const { productId, document, ebook, publishToMarketplace, createNewProduct } = parsed.data;
+    const adminClient = getAdminOrFallbackClient(supabase);
 
-    // Verify ownership
-    const { data: product, error: prodErr } = await supabase
-      .from('products')
-      .select('id, creator_id, slug, title, status, cover_image_url')
-      .eq('id', productId)
-      .maybeSingle();
+    let product: {
+      id: string;
+      creator_id: string;
+      slug: string;
+      title: string;
+      status: string;
+      cover_image_url: string | null;
+    } | null = null;
 
-    if (prodErr || !product) {
-      return NextResponse.json({ error: 'Produto não encontrado' }, { status: 404 });
+    if (createNewProduct || !productId) {
+      const rawTitle = (document?.title || ebook?.title || 'Novo E-book HOT-M').trim().slice(0, 140);
+      const rawDesc = (
+        document?.subtitle ||
+        document?.topic ||
+        ebook?.subtitle ||
+        `E-book profissional "${rawTitle}" criado no Estúdio Editorial HOT-M.`
+      )
+        .trim()
+        .slice(0, 500);
+      const baseSlug =
+        rawTitle
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 48) || 'ebook';
+      const uniqueSlug = `${baseSlug}-${Math.random().toString(36).slice(2, 8)}`;
+      const candidateCover = document?.cover?.imageUrl || ebook?.coverImageUrl || null;
+      const validCover = candidateCover && /^https?:\/\//i.test(candidateCover) ? candidateCover : null;
+
+      const { data: createdProd, error: createErr } = await adminClient
+        .from('products')
+        .insert({
+          creator_id: session.id,
+          title: rawTitle,
+          slug: uniqueSlug,
+          description: rawDesc,
+          product_type: 'DIGITAL_DOWNLOAD',
+          status: 'DRAFT',
+          cover_image_url: validCover,
+        })
+        .select('id, creator_id, slug, title, status, cover_image_url')
+        .single();
+
+      if (createErr || !createdProd) {
+        return NextResponse.json(
+          { error: `Não foi possível criar o novo produto: ${createErr?.message || 'Erro desconhecido'}` },
+          { status: 400 }
+        );
+      }
+      product = createdProd;
+    } else {
+      // Verify ownership of existing product
+      const { data: existingProd, error: prodErr } = await supabase
+        .from('products')
+        .select('id, creator_id, slug, title, status, cover_image_url')
+        .eq('id', productId)
+        .maybeSingle();
+
+      if (prodErr || !existingProd) {
+        return NextResponse.json({ error: 'Produto não encontrado' }, { status: 404 });
+      }
+      if (existingProd.creator_id !== session.id) {
+        return NextResponse.json(
+          { error: 'FORBIDDEN: Apenas o produtor dono deste produto pode publicar a entrega.' },
+          { status: 403 }
+        );
+      }
+      product = existingProd;
     }
-    if (product.creator_id !== session.id) {
-      return NextResponse.json(
-        { error: 'FORBIDDEN: Apenas o produtor dono deste produto pode publicar a entrega.' },
-        { status: 403 }
-      );
-    }
 
+    const targetProductId = product.id;
     const safeSlug = (product.slug || 'ebook').replace(/[^a-zA-Z0-9_-]/g, '_');
     let buffer: Buffer;
     let contentType: string;
@@ -119,7 +177,7 @@ export async function POST(request: Request) {
       const pdfResult = await exportEditorialToPdf(document, { embedRemoteImages: true });
       buffer = Buffer.from(pdfResult.bytes);
       contentType = 'application/pdf';
-      assetPath = `ebooks/${productId}/${safeSlug}_${Date.now()}.pdf`;
+      assetPath = `ebooks/${targetProductId}/${safeSlug}_${Date.now()}.pdf`;
       pageCount = pdfResult.pageCount;
     } else {
       // Legacy v1 HTML fallback preserved for backward compatibility
@@ -129,10 +187,9 @@ export async function POST(request: Request) {
       });
       buffer = Buffer.from(htmlDoc, 'utf-8');
       contentType = 'text/html; charset=utf-8';
-      assetPath = `ebooks/${productId}/${safeSlug}_${Date.now()}.html`;
+      assetPath = `ebooks/${targetProductId}/${safeSlug}_${Date.now()}.html`;
     }
 
-    const adminClient = getAdminOrFallbackClient(supabase);
     await adminClient.storage
       .createBucket('digital_assets', { public: false })
       .catch(() => {});
@@ -165,7 +222,7 @@ export async function POST(request: Request) {
     const { data: activePrices } = await adminClient
       .from('product_prices')
       .select('id')
-      .eq('product_id', productId)
+      .eq('product_id', targetProductId)
       .eq('is_active', true)
       .limit(1);
 
@@ -195,7 +252,7 @@ export async function POST(request: Request) {
     const { error: updateError } = await adminClient
       .from('products')
       .update(updatePayload)
-      .eq('id', productId);
+      .eq('id', targetProductId);
 
     if (updateError) {
       return NextResponse.json(
@@ -214,9 +271,12 @@ export async function POST(request: Request) {
       productId: product.id,
       productTitle: product.title,
       productSlug: product.slug,
+      createdNewProduct: Boolean(createNewProduct || !productId),
       isPublished,
       needsPrice: !hasActivePrice,
-      message: isPublished
+      message: createNewProduct
+        ? `🆕 Novo produto "${product.title}" criado em Meus Produtos com o PDF (${pageCount || ''} pág.) já anexado! Defina o preço (ou 0 Kz grátis) e publique.`
+        : isPublished
         ? document
           ? `🚀 PDF Editorial (${pageCount} páginas) publicado na entrega E produto "${product.title}" publicado no Hotplace!`
           : `🚀 E-book publicado na entrega E produto "${product.title}" publicado no Hotplace!`
