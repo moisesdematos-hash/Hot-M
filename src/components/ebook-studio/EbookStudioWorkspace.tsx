@@ -139,6 +139,12 @@ export default function EbookStudioWorkspace({
   const [isPublishingAsset, setIsPublishingAsset] = useState(false);
   const [exportingFormat, setExportingFormat] = useState<'pdf' | 'epub' | 'docx' | null>(null);
   const [publishedAssetPath, setPublishedAssetPath] = useState<string | null>(null);
+  const [publishedInfo, setPublishedInfo] = useState<{
+    isPublished: boolean;
+    needsPrice: boolean;
+    productSlug?: string;
+    productTitle?: string;
+  } | null>(null);
   const [isGeneratingKit, setIsGeneratingKit] = useState(false);
   const [marketingKit, setMarketingKit] = useState<Marketing360Kit | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -947,11 +953,17 @@ export default function EbookStudioWorkspace({
       const res = await fetch('/api/v1/ai-studio/ebook/publish-asset', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productId, document: doc }),
+        body: JSON.stringify({ productId, document: doc, publishToMarketplace: true }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Erro ao publicar entrega');
       setPublishedAssetPath(data.assetPath || 'vinculado');
+      setPublishedInfo({
+        isPublished: Boolean(data.isPublished),
+        needsPrice: Boolean(data.needsPrice),
+        productSlug: data.productSlug ? String(data.productSlug) : undefined,
+        productTitle: data.productTitle ? String(data.productTitle) : undefined,
+      });
       setSuccess(
         data.message ||
           '🚀 PDF Editorial publicado no bucket privado e vinculado à entrega automática do produto!'
@@ -2442,9 +2454,43 @@ export default function EbookStudioWorkspace({
                       : '🚀 Publicar PDF Profissional na Entrega do Produto'}
                   </div>
                   <p className="text-[11px] text-slate-600 mt-1">
-                    Compila o ficheiro .PDF nativo no servidor, guarda no bucket privado e entrega automaticamente a todos os compradores.
+                    Compila o ficheiro .PDF nativo no servidor, guarda no bucket privado, vincula à entrega automática e publica no Hotplace (se já tiver preço definido).
                   </p>
                 </button>
+
+                {publishedInfo && (
+                  <div className="sm:col-span-2 lg:col-span-3 p-4 rounded-2xl border border-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/30 space-y-2.5">
+                    <div className="text-xs font-black text-emerald-800 dark:text-emerald-300">
+                      {publishedInfo.isPublished
+                        ? `🎉 Produto "${publishedInfo.productTitle || doc.title}" publicado no Hotplace com entrega automática!`
+                        : `✅ PDF vinculado ao produto "${publishedInfo.productTitle || doc.title}"! Falta apenas definir o preço (ou 0 Kz grátis) para aparecer no Hotplace.`}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      {publishedInfo.isPublished && publishedInfo.productSlug && (
+                        <a
+                          href={`/p/${publishedInfo.productSlug}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                        >
+                          🌐 Ver Página Pública
+                        </a>
+                      )}
+                      <a
+                        href={`/dashboard/products/${productId}/edit`}
+                        className="px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold"
+                      >
+                        {publishedInfo.needsPrice ? '💰 Definir Preço e Publicar →' : '✏️ Editar Produto & Preço'}
+                      </a>
+                      <a
+                        href="/dashboard/products"
+                        className="px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-bold"
+                      >
+                        📦 Abrir Meus Produtos
+                      </a>
+                    </div>
+                  </div>
+                )}
 
                 <button
                   type="button"

@@ -70,6 +70,7 @@ const publishAssetSchema = z.object({
   productId: z.string().uuid('ID do produto inválido'),
   ebook: legacyEbookSchema.optional(),
   document: EditorialDocumentV2Schema.optional(),
+  publishToMarketplace: z.boolean().optional().default(true),
 });
 
 export async function POST(request: Request) {
@@ -88,12 +89,12 @@ export async function POST(request: Request) {
       );
     }
 
-    const { productId, document, ebook } = parsed.data;
+    const { productId, document, ebook, publishToMarketplace } = parsed.data;
 
     // Verify ownership
     const { data: product, error: prodErr } = await supabase
       .from('products')
-      .select('id, creator_id, slug, title, cover_image_url')
+      .select('id, creator_id, slug, title, status, cover_image_url')
       .eq('id', productId)
       .maybeSingle();
 
@@ -160,12 +161,40 @@ export async function POST(request: Request) {
       );
     }
 
+    // Check if the product already has at least one active price so we can auto-publish it to Hotplace
+    const { data: activePrices } = await adminClient
+      .from('product_prices')
+      .select('id')
+      .eq('product_id', productId)
+      .eq('is_active', true)
+      .limit(1);
+
+    const hasActivePrice = Array.isArray(activePrices) && activePrices.length > 0;
+    const shouldPublishNow =
+      publishToMarketplace &&
+      hasActivePrice &&
+      product.status !== 'SUSPENDED' &&
+      product.status !== 'ARCHIVED';
+
+    const updatePayload: Record<string, unknown> = {
+      asset_file_url: assetPath,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (!product.cover_image_url) {
+      const candidateCover = document?.cover?.imageUrl || ebook?.coverImageUrl;
+      if (candidateCover && /^https?:\/\//i.test(candidateCover)) {
+        updatePayload.cover_image_url = candidateCover;
+      }
+    }
+
+    if (shouldPublishNow) {
+      updatePayload.status = 'PUBLISHED';
+    }
+
     const { error: updateError } = await adminClient
       .from('products')
-      .update({
-        asset_file_url: assetPath,
-        updated_at: new Date().toISOString(),
-      })
+      .update(updatePayload)
       .eq('id', productId);
 
     if (updateError) {
@@ -175,15 +204,25 @@ export async function POST(request: Request) {
       );
     }
 
+    const isPublished = shouldPublishNow || product.status === 'PUBLISHED';
+
     return NextResponse.json({
       success: true,
       assetPath,
       format: document ? 'PDF' : 'HTML',
       pageCount,
+      productId: product.id,
+      productTitle: product.title,
       productSlug: product.slug,
-      message: document
-        ? `PDF Editorial Profissional (${pageCount} páginas) publicado no bucket privado e vinculado à entrega automática!`
-        : 'E-book publicado no bucket privado e vinculado à entrega automática!',
+      isPublished,
+      needsPrice: !hasActivePrice,
+      message: isPublished
+        ? document
+          ? `🚀 PDF Editorial (${pageCount} páginas) publicado na entrega E produto "${product.title}" publicado no Hotplace!`
+          : `🚀 E-book publicado na entrega E produto "${product.title}" publicado no Hotplace!`
+        : document
+        ? `✅ PDF Editorial (${pageCount} páginas) vinculado à entrega do produto "${product.title}"! Defina o preço (ou grátis 0 Kz) em Editar Produto para aparecer no Hotplace.`
+        : `✅ E-book vinculado à entrega do produto "${product.title}"! Defina o preço em Editar Produto para aparecer no Hotplace.`,
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Erro ao publicar E-book no produto';
