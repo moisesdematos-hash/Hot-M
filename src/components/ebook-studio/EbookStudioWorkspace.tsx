@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import {
   Sparkles,
   FileUp,
@@ -28,6 +29,16 @@ import {
   Youtube,
 } from 'lucide-react';
 import type { WhiteboardProjectRecord } from '@/modules/ai-studio/whiteboard-project-service';
+import {
+  WHITEBOARD_ASPECT_RATIO_OPTIONS,
+  type WhiteboardAspectRatio,
+  type WhiteboardProjectV2,
+} from '@/modules/whiteboard-studio/types';
+
+const WhiteboardStudio2Workspace = dynamic(
+  () => import('@/components/whiteboard-studio/WhiteboardStudio2Workspace'),
+  { ssr: false }
+);
 import type { MarketPreset, Marketing360Kit } from '@/modules/ai-studio/whiteboard-service';
 import { inferTopicDefaults } from '@/modules/ai-studio/topic-defaults';
 import {
@@ -149,6 +160,9 @@ export default function EbookStudioWorkspace({
     productTitle?: string;
   } | null>(null);
   const [isGeneratingKit, setIsGeneratingKit] = useState(false);
+  const [whiteboardAspect, setWhiteboardAspect] = useState<WhiteboardAspectRatio>('16:9');
+  const [isGeneratingWhiteboard, setIsGeneratingWhiteboard] = useState(false);
+  const [ebookWhiteboardProject, setEbookWhiteboardProject] = useState<WhiteboardProjectV2 | null>(null);
   const [marketingKit, setMarketingKit] = useState<Marketing360Kit | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -982,6 +996,69 @@ export default function EbookStudioWorkspace({
       setError(err instanceof Error ? err.message : 'Erro ao publicar eBook.');
     } finally {
       setIsPublishingAsset(false);
+    }
+  }
+
+  async function handleCreateWhiteboardFromEbook() {
+    if (!doc || isGeneratingWhiteboard) return;
+    setIsGeneratingWhiteboard(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const chapters = doc.sections.filter(
+        (s) => s.enabled && (s.type === 'CHAPTER' || s.type === 'INTRODUCTION' || s.type === 'CONCLUSION')
+      );
+      const summaryLines = chapters.slice(0, 8).map((sec, idx) => {
+        const firstPara = sec.blocks.find((b) => b.type === 'paragraph');
+        const snippet =
+          firstPara && firstPara.type === 'paragraph' ? firstPara.text.slice(0, 260) : '';
+        const takeaways =
+          sec.keyTakeaways && sec.keyTakeaways.length > 0
+            ? ` Pontos-chave: ${sec.keyTakeaways.slice(0, 2).join('; ')}.`
+            : '';
+        return `Cena ${idx + 1} — ${sec.title}: ${snippet}${takeaways}`.trim();
+      });
+
+      const sourceText = [
+        `E-book: ${doc.title}`,
+        doc.subtitle ? `Subtítulo: ${doc.subtitle}` : '',
+        doc.objective ? `Objetivo: ${doc.objective}` : '',
+        ...summaryLines,
+      ]
+        .filter(Boolean)
+        .join('\n\n')
+        .slice(0, 3800);
+
+      const res = await fetch('/api/v1/ai-studio/whiteboard/v2/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          creationMode: 'TEXT',
+          title: `Vídeo: ${doc.title}`.slice(0, 120),
+          topic: (doc.subtitle || doc.topic || doc.title).slice(0, 220),
+          sourceText,
+          styleId: 'COLOR_ACCENTS',
+          targetDurationMinutes:
+            whiteboardAspect === '9:16' || whiteboardAspect === '4:5' || whiteboardAspect === '1:1'
+              ? 1
+              : 2,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Falha ao criar vídeo Whiteboard 2.0 a partir do eBook.');
+
+      const generated: WhiteboardProjectV2 = {
+        ...(data.project as WhiteboardProjectV2),
+        aspectRatio: whiteboardAspect,
+      };
+      setEbookWhiteboardProject(generated);
+      setSuccess(
+        `🎬 Vídeo Whiteboard 2.0 (${whiteboardAspect}) gerado a partir do seu eBook com ${generated.scenes.length} cenas animadas!`
+      );
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erro ao gerar vídeo Whiteboard 2.0.');
+    } finally {
+      setIsGeneratingWhiteboard(false);
     }
   }
 
@@ -2548,6 +2625,50 @@ export default function EbookStudioWorkspace({
                     Copy da página de vendas, 5 anúncios e 3 mensagens de WhatsApp.
                   </p>
                 </button>
+
+                {/* Criar Vídeo Whiteboard 2.0 diretamente a partir do eBook */}
+                <div className="sm:col-span-2 lg:col-span-3 p-4 rounded-2xl border-2 border-purple-500/45 bg-gradient-to-r from-purple-50/70 via-indigo-50/50 to-orange-50/50 dark:from-purple-950/30 dark:via-indigo-950/25 dark:to-orange-950/20 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <div className="font-black text-sm text-purple-800 dark:text-purple-200 flex items-center gap-1.5">
+                        <span>✏️</span> Criar Vídeo Whiteboard 2.0 deste E-book (MP4 + Voz Neural)
+                      </div>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+                        Transforma automaticamente os capítulos do seu eBook num vídeo animado desenhado à mão (VSL, Reels, TikTok, YouTube ou Capa 8s do Hotplace).
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={isGeneratingWhiteboard}
+                      onClick={() => void handleCreateWhiteboardFromEbook()}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-black shadow-sm transition disabled:opacity-50 shrink-0"
+                    >
+                      <span>🎬</span>
+                      <span>
+                        {isGeneratingWhiteboard
+                          ? 'A gerar cenas animadas...'
+                          : `Criar Vídeo Whiteboard 2.0 (${whiteboardAspect})`}
+                      </span>
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[10px] font-black uppercase text-slate-500 mr-1">Formato:</span>
+                    {WHITEBOARD_ASPECT_RATIO_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setWhiteboardAspect(opt.value)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${
+                          whiteboardAspect === opt.value
+                            ? 'bg-purple-600 text-white shadow-2xs'
+                            : 'bg-white/90 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-purple-400'
+                        }`}
+                      >
+                        {opt.shortLabel}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
 
               {marketingKit && (
@@ -2638,6 +2759,20 @@ export default function EbookStudioWorkspace({
           </button>
         </div>
       </main>
+
+      {/* Modal Whiteboard Studio 2.0 gerado a partir do E-book */}
+      {ebookWhiteboardProject && doc && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm overflow-y-auto p-2 sm:p-4">
+          <div className="max-w-7xl mx-auto">
+            <WhiteboardStudio2Workspace
+              productId={productId}
+              productTitle={doc.title}
+              initialProject={ebookWhiteboardProject}
+              onClose={() => setEbookWhiteboardProject(null)}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
