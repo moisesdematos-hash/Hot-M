@@ -17,6 +17,8 @@ export type SupportedAiOperation =
   | 'TEMPLATE_GENERATION'
   | 'COURSE_GENERATION'
   | 'MARKETING_360'
+  | 'CREATIVE_AGENT_GENERATE'
+  | 'CREATIVE_AGENT_DESIGN'
   | 'ADMIN_DIAGNOSTIC';
 
 interface OperationPolicyRule {
@@ -59,6 +61,8 @@ const OPERATION_POLICY_MATRIX: Record<SupportedAiOperation, OperationPolicyRule>
   TEMPLATE_GENERATION: { allowedRoles: CREATOR_AND_ADMIN_ROLES, maxTokensLimit: 8_192, maxTimeoutMs: 55_000 },
   COURSE_GENERATION: { allowedRoles: CREATOR_AND_ADMIN_ROLES, maxTokensLimit: 8_192, maxTimeoutMs: 55_000 },
   MARKETING_360: { allowedRoles: CREATOR_AND_ADMIN_ROLES, maxTokensLimit: 4_096, maxTimeoutMs: 45_000 },
+  CREATIVE_AGENT_GENERATE: { allowedRoles: CREATOR_AND_ADMIN_ROLES, maxTokensLimit: 8_192, maxTimeoutMs: 55_000 },
+  CREATIVE_AGENT_DESIGN: { allowedRoles: CREATOR_AND_ADMIN_ROLES, maxTokensLimit: 4_096, maxTimeoutMs: 45_000 },
   ADMIN_DIAGNOSTIC: { allowedRoles: ADMIN_ONLY_ROLES, maxTokensLimit: 512, maxTimeoutMs: 15_000 },
 };
 

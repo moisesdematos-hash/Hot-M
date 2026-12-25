@@ -320,6 +320,13 @@ function AiStudioHubContent() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/dashboard/creative-agent"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-orange-600 to-rose-600 hover:from-orange-500 hover:to-rose-500 text-white text-xs font-black shadow-sm transition"
+          >
+            <span>✨</span>
+            <span>HOT-M AI Agent (Creative) →</span>
+          </Link>
           <button
             type="button"
             disabled={isLoading}

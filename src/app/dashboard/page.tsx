@@ -296,6 +296,13 @@ export default function DashboardMainHubPage() {
                       <span>🎓</span> Minha Biblioteca
                     </Link>
                     <Link
+                      href="/dashboard/creative-agent"
+                      onClick={() => setProfileMenuOpen(false)}
+                      className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-orange-50 dark:hover:bg-orange-950/40 font-bold text-orange-700 dark:text-orange-300 transition"
+                    >
+                      <span>✨</span> HOT-M AI Agent (Creative)
+                    </Link>
+                    <Link
                       href="/dashboard/automations"
                       onClick={() => setProfileMenuOpen(false)}
                       className="flex items-center gap-2 px-3 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold text-slate-700 dark:text-slate-200 transition"
