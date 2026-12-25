@@ -39,6 +39,11 @@ const WhiteboardStudio2Workspace = dynamic(
   () => import('@/components/whiteboard-studio/WhiteboardStudio2Workspace'),
   { ssr: false }
 );
+
+const EbookTrailerStudio = dynamic(
+  () => import('@/components/ebook-studio/EbookTrailerStudio'),
+  { ssr: false }
+);
 import type { MarketPreset, Marketing360Kit } from '@/modules/ai-studio/whiteboard-service';
 import { inferTopicDefaults } from '@/modules/ai-studio/topic-defaults';
 import {
@@ -2625,6 +2630,17 @@ export default function EbookStudioWorkspace({
                     Copy da página de vendas, 5 anúncios e 3 mensagens de WhatsApp.
                   </p>
                 </button>
+
+                {/* Book Trailer Automático — Vídeo Só do E-book (Edição 100% Automática) */}
+                <div className="sm:col-span-2 lg:col-span-3">
+                  <EbookTrailerStudio
+                    doc={doc}
+                    productId={productId}
+                    studioDark={studioDark}
+                    onSuccess={(msg) => setSuccess(msg)}
+                    onError={(msg) => setError(msg)}
+                  />
+                </div>
 
                 {/* Criar Vídeo Whiteboard 2.0 diretamente a partir do eBook */}
                 <div className="sm:col-span-2 lg:col-span-3 p-4 rounded-2xl border-2 border-purple-500/45 bg-gradient-to-r from-purple-50/70 via-indigo-50/50 to-orange-50/50 dark:from-purple-950/30 dark:via-indigo-950/25 dark:to-orange-950/20 space-y-3">
