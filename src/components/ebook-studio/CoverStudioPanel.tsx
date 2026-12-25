@@ -46,6 +46,7 @@ export default function CoverStudioPanel({
   const [isIllustratingBook, setIsIllustratingBook] = useState(false);
   const [aiCoverFeedback, setAiCoverFeedback] = useState<string | null>(null);
   const [photoCategory, setPhotoCategory] = useState<'SUGGESTED' | 'ALL' | EditorialMediaCategory>('ALL');
+  const [customImageUrl, setCustomImageUrl] = useState('');
 
   function updateCover(patch: Partial<EditorialDocumentV2['cover']>) {
     onUpdateDoc((prev) => ({
@@ -53,6 +54,22 @@ export default function CoverStudioPanel({
       cover: { ...prev.cover, ...patch },
       updatedAt: new Date().toISOString(),
     }));
+  }
+
+  function applyCoverImage(url: string, sourceLabel?: string) {
+    const clean = url.trim();
+    if (!clean) return;
+    onUpdateDoc((prev) => ({
+      ...prev,
+      cover: {
+        ...prev.cover,
+        imageUrl: clean,
+        // Never leave the cover on MINIMAL_TYPOGRAPHIC when the user explicitly chooses/uploads a photo
+        layout: prev.cover.layout === 'MINIMAL_TYPOGRAPHIC' ? 'EDITORIAL_SPLIT' : prev.cover.layout,
+      },
+      updatedAt: new Date().toISOString(),
+    }));
+    setAiCoverFeedback(`✅ Imagem fixada na capa${sourceLabel ? ` (${sourceLabel})` : ''}!`);
   }
 
   async function handleGenerateAiCover() {
@@ -195,8 +212,35 @@ export default function CoverStudioPanel({
   function handleCoverImageUpload(file: File) {
     const reader = new FileReader();
     reader.onload = () => {
-      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-      if (dataUrl) updateCover({ imageUrl: dataUrl });
+      const rawDataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!rawDataUrl) return;
+      // Normalize uploaded image (including WebP/AVIF/huge photos) to crisp JPEG so preview AND PDF export always work
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const maxDim = 1400;
+          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            const normalizedJpeg = canvas.toDataURL('image/jpeg', 0.9);
+            applyCoverImage(normalizedJpeg, file.name);
+            return;
+          }
+        } catch {
+          // fallback to raw data URL below
+        }
+        applyCoverImage(rawDataUrl, file.name);
+      };
+      img.onerror = () => {
+        applyCoverImage(rawDataUrl, file.name);
+      };
+      img.src = rawDataUrl;
     };
     reader.readAsDataURL(file);
   }
@@ -206,22 +250,29 @@ export default function CoverStudioPanel({
   return (
     <div className={`p-5 rounded-2xl border grid grid-cols-1 lg:grid-cols-12 gap-6 items-start ${cardClass}`}>
       {/* Left: Live Commercial Cover Preview (2:3 Book Aspect) */}
-      <div className="lg:col-span-5 flex justify-center">
+      <div className="lg:col-span-5 flex flex-col items-center gap-3">
         <div
           className="w-full max-w-[320px] aspect-[2/3] rounded-2xl overflow-hidden shadow-2xl relative flex flex-col justify-between p-7 transition-all"
           style={{ backgroundColor: bg, color: textCol }}
         >
           {doc.cover.imageUrl && doc.cover.layout !== 'MINIMAL_TYPOGRAPHIC' && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={doc.cover.imageUrl}
-              alt={doc.cover.title}
-              className={
-                doc.cover.layout === 'EDITORIAL_SPLIT'
-                  ? 'absolute top-0 inset-x-0 w-full h-[44%] object-cover'
-                  : 'absolute inset-0 w-full h-full object-cover opacity-30'
-              }
-            />
+            <>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={doc.cover.imageUrl}
+                alt={doc.cover.title}
+                className={
+                  doc.cover.layout === 'EDITORIAL_SPLIT'
+                    ? 'absolute top-0 inset-x-0 w-full h-[46%] object-cover'
+                    : doc.cover.layout === 'FULL_BLEED_OVERLAY'
+                    ? 'absolute inset-0 w-full h-full object-cover opacity-85'
+                    : 'absolute inset-0 w-full h-full object-cover opacity-55'
+                }
+              />
+              {doc.cover.layout !== 'EDITORIAL_SPLIT' && (
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-black/25 pointer-events-none" />
+              )}
+            </>
           )}
 
           {doc.cover.showGeometricAccent &&
@@ -272,6 +323,42 @@ export default function CoverStudioPanel({
             <span className="font-bold">{doc.cover.authorName || doc.authorName}</span>
             <span className="opacity-70">{doc.cover.publisherLabel}</span>
           </div>
+        </div>
+
+        {/* Live Cover Image Status & Quick Actions */}
+        <div className="w-full max-w-[320px] flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-[11px]">
+          {doc.cover.imageUrl ? (
+            <>
+              <span className="font-bold text-emerald-700 dark:text-emerald-400 truncate">
+                {doc.cover.layout === 'MINIMAL_TYPOGRAPHIC'
+                  ? 'ℹ️ Layout Tipográfico oculta a foto'
+                  : '✅ Imagem fixada na capa'}
+              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {doc.cover.layout === 'MINIMAL_TYPOGRAPHIC' && (
+                  <button
+                    type="button"
+                    onClick={() => updateCover({ layout: 'FULL_BLEED_OVERLAY' })}
+                    className="px-2 py-0.5 rounded-lg bg-orange-600 text-white font-bold"
+                  >
+                    Mostrar Foto
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    updateCover({ imageUrl: undefined });
+                    setAiCoverFeedback('Imagem removida da capa.');
+                  }}
+                  className="px-2 py-0.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 font-bold"
+                >
+                  Remover
+                </button>
+              </div>
+            </>
+          ) : (
+            <span className="text-slate-500">Sem imagem fixada — escolha uma foto ou carregue do computador.</span>
+          )}
         </div>
       </div>
 
@@ -424,8 +511,8 @@ export default function CoverStudioPanel({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 text-white font-bold cursor-pointer">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer transition">
             <Upload className="w-3.5 h-3.5" /> Carregar Imagem Própria
             <input
               type="file"
@@ -434,9 +521,31 @@ export default function CoverStudioPanel({
               onChange={(e) => {
                 const f = e.target.files?.[0];
                 if (f) handleCoverImageUpload(f);
+                e.currentTarget.value = '';
               }}
             />
           </label>
+          <div className="flex items-center gap-1 flex-1 min-w-[200px]">
+            <input
+              type="url"
+              value={customImageUrl}
+              onChange={(e) => setCustomImageUrl(e.target.value)}
+              placeholder="Ou cole o link (URL) de uma imagem..."
+              className="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent px-2.5 py-1.5 text-[11px]"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (customImageUrl.trim()) {
+                  applyCoverImage(customImageUrl.trim(), 'URL');
+                  setCustomImageUrl('');
+                }
+              }}
+              className="px-3 py-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-[11px] shrink-0"
+            >
+              Fixar
+            </button>
+          </div>
           <button
             type="button"
             onClick={() =>
@@ -515,7 +624,7 @@ export default function CoverStudioPanel({
                   <button
                     key={`${photoCategory}-${idx}`}
                     type="button"
-                    onClick={() => updateCover({ imageUrl: url })}
+                    onClick={() => applyCoverImage(url, 'Galeria')}
                     className={`aspect-[4/3] rounded-lg overflow-hidden border-2 transition ${
                       doc.cover.imageUrl === url
                         ? 'border-orange-600 ring-2 ring-orange-500/40'

@@ -207,15 +207,18 @@ export async function exportEditorialToPdf(
 
   coverPage.drawRectangle({ x: 0, y: 0, width: pageW, height: pageH, color: coverBg });
 
-  const embeddedCoverImg = embedImages ? await tryEmbedImage(pdfDoc, doc.cover.imageUrl) : null;
+  const embeddedCoverImg =
+    embedImages && doc.cover.layout !== 'MINIMAL_TYPOGRAPHIC'
+      ? await tryEmbedImage(pdfDoc, doc.cover.imageUrl)
+      : null;
   if (embeddedCoverImg) {
     if (doc.cover.layout === 'EDITORIAL_SPLIT') {
       coverPage.drawImage(embeddedCoverImg, {
         x: 0,
-        y: pageH * 0.56,
+        y: pageH * 0.54,
         width: pageW,
-        height: pageH * 0.44,
-        opacity: 0.9,
+        height: pageH * 0.46,
+        opacity: 0.96,
       });
     } else {
       coverPage.drawImage(embeddedCoverImg, {
@@ -223,7 +226,16 @@ export async function exportEditorialToPdf(
         y: 0,
         width: pageW,
         height: pageH,
-        opacity: 0.28,
+        opacity: doc.cover.layout === 'FULL_BLEED_OVERLAY' ? 0.78 : 0.5,
+      });
+      // Subtle dark overlay scrim so cover typography stays crisp over vivid photography
+      coverPage.drawRectangle({
+        x: 0,
+        y: 0,
+        width: pageW,
+        height: pageH,
+        color: rgb(0.04, 0.06, 0.12),
+        opacity: doc.cover.layout === 'FULL_BLEED_OVERLAY' ? 0.36 : 0.25,
       });
     }
   }

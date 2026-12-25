@@ -1,5 +1,10 @@
 import { getEditorialTheme } from './themes';
 import {
+  buildAboutAuthorBlocks,
+  buildCopyrightBlocks,
+  buildTitlePageBlocks,
+} from './front-matter';
+import {
   markdownToEditorialBlocks,
   nextEditorialId,
 } from './adapter';
@@ -118,7 +123,10 @@ export function applyThemeToDocument(
     themeId,
     cover: {
       ...doc.cover,
-      layout: theme.defaultCoverLayout,
+      layout:
+        doc.cover.imageUrl && theme.defaultCoverLayout === 'MINIMAL_TYPOGRAPHIC'
+          ? 'EDITORIAL_SPLIT'
+          : theme.defaultCoverLayout,
       backgroundColor: undefined,
       accentColor: undefined,
       textColor: undefined,
@@ -206,6 +214,30 @@ export function addSection(
     customTitle?.trim() ||
     (type === 'CHAPTER' ? `Capítulo ${nextChapterCount} — Novo Tema` : preset?.defaultTitle || 'Nova Secção');
 
+  const fmCtx = {
+    title: doc.title,
+    subtitle: doc.subtitle,
+    topic: doc.topic,
+    authorName: doc.authorName,
+    authorBio: doc.authorBio,
+    publisherLabel: doc.cover.publisherLabel,
+  };
+
+  const blocks =
+    type === 'TITLE_PAGE'
+      ? buildTitlePageBlocks(fmCtx)
+      : type === 'COPYRIGHT'
+      ? buildCopyrightBlocks(fmCtx)
+      : type === 'ABOUT_AUTHOR'
+      ? buildAboutAuthorBlocks(fmCtx)
+      : [
+          {
+            id: nextEditorialId('p'),
+            type: 'paragraph' as const,
+            text: preset?.defaultParagraph || 'Escreva aqui o conteúdo desta secção.',
+          },
+        ];
+
   const newSection: EditorialSection = {
     id: nextEditorialId('sec'),
     type,
@@ -214,13 +246,7 @@ export function addSection(
     enabled: true,
     startOnNewPage: true,
     keyTakeaways: [],
-    blocks: [
-      {
-        id: nextEditorialId('p'),
-        type: 'paragraph',
-        text: preset?.defaultParagraph || 'Escreva aqui o conteúdo desta secção.',
-      },
-    ],
+    blocks,
   };
 
   return {

@@ -6,6 +6,11 @@ import {
 } from '@/modules/ai-studio/ebook-visuals';
 import { getEditorialTheme } from './themes';
 import {
+  buildAboutAuthorSection,
+  buildCopyrightSection,
+  buildTitlePageSection,
+} from './front-matter';
+import {
   countSectionWords,
   type CalloutTone,
   type EditorialBlock,
@@ -250,7 +255,18 @@ export function legacyEbookToEditorialV2(
   const themeId = options?.themeId || mapLegacyCoverThemeToEditorial(legacy.coverTheme);
   const theme = getEditorialTheme(themeId);
 
-  const sections: EditorialSection[] = [];
+  const authorName = legacy.authorName || 'HOT-M Academy';
+  const fmCtx = {
+    title: legacy.title,
+    subtitle: legacy.subtitle || '',
+    topic: options?.topic || legacy.title,
+    authorName,
+  };
+
+  const sections: EditorialSection[] = [
+    buildTitlePageSection(fmCtx),
+    buildCopyrightSection(fmCtx),
+  ];
 
   if (legacy.introduction?.trim()) {
     sections.push({
@@ -306,6 +322,8 @@ export function legacyEbookToEditorialV2(
       blocks,
     });
   }
+
+  sections.push(buildAboutAuthorSection(fmCtx));
 
   return {
     schemaVersion: 2,
@@ -465,36 +483,18 @@ export function createBlankEditorialDocument(params: {
       pageNumberPosition: 'bottom-right',
     },
     sections: [
-      {
-        id: nextEditorialId('sec'),
-        type: 'TITLE_PAGE',
-        title: 'Página de Rosto',
-        enabled: true,
-        startOnNewPage: true,
-        keyTakeaways: [],
-        blocks: [
-          {
-            id: nextEditorialId('p'),
-            type: 'paragraph',
-            text: `${title} — ${authorName}`,
-          },
-        ],
-      },
-      {
-        id: nextEditorialId('sec'),
-        type: 'COPYRIGHT',
-        title: 'Direitos Autorais',
-        enabled: true,
-        startOnNewPage: true,
-        keyTakeaways: [],
-        blocks: [
-          {
-            id: nextEditorialId('p'),
-            type: 'paragraph',
-            text: `© ${new Date().getFullYear()} ${authorName}. Todos os direitos reservados. Nenhuma parte desta publicação pode ser reproduzida sem autorização prévia do autor.`,
-          },
-        ],
-      },
+      buildTitlePageSection({
+        title,
+        subtitle: params?.subtitle || '',
+        topic: params?.topic || title,
+        authorName,
+      }),
+      buildCopyrightSection({
+        title,
+        subtitle: params?.subtitle || '',
+        topic: params?.topic || title,
+        authorName,
+      }),
       {
         id: nextEditorialId('sec'),
         type: 'INTRODUCTION',
@@ -555,21 +555,12 @@ export function createBlankEditorialDocument(params: {
           },
         ],
       },
-      {
-        id: nextEditorialId('sec'),
-        type: 'ABOUT_AUTHOR',
-        title: 'Sobre o Autor',
-        enabled: true,
-        startOnNewPage: true,
-        keyTakeaways: [],
-        blocks: [
-          {
-            id: nextEditorialId('p'),
-            type: 'paragraph',
-            text: `${authorName} é especialista e produtor digital na plataforma HOT-M.`,
-          },
-        ],
-      },
+      buildAboutAuthorSection({
+        title,
+        subtitle: params?.subtitle || '',
+        topic: params?.topic || title,
+        authorName,
+      }),
     ],
     quiz: [],
     glossary: [],

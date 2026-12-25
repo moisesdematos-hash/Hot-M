@@ -59,6 +59,7 @@ import {
   reorderSections,
   toggleSectionEnabled,
 } from '@/modules/ebook-studio/document-operations';
+import { ensureEditorialFrontAndBackMatter } from '@/modules/ebook-studio/front-matter';
 import { useEditorialHistory } from '@/modules/ebook-studio/useEditorialHistory';
 import { renderDiagramSvg } from '@/modules/ebook-studio/block-operations';
 import {
@@ -1659,13 +1660,28 @@ export default function EbookStudioWorkspace({
                     Arraste para reordenar, edite títulos inline, duplique ou desative secções opcionais.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => updateDoc((prev) => addSection(prev, 'CHAPTER'))}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-orange-600 transition"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Novo Capítulo
-                </button>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateDoc((prev) => ensureEditorialFrontAndBackMatter(prev));
+                      setSuccess(
+                        '✅ Página de Rosto, Direitos Autorais e Sobre o Autor preenchidos com conteúdo editorial completo!'
+                      );
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-indigo-50/70 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 text-xs font-bold hover:bg-indigo-100 transition"
+                    title="Gera ou atualiza automaticamente Página de Rosto, Ficha de Direitos Autorais e Sobre o Autor"
+                  >
+                    ✨ Preencher Rosto, Direitos &amp; Autor
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateDoc((prev) => addSection(prev, 'CHAPTER'))}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-orange-600 transition"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Novo Capítulo
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-2">

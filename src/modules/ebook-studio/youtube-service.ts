@@ -2,6 +2,11 @@ import { z } from 'zod';
 import { callGroqChatWithFailover, type GroqChatOptions } from '@/core/ai/groq-client';
 import { getEditorialTheme } from './themes';
 import { nextEditorialId } from './adapter';
+import {
+  buildAboutAuthorSection,
+  buildCopyrightSection,
+  buildTitlePageSection,
+} from './front-matter';
 import { recommendEditorialTheme } from './visual-composer';
 import { renumberChapters } from './document-operations';
 import type {
@@ -538,38 +543,16 @@ export function buildOriginalDocumentFromApprovedBlueprint(params: {
   const theme = getEditorialTheme(params.themeId);
   const title = params.title.trim() || 'Obra Editorial Original';
   const authorName = params.authorName.trim() || 'HOT-M Academy';
+  const fmCtx = {
+    title,
+    subtitle: params.subtitle,
+    topic: params.centralTheme,
+    authorName,
+  };
 
   const sections: EditorialSection[] = [
-    {
-      id: nextEditorialId('sec'),
-      type: 'TITLE_PAGE',
-      title: 'Página de Rosto',
-      enabled: true,
-      startOnNewPage: true,
-      keyTakeaways: [],
-      blocks: [
-        {
-          id: nextEditorialId('p'),
-          type: 'paragraph',
-          text: `${title} — ${params.subtitle}`,
-        },
-      ],
-    },
-    {
-      id: nextEditorialId('sec'),
-      type: 'COPYRIGHT',
-      title: 'Direitos Autorais',
-      enabled: true,
-      startOnNewPage: true,
-      keyTakeaways: [],
-      blocks: [
-        {
-          id: nextEditorialId('p'),
-          type: 'paragraph',
-          text: `© ${new Date().getFullYear()} ${authorName}. Obra original criada no Estúdio Editorial HOT-M. Todos os direitos reservados.`,
-        },
-      ],
-    },
+    buildTitlePageSection(fmCtx),
+    buildCopyrightSection(fmCtx),
     {
       id: nextEditorialId('sec'),
       type: 'INTRODUCTION',
@@ -618,21 +601,7 @@ export function buildOriginalDocumentFromApprovedBlueprint(params: {
         },
       ],
     },
-    {
-      id: nextEditorialId('sec'),
-      type: 'ABOUT_AUTHOR',
-      title: 'Sobre o Autor',
-      enabled: true,
-      startOnNewPage: true,
-      keyTakeaways: [],
-      blocks: [
-        {
-          id: nextEditorialId('p'),
-          type: 'paragraph',
-          text: `${authorName} é autor e produtor digital na plataforma HOT-M.`,
-        },
-      ],
-    },
+    buildAboutAuthorSection(fmCtx),
   ];
 
   return {
@@ -880,22 +849,17 @@ export function buildConversionDocumentFromTranscript(params: {
     });
   }
 
+  const orgFmCtx = {
+    title: params.meta.title,
+    subtitle: `Guia estruturado com referências temporais • ${params.meta.channelName}`,
+    topic: params.meta.title,
+    authorName,
+    sourceNote: `Fonte original autorizada: "${params.meta.title}" (${params.meta.channelName}) — ${params.meta.url}.`,
+  };
+
   const sections: EditorialSection[] = [
-    {
-      id: nextEditorialId('sec'),
-      type: 'TITLE_PAGE',
-      title: 'Página de Rosto',
-      enabled: true,
-      startOnNewPage: true,
-      keyTakeaways: [],
-      blocks: [
-        {
-          id: nextEditorialId('p'),
-          type: 'paragraph',
-          text: `${params.meta.title} — Edição Editorial Organizada (${authorName})`,
-        },
-      ],
-    },
+    buildTitlePageSection(orgFmCtx),
+    buildCopyrightSection(orgFmCtx),
     {
       id: nextEditorialId('sec'),
       type: 'INTRODUCTION',
@@ -932,6 +896,7 @@ export function buildConversionDocumentFromTranscript(params: {
         },
       ],
     },
+    buildAboutAuthorSection(orgFmCtx),
   ];
 
   return {
